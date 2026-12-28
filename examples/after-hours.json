@@ -1,0 +1,412 @@
+{
+  "format": "evoframe/3",
+  "spec": {
+    "world": "office",
+    "environment": {
+      "planet": "earth",
+      "location": "colombo",
+      "hour": 13,
+      "season": 0,
+      "length": 3
+    },
+    "title": "Studio after hours",
+    "prompt": "“Studio after hours” follows 40 engineers in Colombo for 9 weeks. Office party in week 1. Team conflict in week 2. An employee resigns in week 3. Office expansion in week 4. Power outage in week 5. Scene “Lantern vigil” in week 6. Scene “Prototype exhibition” in week 7. Scene “Community food delivery” in week 8. Bankruptcy in week 9.",
+    "steps": 9,
+    "seed": 42,
+    "goal": "balanced",
+    "people": 40,
+    "stock": 72,
+    "health": 73,
+    "pressure": 1,
+    "activities": [
+      {
+        "name": "Office party",
+        "at": 1,
+        "duration": 1
+      },
+      {
+        "name": "Team conflict",
+        "at": 2,
+        "duration": 1
+      },
+      {
+        "name": "Employee resigns",
+        "at": 3,
+        "duration": 1
+      },
+      {
+        "name": "Office expansion",
+        "at": 4,
+        "duration": 1
+      },
+      {
+        "name": "Power outage",
+        "at": 5,
+        "duration": 1
+      },
+      {
+        "name": "Lantern vigil",
+        "at": 6,
+        "duration": 1
+      },
+      {
+        "name": "Prototype exhibition",
+        "at": 7,
+        "duration": 1
+      },
+      {
+        "name": "Community food delivery",
+        "at": 8,
+        "duration": 1
+      },
+      {
+        "name": "Bankruptcy",
+        "at": 9,
+        "duration": 1
+      }
+    ],
+    "events": [
+      {
+        "at": 5,
+        "effect": "shortage",
+        "name": "Power outage",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {},
+  "direction": {
+    "format": "evoframe/direction-1",
+    "lanes": [
+      [
+        {
+          "move": "cheer",
+          "light": "rose",
+          "focus": "wide",
+          "props": [
+            "bunting",
+            "balloons",
+            "cake",
+            "confetti"
+          ],
+          "source": "rules",
+          "seed": 2542584449,
+          "journal": [
+            {
+              "id": "1.0",
+              "kind": "celebration",
+              "name": "Office party",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "1.1",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "1.2",
+              "kind": "decision",
+              "name": "Delivery",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "debate",
+          "light": "warm",
+          "focus": "table",
+          "props": [
+            "dispute"
+          ],
+          "source": "rules",
+          "seed": 652542541,
+          "journal": [
+            {
+              "id": "2.0",
+              "kind": "conflict",
+              "name": "Team conflict",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "2.1",
+              "kind": "arrival",
+              "name": "Staff +2",
+              "origin": "outcome",
+              "amount": 2
+            },
+            {
+              "id": "2.2",
+              "kind": "hiring",
+              "name": "Hiring",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "leave",
+          "light": "daylight",
+          "focus": "aisle",
+          "props": [
+            "crates"
+          ],
+          "source": "rules",
+          "seed": 10948951,
+          "journal": [
+            {
+              "id": "3.0",
+              "kind": "resignation",
+              "name": "Employee resigns",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "3.1",
+              "kind": "departure",
+              "name": "Staff −1",
+              "origin": "outcome",
+              "amount": -1
+            },
+            {
+              "id": "3.2",
+              "kind": "decision",
+              "name": "Delivery",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "build",
+          "light": "daylight",
+          "focus": "desks",
+          "props": [
+            "crates",
+            "scaffold"
+          ],
+          "source": "rules",
+          "seed": 2808042717,
+          "journal": [
+            {
+              "id": "4.0",
+              "kind": "expansion",
+              "name": "Office expansion",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "4.1",
+              "kind": "expansion",
+              "name": "Another workstation opens",
+              "origin": "outcome",
+              "amount": 0
+            },
+            {
+              "id": "4.2",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "4.3",
+              "kind": "decision",
+              "name": "Delivery",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "wait",
+          "light": "emergency",
+          "focus": "wide",
+          "props": [
+            "beacons"
+          ],
+          "source": "rules",
+          "seed": 764237249,
+          "journal": [
+            {
+              "id": "5.0",
+              "kind": "outage",
+              "name": "Power outage",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "5.1",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "5.2",
+              "kind": "decision",
+              "name": "Delivery",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "gather",
+          "light": "warm",
+          "focus": "wide",
+          "props": [
+            "lanterns",
+            "plants"
+          ],
+          "source": "examples",
+          "seed": 233707086,
+          "journal": [
+            {
+              "id": "6.0",
+              "kind": "custom",
+              "name": "Lantern vigil",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "6.1",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "6.2",
+              "kind": "decision",
+              "name": "Delivery",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "present",
+          "light": "cool",
+          "focus": "table",
+          "props": [
+            "easel",
+            "lanterns"
+          ],
+          "source": "examples",
+          "seed": 213524929,
+          "journal": [
+            {
+              "id": "7.0",
+              "kind": "custom",
+              "name": "Prototype exhibition",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "7.1",
+              "kind": "expansion",
+              "name": "Another workstation opens",
+              "origin": "outcome",
+              "amount": 0
+            },
+            {
+              "id": "7.2",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "7.3",
+              "kind": "hiring",
+              "name": "Hiring",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "carry",
+          "light": "daylight",
+          "focus": "aisle",
+          "props": [
+            "crates",
+            "bunting"
+          ],
+          "source": "examples",
+          "seed": 3588083133,
+          "journal": [
+            {
+              "id": "8.0",
+              "kind": "custom",
+              "name": "Community food delivery",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "8.1",
+              "kind": "arrival",
+              "name": "Staff +1",
+              "origin": "outcome",
+              "amount": 1
+            },
+            {
+              "id": "8.2",
+              "kind": "hiring",
+              "name": "Hiring",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        },
+        {
+          "move": "close",
+          "light": "dark",
+          "focus": "wide",
+          "props": [
+            "crates"
+          ],
+          "source": "rules",
+          "seed": 2597104072,
+          "journal": [
+            {
+              "id": "9.0",
+              "kind": "bankruptcy",
+              "name": "Bankruptcy",
+              "origin": "schedule",
+              "amount": 0
+            },
+            {
+              "id": "9.1",
+              "kind": "closure",
+              "name": "Office closed",
+              "origin": "outcome",
+              "amount": 0
+            },
+            {
+              "id": "9.2",
+              "kind": "departure",
+              "name": "Staff −47",
+              "origin": "outcome",
+              "amount": -47
+            },
+            {
+              "id": "9.3",
+              "kind": "mentor",
+              "name": "Mentoring",
+              "origin": "policy",
+              "amount": 0
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 // Local stdio only. No HTTP listener or background service.
 import { tools, instructions, callTool } from './assistant.js';
 
-const info={name:'evoframe',version:'0.3.0'};
+const info={name:'evoframe',version:'0.4.0'};
 const capabilities={tools:{}};
 const legacy=['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
 const current='2026-07-28',versions=[current,...legacy];

@@ -11,6 +11,9 @@ export const actions={
   balance:{label:'Balance',description:'Keep a steady mix of work when there is no pressure to change priorities.',split:[34,36,30],locked:[50,50,0]}
 };
 export const ids=Object.keys(actions);
+// The model selects an ID. Its label and allocation are fixed by this menu.
+const scenes={deliver:'Delivery sprint',mentor:'Mentoring',hire:'Recruitment interviews',balance:'Team stand-up'};
+export function choiceFor(id,weights){return {weights,activity:scenes[id]};}
 export const brief='40 engineers in Colombo. Hiring freeze from week 5 to week 10. A deadline in week 8. Performance reviews in week 12. Run 13 weeks.';
 export function quarter(seed=42){
   if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error('Use an integer seed between 0 and 4294967295.');
@@ -25,7 +28,7 @@ export function play(schedule,seed=42){
   for(const id of schedule){
     const week=r.frames.length;
     const action=menu(r.spec,week).find(a=>a.id===id);
-    if(!action||!advance(r,action.weights,'model'))throw Error('Invalid choice for week '+week+'.');
+    if(!action||!advance(r,choiceFor(id,action.weights),'model'))throw Error('Invalid choice for week '+week+'.');
   }
   return r;
 }
@@ -37,6 +40,6 @@ export function observe(run){
 }
 export function decide(run,id){
   const t=run.frames.length,a=menu(run.spec,t).find(x=>x.id===id);
-  if(!a||!advance(run,a.weights,'model'))throw Error('Action outside the available menu.');
+  if(!a||!advance(run,choiceFor(id,a.weights),'model'))throw Error('Action outside the available menu.');
   return a;
 }

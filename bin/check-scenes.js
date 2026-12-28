@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { packs, parsePrompt, simulate, recipe } from '../src/engine.js';
 import { located, planets } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
+import { directorDemo } from '../src/demos.js';
 import { drawFrame } from '../web/scene.js';
 const { createCanvas }=createRequire(import.meta.url)('@napi-rs/canvas');
 const canvas=createCanvas(460,274);
@@ -48,3 +49,27 @@ for(const [i,r] of office.lanes.entries()){
 }
 assert.equal(JSON.stringify(office),before);
 console.log('Checked both office views at four points in each strategy. The simulation stayed unchanged.');
+
+const staged=directorDemo(),snapshot=JSON.stringify(recipe(staged,true));
+const directed=importRun(snapshot);
+let pairs=0;
+for(const view of ['floor','tower']){
+  for(const f of staged.frames.slice(1).reverse()){
+    const time=f.t+.55;
+    const a=capture(staged,0,view,time);
+    capture(staged,0,view,0);
+    assert.ok(a.equals(capture(directed,0,view,time)),'Direction drift at '+f.t+' '+view);
+    const neutral={...staged,frames:staged.frames.map(({scene,...rest})=>rest)};
+    if(view==='floor')assert.ok(!a.equals(capture(neutral,0,view,time)),'Unchanged office at '+f.t);
+    pairs++;
+  }
+}
+assert.equal(JSON.stringify(recipe(staged,true)),snapshot);
+for(const world of ['island','city','orbit','wild']){
+  const spec=located(parsePrompt('Scene “Community food delivery” in week 1. Team party in week 2. Scene “Seed swap” in week 3.',{world,steps:4}));
+  const r=simulate(spec),back=importRun(JSON.stringify(recipe(r,true)));
+  for(const time of [1.25,2.5,3.75]){
+    assert.ok(paint(r,time).equals(paint(back,time)),world+' choreography drifted');pairs++;
+  }
+}
+console.log('Verified '+pairs+' directed frames after save, reload and seeking.');

@@ -1,3 +1,4 @@
+import { groupPose } from './scene-assets.js';
 import { iso, TAU } from './art.js';
 import { randomFrom, clamp } from '../src/scenario.js';
 const coast=[[-463,9],[-423,-12],[-430,-30],[-365,-61],[-355,-85],[-288,-118],[-255,-112],[-179,-151],[-110,-144],[-42,-171],[71,-160],[114,-134],[187,-143],[238,-109],[271,-116],[325,-85],[328,-60],[369,-42],[355,-20],[398,3],[402,31],[360,52],[350,79],[285,111],[249,105],[183,142],[145,137],[71,175],[32,172],[10,178],[-33,171],[-67,155],[-125,165],[-190,135],[-228,143],[-309,109],[-315,89],[-380,75],[-397,55],[-464,29]];
@@ -329,7 +330,8 @@ export function valley(b,view) {
     for(let i=0;i<count;i++){
       const dir=i%2?1:-1;
       const x=dir*(120+plants()*148)+Math.cos(i+t*.32)*27,y=plants()*75+9+Math.sin(i+t*.32)*12;
-      add(y,()=>deer(b,x,y,.68+i%4*.082,t+i,i));
+      const pose=groupPose(view,i,x,y);
+      add(pose.y,()=>deer(b,pose.x,pose.y,.68+i%4*.082,t+i,i));
     }
     for(let i=0;i<(view.env?Math.floor(state.stock/3):15);i++){
       const x=118+plants()*167,y=30+plants()*64;
@@ -377,7 +379,8 @@ export function valley(b,view) {
       const [x0,y0,x1,y1]=[[-327,24,-248,47],[-243,47,-147,16],[-132,17,48,81],[53,73,133,24],[183,1,333,44],[-239,63,-149,131],[113,40,117,104]][i%7];
       let x=x0+(x1-x0)*phase,y=y0+(y1-y0)*phase+i%4;
       if(i%7===2)y-=Math.sin(phase*Math.PI)*11;
-      add(y+11,()=>b.person(x,y,1.15,t+i,['#ff5429','#3979ac','#f3cb48','#f8f4cb'][i%4],i%3===1,Math.cos(travel)>0?-1:1,i));
+      const pose=groupPose(view,i,x,y,Math.cos(travel)>0?-1:1);
+      add(pose.y+11,()=>b.person(pose.x,pose.y,1.15,t+i,['#ff5429','#3979ac','#f3cb48','#f8f4cb'][i%4],i%3===1,pose.facing,i,pose.action));
     }
     add(180,()=>{
       for(let j=0;j<12;j++)b.box(224+j*6,133+j*3,3,13,5,'#d69961','#99613c','#7e4a2f');

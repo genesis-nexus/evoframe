@@ -14,6 +14,7 @@ const properties={
   scenario:{type:'string',minLength:1,maxLength:1500,description:'Plain English. Include the people, place, duration and any timed events. Reuse the same text for each update.'},
   choices:{type:'array',maxItems:8,items:{type:'array',minItems:3,maxItems:3,items:{type:'number',minimum:0,maximum:100}},
     description:'Your cumulative decisions. Start with [] to see the initial state, then append one [production, protection, growth] triple per checkpoint. Nonnegative relative weights, normally totaling 100.'},
+  activities:{type:'array',maxItems:8,items:{type:'string',minLength:1,maxLength:80},description:'Optional short activity for each decision. Keep the same action on earlier decisions.'},
   rounds:{type:'integer',minimum:1,maximum:8,description:'Total decisions across the run. Defaults to four or the number of turns if smaller. Keep unchanged across calls.'},
   baseline:{type:'string',enum:[...goals,'fixed'],description:'Local comparison policy. Default balanced.'},
   steps:{type:'integer',minimum:2,maximum:120,description:'Optional total simulated turns.'},
@@ -22,7 +23,7 @@ const properties={
   location:{type:'string',enum:Object.values(planets).flatMap(v=>Object.keys(v.sites)),description:'Optional location ID. Also selects the planet.'}
 };
 const inputSchema={type:'object',properties,required:['scenario','choices'],additionalProperties:false};
-export const instructions='Use evoframe_simulate with choices=[] for initial conditions. Choose weights in the action order returned. Repeat with the same inputs and append decisions, using each result to guide the next. Event rows are [start, effect, duration, intensity]. Reserves and health are 0–100. Low values hurt growth. Backlog is harmful. When asked for a movie, call evoframe_export with the completed choices and give the user the local HTML path. These are illustrative models.';
+export const instructions='Use evoframe_simulate with choices=[] for initial conditions. Choose weights in the action order returned. Repeat with the same inputs and append decisions, using each result to guide the next. Optionally include one short activity name per choice in activities to stage the team’s actions. Event rows are [start, effect, duration, intensity]. Reserves and health are 0–100. Low values hurt growth. Backlog is harmful. When asked for a movie, call evoframe_export with the completed choices and give the user the local HTML path. These are illustrative models.';
 export const tools=[
   {name:'evoframe_simulate',description:'Simulate a village, team, city, herd or space habitat up to your last decision window. See actual results before deciding again. Supply all choices in one call for a fixed plan.',inputSchema,
     annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},
@@ -47,7 +48,9 @@ export function compute(args){
     const planet=Object.keys(planets).find(k=>Object.hasOwn(planets[k].sites,args.location));
     spec=located(spec,{planet,location:args.location,hour:spec.environment.hour});
   }
-  return checkpoint(spec,args.choices,args.rounds,args.baseline,'Assistant');
+  if(args.activities!==undefined&&(!Array.isArray(args.activities)||args.activities.length!==args.choices.length))throw Error('Expected one activity per choice.');
+  const decisions=args.choices.map((weights,i)=>args.activities?{weights,activity:args.activities[i]}:weights);
+  return checkpoint(spec,decisions,args.rounds,args.baseline,'Assistant');
 }
 
 export function movieHTML(data,template){
@@ -62,7 +65,7 @@ export function movieHTML(data,template){
 
 export function saveRun(result,home=homedir(),template){
   if(!result.run)throw Error('The experiment still needs decisions. Append a choice for the next window.');
-  const data=recipe(result.run), html=movieHTML(data,template??readFileSync(join(root,'dist','index.html'),'utf8'));
+  const data=recipe(result.run,true), html=movieHTML(data,template??readFileSync(join(root,'dist','index.html'),'utf8'));
   const parent=join(home,'Evoframe-Runs');
   mkdirSync(parent,{recursive:true,mode:0o700});
   if(!lstatSync(parent).isDirectory())throw Error('The output directory must be a real local folder.');

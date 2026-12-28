@@ -2,7 +2,7 @@
 // same effect as a direct comparison controller. No provider SDK or network I/O.
 import { compare, laneFrame } from './comparison.js';
 import { begin } from './engine.js';
-import { packFor, policy, goals, hashText } from './scenario.js';
+import { packFor, decision, goals, hashText } from './scenario.js';
 import { atTime, located } from './environment.js';
 
 export function checkpoint(input, choices=[], rounds=Math.min(4,input.steps), baseline='balanced', name='Chat strategy'){
@@ -11,7 +11,7 @@ export function checkpoint(input, choices=[], rounds=Math.min(4,input.steps), ba
   if(!goals.includes(baseline)&&baseline!=='fixed')throw Error('Unknown local comparison strategy.');
   if(!Array.isArray(choices)||choices.length>rounds)throw Error('Too many decisions.');
   const windows=Array.from({length:rounds},(_,i)=>[1+Math.floor(i*s.steps/rounds),Math.floor((i+1)*s.steps/rounds)]);
-  const decisions=Object.fromEntries(choices.map((w,i)=>[windows[i][0],policy(w)]));
+  const decisions=Object.fromEntries(choices.map((w,i)=>[windows[i][0],decision(w)]));
   // A held allocation beyond the last observed window is never revealed.
   // Only a complete (or terminal) run is returned for export.
   const match=choices.length?compare(s,[{controller:'model',name,decisions},{controller:baseline}]):null;
@@ -25,6 +25,7 @@ export function checkpoint(input, choices=[], rounds=Math.min(4,input.steps), ba
   const report={
     world:s.world,goal:s.goal,seed:s.seed,turns:s.steps,place:at.name,planet:at.planet,
     season:at.seasonName,clock:at.clock,pressure:s.pressure,
+    ...(s.activities?{activities:s.activities.filter(a=>a.at+a.duration>frame.t)}:{}),
     metrics:{population:k.people,reserves:k.stock,health:k.health},actions:k.actions,
     state,baseline,baselineState:match?read(laneFrame(match.lanes[1],done?s.steps:frame.t)):state,
     ...(done?{}:{next:windows[choices.length],remaining:windows.slice(choices.length),
@@ -45,6 +46,7 @@ export function chatMessage(spec,point,adaptive){
     'Return '+n+' allocation triple(s), '+(adaptive?'only for the next inclusive turn range.':'one per remaining inclusive turn range, in order.'),
     'Each triple divides 100 whole percentage points among the three actions in the order shown. Each split holds until the next window.',
     'Protect reserves and health (0 to 100). Low reserves and poor health hurt growth. Backlog is harmful. A freeze prevents growth. Events are [turn, effect, duration, strength].',
+    'Optionally add an activities array parallel to choices, one plain-text action up to 80 characters per window. Describe the action, never an outcome.',
     'Return ONLY JSON with this exact id and '+n+' row(s). Example shape: '+JSON.stringify({id:tag,choices:Array.from({length:n},()=>[40,35,25])})
   ].join('\n');
 }
@@ -58,8 +60,11 @@ export function readReply(text,point,adaptive){
   const n=adaptive?1:point.report.remaining.length;
   if(!Array.isArray(v.choices)||v.choices.length!==n)throw Error('Expected '+n+' allocation row(s) in choices.');
   for(const row of v.choices){
-    policy(row);
+    if(!Array.isArray(row))throw Error('Expected an allocation triple.');
+    decision(row);
     if(!row.every(Number.isInteger)||row.reduce((a,b)=>a+b,0)!==100)throw Error('Use three whole percentages adding up to 100 per row.');
   }
-  return v.choices;
+  if(v.activities===undefined)return v.choices;
+  if(!Array.isArray(v.activities)||v.activities.length!==n)throw Error('Expected one activity per decision.');
+  return v.choices.map((row,i)=>{const {activity}=decision({weights:row,activity:v.activities[i]});return {weights:row,activity};});
 }

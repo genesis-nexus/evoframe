@@ -1,5 +1,5 @@
 import { atTime } from './environment.js';
-import { hashText, validateSpec, policy } from './scenario.js';
+import { hashText, validateSpec, decision } from './scenario.js';
 
 export function endpointURL(base) {
   const url=new URL(base);
@@ -17,7 +17,7 @@ Pick the closest world: island (village, food, resilience), office (staff, cash,
 For city only, also set "design":{"people":"Robots","stock":"Charge","health":"Uptime","unit":"Month","actions":["Charging","Repair","Assembly"],"rates":[1,1,1],"zones":["housing","solar","tower","factory","lab","park","clinic","depot","solar"]}.
 Rename the three stocks and actions to match the experiment. Choose 3 rates in [0.7,1.3] multiplying production, protection, expansion respectively. Choose exactly 9 zones in row-major order from housing, solar, tower, factory, lab, park, clinic, depot. Repeats allowed. Match the user's description.
 Steps 2..120, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
-Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress or boom. Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. Do not include predictions, secrets or executable text.`;
+Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress or boom. Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. For other named incidents and activities include optional "activities":[{"at":3,"name":"Prototype exhibition","duration":1}]. Use only events the user asked for. An office bankruptcy closes the run. Do not include predictions, secrets or executable text.`;
 async function request(settings,instruction,body,signal) {
   const model=settings.model.trim();
   if(!model)throw Error('Enter a model ID.');
@@ -53,7 +53,8 @@ export async function suggest(run,settings,signal){
   const {spec,frames}=run, last=frames.at(-1);
   const body=JSON.stringify({scenario:spec.prompt,world:spec.world,design:spec.design,goal:spec.goal,state:last.state,
     environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),
+    activities:spec.activities?.filter(a=>a.at<=last.t+1&&a.at+a.duration>last.t+1),
     lastWinner:last.candidates[0]?.genes});
-  const instruction='Propose one strategy. Return only {"weights":[40,35,25]} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. The simulated world evaluates it independently.';
-  return policy((await request(settings,instruction,body,signal)).weights);
+  const instruction='Propose one strategy. Return only {"weights":[40,35,25],"activity":"Prototype review"} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. The optional activity is a short physical action for the team to perform, up to 80 plain-text characters. Never declare results. The simulated world evaluates it independently.';
+  return decision(await request(settings,instruction,body,signal));
 }

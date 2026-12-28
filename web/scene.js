@@ -2,6 +2,7 @@ import { atTime } from '../src/environment.js';
 import { palette, celestial, illumination } from './atmosphere.js';
 import { brushes, TAU } from './art.js';
 import { valley } from './valley.js';
+import { sceneTime, sceneFinish } from './scene-assets.js';
 import { workplace } from './workplace.js';
 import { tower } from './tower.js';
 import { orbit, traceCity, city } from './worlds.js';
@@ -77,13 +78,21 @@ function shot(view,time) {
     orbit:[[175,-16],[-55,-24],[-146,19]],trace:[[0,0],[0,0],[0,0]]
   };
   const target=i=>{
-    if(i<=0||world==='trace'||i>=run.frames.length-1&&run.frames.length>=run.spec.steps)return [0,0,1];
+    if(i<=0||world==='trace')return [0,0,1];
     const frame=run.frames[Math.min(i,run.frames.length-1)];
+    if(world==='office'&&frame.scene){
+      return {table:[-250,-58,1.57],aisle:[-102,-21,1.36],wide:[0,0,1.08],desks:[98,-12,1.26]}[frame.scene.focus];
+    }
+    if(i>=run.frames.length-1&&run.frames.length>=run.spec.steps)return [0,0,1];
     const g=frame.candidates[0]?.genes;
     if(!g||frame.events.length)return [0,0,1.08];
     const p=points[world][g.indexOf(Math.max(...g))];
     return [p[0],p[1],1.44];
   };
+  if(world==='office'&&view.cue){
+    const k=Math.floor(time),a=clamp(view.cue.p/.34,0,1),to=target(k);
+    return target(k-1).map((x,i)=>x+(to[i]-x)*a*a*(3-2*a));
+  }
   const k=Math.floor(time/2)*2;
   const from=target(k),to=target(k+2);
   const a=clamp((time-k-.65)/1.35,0,1);
@@ -94,7 +103,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   const frame=run.frames[clamp(Math.floor(time),0,run.frames.length-1)];
   const world=run.spec.world,t=settings.clock??time*4.5,phase=Math.min(.999,time-frame.t);
   const last=run.frames[Math.max(0,frame.t-1)];
-  const a=settings.settled?1:clamp(phase*2.2,0,1), f=a*a*(3-2*a);
+  const a=settings.reduced||settings.settled&&phase===0?1:clamp(phase*2.2,0,1), f=a*a*(3-2*a);
   const state={...frame.state};
   if(world!=='trace')for(const k of ['build','people','stock','health','backlog'])state[k]=last.state[k]+f*(state[k]-last.state[k]);
   state.structures=Math.floor(last.state.build/2)*(1-f)+Math.floor(frame.state.build/2)*f;
@@ -105,6 +114,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   const isTower=world==='office'&&settings.officeView==='tower';
   const lane=[0,1,2].includes(settings.lane)?settings.lane:0;
   const v={frame,run,world,env,pal,lane,lights:[],state,storm,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
+  v.cue=sceneTime(frame,phase,settings.reduced||settings.settled&&phase===0);
   const ctx=canvas.getContext('2d',{alpha:false}),b=brushes(ctx,v);
   const W=canvas.width,H=canvas.height;
   const scale=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825))*(settings.zoom||1);
@@ -122,6 +132,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   else if(world==='trace')traceCity(b,v,w,h);
   else{waterSky(b,v,w,h);celestial(b,v,w,h);valley(b,v);if(!pal.space)clouds(b,v,w,h);}
   if(world!=='office'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
+  sceneFinish(b,v,w,h,isTower);
   ctx.setTransform(1,0,0,1,0,0);
   const g=ctx.createRadialGradient(W*.5,H*.46,H*.18,W*.5,H*.46,Math.hypot(W,H)*.59);
   g.addColorStop(0,'#001b2a00');g.addColorStop(1,'#01153070');b.rect(0,0,W,H,g);

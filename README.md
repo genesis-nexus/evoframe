@@ -15,15 +15,25 @@ npm run check
 npm start
 ```
 
-Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all four browser players in `dist/`.
+Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all five browser players in `dist/`.
 
 For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
+
+## Watch an event become a scene
+
+Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.
+
+Try this prompt in single view.
+
+> Follow 40 engineers in Colombo for 8 weeks. An office party in week 2. A power outage in week 4. Scene “Prototype exhibition” in week 6.
+
+The [scene director guide](docs/scene-director.md) covers model actions, scheduled effects, offline examples, local Laya and chat settings, the replay format and adding animations. The default director makes zero network requests.
 
 ## Walk through the office
 
 Open **One office, three bosses** in your browser. The three towers start with the same 40 engineers. Pause at week 16, choose **Enter** on **Hiring first**, then use **All offices** to visit **Morale first** at the same point. Compare the empty chairs and work piles. Drag to pan and use the zoom buttons to look closer. **Floor view** and **Tower view** switch the perspective across the comparison.
 
-- The seven floors have 28 window bays. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
+- The tower starts with seven floors and 28 occupancy indicators. Expansion adds a visible eighth floor while the occupancy scale stays fixed. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
 - The floor shows up to 12 people representing a team. They type, walk and meet. Their grouping and posture reflect the strategy, pressure and team morale. The simulation tracks group outcomes. The figures have no individual decision state.
 - Paper stacks grow with the backlog. The whiteboard plots up to nine recent observations of morale in teal and backlog in orange. The backlog line tops out at 100. Use the displayed metrics for precise values.
 - Light and weather follow the local calendar. Changing the view leaves the decisions, time and random seed intact.
@@ -158,6 +168,7 @@ Install FFmpeg on your PATH and the optional Node canvas package. Film rendering
 ```sh
 npm install --no-save @napi-rs/canvas@0.1.100
 node bin/check-scenes.js
+node bin/film.js examples/after-hours.json scenes.mp4 30 24 1440 810
 node bin/film.js examples/comparison.json tidehaven.mp4 45 24 1600 900
 node bin/film.js examples/three-bosses.json three-bosses.mp4 38 24 1600 900
 node bin/film.js examples/office.json studio.png 0.55 24 1280 720

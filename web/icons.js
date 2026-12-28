@@ -1,4 +1,5 @@
 const paths={
+ film:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 4v16m12-16v16M2 9h4m-4 6h4M18 9h4m-4 6h4M10 9l5 3-5 3Z"/>',
  office:'<path d="m2 10 10-5 10 5-10 5zM2 14l10 5 10-5M2 18l10 5 10-5"/>',
  tower:'<rect x="5" y="4" width="14" height="17" rx="1.3"/><path d="M9 4V2h6v2M9 8h1m4 0h1m-6 4h1m4 0h1M10 21v-5h4v5M3 21h18"/>',
  chat:'<path d="M20 13a4 4 0 0 1-4 4h-5l-6 4v-5a4 4 0 0 1-2-3V7a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4zM7 8h9M7 12h5"/>',

@@ -105,8 +105,8 @@ export function brushes(ctx,view={}) {
       poly([[-16,-21],[-12,-33],[4,-23]],'#ffffff22');
     });
   }
-  function person(x,y,s,t,coat='#ff8a4c',hat=false,dir=1,id=10){
-    passerby({ctx,at,line,oval,poly,grad},x,y,s,t,coat,hat,dir,id);
+  function person(x,y,s,t,coat='#ff8a4c',hat=false,dir=1,id=10,action='walk'){
+    passerby({ctx,at,line,oval,poly,grad,box,rect},x,y,s,t,coat,hat,dir,id,action);
   }
   function flag(x,y,s,t,color='#ff5b33'){
     at(x,y,s,()=>{

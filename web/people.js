@@ -14,7 +14,8 @@ const cast=[
   ['#e4af8b','#a24e2c','#37789b','#24395c'],
   ['#9c5942','#1d1821','#cb6672','#762e55'],
   ['#dda272','#3d2626','#6eab89','#3c756c'],
-  ['#b97a59','#342126','#765d95','#392f5b']
+  ['#b97a59','#342126','#765d95','#392f5b'],
+  ['#c37c54','#1d2127','#44b3b6','#306479']
 ];
 function limb(b,a,d,r1,r2,paint){
   const x=d[0]-a[0],y=d[1]-a[1],len=Math.hypot(x,y)||1;
@@ -112,13 +113,14 @@ export function coworker(b,x,y,id,t,options={}){
   const fabric=coat||shirt,fold=coat?'#244459':shadow;
   const {ctx,grad,poly,oval,line}=b;
   const tired=clamp((67-mood)/57,0,1);
-  const walk=action==='walk',talk=action==='talk'||action==='present';
+  const carry=action==='carry',cheer=action==='cheer',debate=action==='debate';
+  const walk=action==='walk'||carry,talk=action==='talk'||action==='present'||debate;
   const u=t+id*3.173;
   const breath=Math.cos(u*2.46),nod=Math.sin(u*2.8+.8);
   const sway=walk?Math.abs(Math.sin(phase)):0;
   b.at(x,y,size,()=>{
     ctx.scale(facing,1);
-    const hip=seated?-24:-40+1.7*sway;
+    const hip=seated?-24:-40+1.7*sway-(cheer?Math.max(0,Math.sin(u*5))*4:0);
     if(!seated)oval(0,1,15.4,5.4,'#00132348');
     for(const k of [-1,1]){
       const a=walk?Math.sin(phase+(k>0?0:Math.PI)):0;
@@ -140,7 +142,15 @@ export function coworker(b,x,y,id,t,options={}){
       const armX=xx+(front?.8:-5),armY=S+2+3.7*k;
       const sh=[armX,armY],wob=Math.cos(u*9+1.2*k);
       let el=[armX-1,armY+13],hand=[armX-6,armY+24];
-      if(walk){
+      if(cheer){
+        const wave=Math.sin(u*4.3+k);
+        el=[armX+12*k+wave*3,armY-7];hand=[el[0]+k*4+wave*5,el[1]-14+3*wave];
+      }else if(carry){
+        el=[armX-3,armY+11];hand=[armX-16,armY+9];
+      }else if(debate&&front){
+        const push=Math.max(0,Math.sin(u*4));
+        el=[armX-7,armY+7];hand=[armX-19-push*4,armY+5-11*push];
+      }else if(walk){
         el=[armX+6.3*k*Math.sin(phase),armY+13];
         hand=[armX-3+11*k*Math.sin(phase),armY+25-3*Math.abs(Math.sin(phase))];
       }else if(talk&&front){
@@ -172,11 +182,20 @@ export function coworker(b,x,y,id,t,options={}){
     line([[xx-6,S+4],[-6,hip-3]],'#1c324325',1.5);
     const bob=nod*(talk?1.3:.45);
     head(b,xx-2.8,S-10.1+bob,id,u,-.04-tired*.33+nod*.054,hat,true);
+    if(carry){
+      const y=hip-10;
+      poly([[-26,y-13],[-6,y-13],[-5,y],[-26,y]],'#d89d5f');
+      poly([[-26,y-13],[-32,y-16],[-32,y-4],[-26,y]],'#975d38');
+      poly([[-26,y-13],[-32,y-16],[-13,y-16],[-6,y-13]],'#ffd398');
+      line([[-21,y-16],[-15,y-13],[-15,y-7]],'#ffebb2',3);
+      oval(-25,y-22,4.4,6,'#56a670',-.46);oval(-20,y-20,4.5,3.1,'#9fce67',-.75);
+      poly([[-28,y-20],[-19,y-20],[-20,y-14],[-26,y-14]],'#ece6cc');
+    }
     arm(true);
     if(seated)backrest(b);
   });
 }
-export function passerby(b,x,y,s,t,coat,hat,dir=1,index=10){
-  coworker(b,x,y,index,t,{action:'walk',phase:t*6.4,coat,hat,size:s*.204,facing:dir});
+export function passerby(b,x,y,s,t,coat,hat,dir=1,index=10,action='walk'){
+  coworker(b,x,y,index,t,{action,phase:t*6.4,coat,hat,size:s*.204,facing:dir});
 
 }

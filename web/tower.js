@@ -12,9 +12,11 @@ export function tower(b,v,w,h,backdrop=true){
   const [key,pale,mid,deep]=schemes[lane];
   if(backdrop)district(b,v,w,h,true);
   const count=occupiedBays(state.people,v.start);
-  const power=clamp(state.stock/38,.45,1)*(count?1:.07);
+  const floors=state.build>=2?8:7;
+  const power=['dark','emergency'].includes(v.cue?.light)?0:clamp(state.stock/38,.45,1)*(count?1:.07);
   const a=.292+.155*Math.sin(t*.15+.22),c=Math.cos(a),s=Math.sin(a);
-  const p=(x,y,z)=>[x*c-y*s,231+(x*s+y*c)*.211-z];
+  let inside=false;
+  const p=(x,y,z)=>[x*c-y*s,231+(x*s+y*c)*.211-(inside?60+(z-60)*7/floors:z)];
   const panel=(x,X,y,z,Z,paint)=>poly([p(x,y,z),p(X,y,z),p(X,y,Z),p(x,y,Z)],paint);
   const side=(x,y,Y,z,Z,paint)=>poly([p(x,y,z),p(x,Y,z),p(x,Y,Z),p(x,y,Z)],paint);
   const led=(x,X,y,z,col,r=1)=>light(b,[p(x,y,z),p(X,y,z)],col,r,power);
@@ -68,7 +70,8 @@ export function tower(b,v,w,h,backdrop=true){
   box(0,71,51,64,18,5,'#92a8c1','#293e53');
   led(-64,64,89,52,pale,2.4);
   glow(...p(0,88,15),111,48,key+(count?'69':'0b'));
-  for(let i=0;i<7;i++){
+  inside=true;
+  for(let i=0;i<floors;i++){
     const z=60+i*57,room=clamp(count-4*i,0,4),lit=Math.min(1,room)*power;
     slab(z,112,6);
     const floor=z+6,ceiling=z+57;
@@ -88,7 +91,7 @@ export function tower(b,v,w,h,backdrop=true){
       panel(X-9,X+9,24,floor+25,floor+35,mix('#29455b',pale,f*power));
       if(f>.02){
         ctx.save();ctx.globalAlpha=f;
-        glow(...p(X,22,floor+30),30,24,key+'af');
+        if(power)glow(...p(X,22,floor+30),30,24,key+'af');
         for(let row=0;row<3;row++)led(X-7,X+4+row,24,floor+27+row*2,'#ffffff',.56);
         const [u,vv]=p(x+4,44,floor);
         const drop=clamp((50-state.health)*.087,0,5);
@@ -134,6 +137,7 @@ export function tower(b,v,w,h,backdrop=true){
     }
     for(const e of [-54,-26,2,30,58])box(110,e,floor,2,2,52,'#6a85a5','#697b95','#344764');
   }
+  inside=false;
   for(const x of [-78,21,39,84]){
     const q=x===21?20:5;
     const dx=Math.min(76,x+105);

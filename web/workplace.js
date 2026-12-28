@@ -1,6 +1,7 @@
 import { clamp,randomFrom } from '../src/scenario.js';
 import { iso,TAU } from './art.js';
 import { district,skyline,air,light,schemes,insignia,mix } from './district.js';
+import { meetingSet, officeSet, parcel } from './scene-assets.js';
 import { chair,coworker } from './people.js';
 
 const P=(x,y,z=0)=>iso(0,8,x,y,z);
@@ -189,8 +190,9 @@ function workstation(b,x,y,i,v,active){
     const q=(d,z)=>p(-12,d,z);
     cub(-15,0,40,2.8,19,23.5,'#5b7485','#1a293d','#172438');
     const screen=(d,D,z,Z,col)=>poly([q(d,z),q(D,z),q(D,Z),q(d,Z)],col);
-    screen(-17.6,17.6,41.5,62,active?'#12253b':'#263547');
-    if(active){
+    const powered=active&&v.cue?.light!=='emergency';
+    screen(-17.6,17.6,41.5,62,powered?'#12253b':'#182331');
+    if(powered){
       const light=i%4===2?'#8bd8ff':'#77eeed';
       glow(...p(-8,0,51),31,27,light+'4b');
       screen(-17.6,17.6,59.5,62,i%2?'#3696ad':'#3877b1');
@@ -216,8 +218,8 @@ function workstation(b,x,y,i,v,active){
     const loc=p(active?30:35,active?0:4);
     chair(b,...loc,1,active);
     if(active) {
-      coworker(b,...loc,[4,2,6,0,1,5,7,3,9][i],t,{seated:true,mood:state.health});
-      glow(...p(19,7,52),19,15,'#78fbff15');
+      coworker(b,...loc,[4,2,6,0,1,5,7,3,12][i],t,{seated:true,mood:state.health});
+      if(powered)glow(...p(19,7,52),19,15,'#78fbff15');
     }
   });
 }
@@ -288,7 +290,16 @@ export function officeActivity(v){
   const stressed=v.frame.events.some(e=>e.effect==='stress');
   const emphasis=g[1]>g[0]&&g[1]>g[2];
   const huddle=stressed||emphasis||g[2]>g[0];
-  const total=Math.min(12,Math.max(v.state.people>=.5?1:0,Math.round(fraction*9)));
+  const move=v.cue?.move;
+  const total=Math.min(move==='leave'?11:12,Math.max(v.state.people>=.5?1:0,Math.round(fraction*9)));
+  if(move==='close')return {total:0,members:0,walker:false,working:0,stressed};
+  if(move){
+    const desks=(v.state.build>=2?9:8)-Number(move==='leave');
+    const walker=total>0&&(['arrive','carry','build'].includes(move)||total-desks>3&&move!=='cheer');
+    const target={cheer:5,debate:2,gather:3,present:3}[move]||0;
+    const members=Math.min(total-Number(walker),Math.max(target,total-desks-Number(walker)));
+    return {total,members,walker,working:total-members-Number(walker),stressed};
+  }
   const members=total>=4&&huddle?Math.min(3,total-2):total>10?3:total>6?2:0;
   const walker=total>5&&(huddle||total>8);
   return {total,members,walker,working:Math.min(8,total-members-Number(walker)),stressed};
@@ -302,6 +313,9 @@ export function workplace(b,v,w,h){
   const jobs=[];
   const add=(depth,fn)=>jobs.push([depth,fn]);
   const {total,members,walker,working}=officeActivity(v);
+  const c=v.cue,closing=c?.move==='close',powered=!closing&&c?.light!=='emergency';
+  const expanded=state.build>=2;
+  officeSet(b,v,add,plant);
   for(const [a,d,r] of [[-211,-134,1],[-213,163,1.22],[213,-154,1.15],[213,75,.86],[-91,-157,1.19]]){
     add(a+d,()=>plant(b,...P(a,d),r,t));
   }
@@ -312,28 +326,38 @@ export function workplace(b,v,w,h){
     cabinet(b,-156,-14,15,21,11,3,'#f5d1aa','#af7f5b','#7d5c46');
     plant(b,...P(-154,-14,18),.37,t);
   });
-  add(-76,()=>meeting(b,v,members));
-  const order=[3,1,5,0,4,2,6,7];
-  for(let i=0;i<8;i++){
+  if(!closing||c.p<.53)add(-76,()=>meetingSet(b,v,members,n=>meeting(b,v,n)));
+  const order=[3,1,5,0,4,2,6,7,8];
+  if(c?.move==='leave'){
+    order.splice(order.indexOf(0),1);
+    order.push(0);
+  }
+  if(expanded&&c?.move==='build')order.unshift(order.pop());
+  for(let i=0;i<(expanded?9:8);i++){
     const x=-28+i%3*99,y=-97+Math.floor(i/3)*108;
+    if(closing&&c.p>.14+i*.066){
+      if(c.p<.41+i*.066)add(x+y,()=>parcel(b,...P(x,y),20));
+      continue;
+    }
     add(x+y,()=>workstation(b,x,y,i,v,order.indexOf(i)<working));
   }
   // The central aisle stays clear of desks, glass and the meeting table.
   if(walker){
-    const u=(t*.048+.09)%1,a=-87,d=12-125*Math.cos(u*TAU);
+    const u=(t*.048+.09)%1,a=-87;
+    const d=c?178-272*c.p:12-125*Math.cos(u*TAU);
     const step=(d+113)*.163;
-    add(a+d+3,()=>coworker(b,...P(a,d),8,t,{action:'walk',facing:u<.5?1:-1,phase:step,mood:state.health}));
+    add(a+d+3,()=>coworker(b,...P(a,d),8,t,{action:c?.move==='carry'||c?.move==='build'?'carry':'walk',hat:c?.move==='build',facing:c?-1:u<.5?1:-1,phase:step,mood:state.health}));
   }
-  add(299,()=>shelf(b,v));
+  if(!expanded&&(!closing||c.p<.87))add(299,()=>shelf(b,v));
   for(const [,paint] of jobs.sort((a,b)=>a[0]-b[0]))paint();
   // Suspended luminaires and the low glass balustrade stay in front of the set.
-  const dim=total===0?.11:.97;
+  const dim=powered?(total===0?.11:.97):0;
   for(const [a,d,l] of [[-22,-143,156],[172,-139,83],[-182,31,83]]){
     const A=P(a-l*.5,d,119),B=P(a+l*.5,d,119);
     for(const k of [-.39,.39])line([P(a+l*k,d,123),P(a+l*k,d,150)],'#98b4c582',1.35);
     line([A,B],'#203548',6);
     light(b,[[A[0],A[1]+2],[B[0],B[1]+2]],'#fff0cf',2.65,dim);
-    glow(...P(a,d,112),62,23,'#ffe4b838');
+    if(powered)glow(...P(a,d,112),62,23,'#ffe4b838');
   }
   for(let axis=0;axis<2;axis++){
     const p=(u,z)=>axis?P(237,u,z):P(u,184,z);
@@ -345,16 +369,16 @@ export function workplace(b,v,w,h){
       line([p(z,0),p(z,18)],'#799aaa',1.65);
     }
   }
-  if(total){
+  if(total&&powered){
     glow(...P(-129,-157,104),136,109,'#ffa85425');
     glow(...P(-142,62,56),119,96,'#ffd78519');
   }
   if(night>.01){
     ctx.save();ctx.globalAlpha=night;
-    rect(-w,-h,w*2,h*2,'#020a2b62');
+    rect(-w,-h,w*2,h*2,powered?'#020a2b36':'#020a2b62');
     ctx.globalCompositeOperation='screen';
-    if(total){
-      glow(-169,-116,210,128,'#fa9a3945');
+    if(total&&powered){
+      glow(-169,-116,210,128,'#fa9a3928');
       glow(...P(-155,-155,58),133,82,'#ffaa596c');
       if(members)glow(...P(-159,94,52),114,73,'#ffe68d50');
       light(b,[P(-236,-184,132),P(236,-184,132)],'#ffc884',2.3,.65);
@@ -366,5 +390,5 @@ export function workplace(b,v,w,h){
     }
     ctx.restore();
   }
-  if(!total)rect(-w,-h,w*2,h*2,'#040c25ac');
+  if(!total&&!closing)rect(-w,-h,w*2,h*2,'#040c25ac');
 }

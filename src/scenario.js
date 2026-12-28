@@ -1,3 +1,4 @@
+import { activityName, promptScenes, schedule } from './activities.js';
 import { normalizePlace } from './environment.js';
 // World packs share the same three stocks and policy genes, but use different transition functions.
 export const packs = {
@@ -52,6 +53,12 @@ export function policy(g) {
   units[w.indexOf(Math.max(...w))]+=100000-units.reduce((a,b)=>a+b,0);
   return units.map(x=>x/100000);
 }
+export function decision(raw){
+  if(Array.isArray(raw))return policy(raw);
+  if(!raw||typeof raw!=='object'||!Array.isArray(raw.weights))throw Error('A strategy needs three weights.');
+  const weights=policy(raw.weights);
+  return raw.activity===undefined?weights:{weights,activity:activityName(raw.activity)};
+}
 const props=['factory','tower','housing','solar','clinic','park','depot','lab'];
 function cityDesign(raw={}) {
   const k=packs.city;
@@ -82,7 +89,7 @@ export function validateSpec(raw) {
     steps:n,seed:Math.round(finite(raw.seed??1,0,4294967295,'seed')),goal:raw.goal??'balanced',
     people:Math.round(finite(raw.people??k.start,1,1000000,'population')),stock:finite(raw.stock??k.supply,0,100),
     health:finite(raw.health??k.health0,0,100),pressure:finite(raw.pressure??1,0.4,2,'pressure'),
-    events,policies:(raw.policies??[]).map(policy)};
+    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,policies:(raw.policies??[]).map(policy)};
 }
 const numbers={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,twenty:20};
 function inferWorld(q){
@@ -106,11 +113,11 @@ export function parsePrompt(text,options={}) {
     ['stress',/deadline|burnout|overwork|overtime|predator|wolves|crunch|performance reviews?/],
     ['boom',/migration wave|new recruits|baby boom|new settlers|immigration|growth spurt/]
   ];
-  const eventText=q.replace(/\b(?:start(?:ing|s)? in|begin(?:ning|s)? in|during) winter\b/g,'');
+  const eventText=q.replace(/\b(?:scene|activity|event)\s*[:=]?\s*["“][^"”]*["”]/g,'').replace(/\b(?:start(?:ing|s)? in|begin(?:ning|s)? in|during) winter\b/g,'');
   for(const clause of eventText.split(/[.;!?\n]|\b(?:then|until|and|followed by)\b/)){
     for(const [effect,re] of patterns){
       const hit=clause.match(re);
-      if(!hit||/\b(?:no|without)\s*$/.test(clause.slice(0,hit.index)))continue;
+      if(!hit||/\b(?:no|without|prevent|avoid)\s+(?:(?:an?|the)\s+)?$/.test(clause.slice(0,hit.index)))continue;
       const nth=clause.match(/every (\d+)(?:st|rd|th|nd)?/);
       const at=Number(clause.match(/(?:week|season|gen(?:eration)?|sol|day|month|year|round)\s*(\d+)/)?.[1]||clause.match(/(?:on|after|at|from) (\d+)\b/)?.[1]||nth?.[1]||Math.ceil(steps*(effect==='aid'?.68:.33)));
       const end=Number(clause.match(/(?:to|through|-)\s*(?:week|season|gen(?:eration)?|sol|day|month|year|round)?\s*(\d+)/)?.[1]||0);
@@ -131,7 +138,10 @@ export function parsePrompt(text,options={}) {
     if(/robot/.test(q))Object.assign(design,{people:'Robots',stock:'Charge',health:'Uptime',actions:['Charging','Repair','Assembly']});
     if(/patients?/.test(q))Object.assign(design,{people:'Patients',stock:'Supplies',health:'Capacity',actions:['Restocking','Scheduling','Admissions']});
   }
-  return validateSpec({world,prompt,design,title:prompt.match(/["“]([^"”]{2,44})["”]/)?.[1]||k.title,
+  const named=prompt.replace(/\b(week|season|generation|turn|round|month|day|sol|for|every) (one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\b/gi,
+    (_,unit,n)=>unit+' '+numbers[n.toLowerCase()]);
+  const activities=promptScenes(named,steps);
+  return validateSpec({world,prompt,design,...(activities.length?{activities}:{}),title:prompt.replace(/\b(?:scene|activity|event)\s*[:=]?\s*["“][^"”]*["”]/gi,'').match(/["“]([^"”]{2,44})["”]/)?.[1]||k.title,
     seed:options.seed??hashText(prompt),goal,events,steps,people:pop?clamp(+pop[1],1,1e6):k.start,
     stock:/limited|scarce|hungry|low (?:oxygen|food|cash|forage)/.test(q)?47:/abundant|plenty|rich/.test(q)?93:k.supply,
     health:/fragile|unhappy|low morale/.test(q)?36:k.health0,pressure:/hostile|scarce|limited|struggl|harsh/.test(q)?1.2:/peaceful|abundan|gentle/.test(q)?.8:1});

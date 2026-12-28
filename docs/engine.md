@@ -6,6 +6,10 @@ Generation zero contains the initial conditions. Each following generation uses 
 
 The seed defaults to a 32-bit hash of the brief. Climate and candidate search use separate seeded streams indexed by generation. Comparative experiments should reuse the same seed. A recorded proposal is enough to reconstruct that generation without the model provider. The recording format is versioned because changing the evaluator or random sequence changes the replay.
 
+## Recording visual decisions
+
+See [Scene director](scene-director.md) for the event journal, optional loopback director and versioned scene track. Scheduled activities select `evoframe/3` or `evoframe/comparison-2`. Older specs replay with their original state transition rules. For a fully recorded export use `recipe(run, true)`.
+
 ## Synchronized comparisons and local time
 
 A location-aware recipe uses `evoframe/2`. Existing `evoframe/1` recordings keep their original climate function. Use `located(parsePrompt(text))` to attach automatic location and clock settings. The browser and CLI do this for new experiments. Calling `simulate` with a legacy spec retains legacy behavior.

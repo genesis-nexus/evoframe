@@ -1,3 +1,4 @@
+import { groupPose } from './scene-assets.js';
 import { celestial } from './atmosphere.js';
 import { iso, TAU } from './art.js';
 import { randomFrom, clamp } from '../src/scenario.js';
@@ -110,9 +111,9 @@ export function orbit(b,v,w,h) {
     rect(x-9,y-20,18,5,'#48486c');rect(x-9,y-20,.18*state.stock,5,'#72f1da');
   }
   for(let i=0;i<clamp(Math.ceil(6*state.people/v.start),0,16);i++){
-    const x=65+Math.sin(i*2.26+t*.29)*128,y=78+Math.sin(i*41)*33;
-    const dir=Math.cos(i*2.26+t*.29)>0?-1:1;
-    b.person(x,y,1.14,t+i,'#ebedf3',false,dir,i);
+    const angle=i*2.26+t*.29;
+    const {x,y,facing:dir,action}=groupPose(v,i,65+Math.sin(angle)*128,78+Math.sin(i*41)*33,Math.cos(angle)>0?-1:1);
+    b.person(x,y,1.14,t+i,'#ebedf3',false,dir,i,action);
     oval(x-dir,y-17,5.1,5.2,'#e6e4ed');oval(x-2.6*dir,y-17,3.75,3.7,'#5e4146');
     oval(x-3.3*dir,y-18,2.25,1.75,'#f4b06e');
   }
@@ -245,7 +246,8 @@ export function city(b,v,w,h){
     const edge=[-199,-89,89,199][i%4];
     const [x,y]=i%3?p(f,edge,7):p(edge,f,7);
     const dir=(i%3?1:-1)*Math.cos(path)>0?-1:1;
-    jobs.push({y,draw:()=>b.person(x,y,.96,t+i,['#ff9561','#76dbe1','#fff2ae','#faf2ef'][i%4],false,dir,i)});
+    const pose=groupPose(v,i,x,y,dir);
+    jobs.push({y:pose.y,draw:()=>b.person(pose.x,pose.y,.96,t+i,['#ff9561','#76dbe1','#fff2ae','#faf2ef'][i%4],false,pose.facing,i,pose.action)});
   }
   for(let i=0;i<clamp(Math.round(16*state.people/v.start),0,36);i++){
     const dir=i%2===1?1:-1,f=((i*67+t*29)%430-215)*dir;
