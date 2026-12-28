@@ -1,0 +1,77 @@
+{
+  "format": "evoframe/comparison-1",
+  "spec": {
+    "world": "office",
+    "environment": {
+      "planet": "earth",
+      "location": "colombo",
+      "hour": 9,
+      "season": 0,
+      "length": 4
+    },
+    "title": "The growing studio",
+    "prompt": "40 engineers in Colombo. Hiring freeze from week 5 to week 10. A deadline in week 8. Performance reviews in week 14. Run 20 weeks.",
+    "steps": 20,
+    "seed": 42,
+    "goal": "balanced",
+    "people": 40,
+    "stock": 72,
+    "health": 73,
+    "pressure": 1,
+    "events": [
+      {
+        "at": 5,
+        "effect": "freeze",
+        "name": "Hiring freeze",
+        "duration": 6,
+        "force": 1
+      },
+      {
+        "at": 8,
+        "effect": "stress",
+        "name": "Deadline",
+        "duration": 1,
+        "force": 1
+      },
+      {
+        "at": 14,
+        "effect": "stress",
+        "name": "Performance reviews",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "lanes": [
+    {
+      "controller": "model",
+      "name": "Assistant",
+      "decisions": {
+        "1": [
+          0.32,
+          0.43,
+          0.25
+        ],
+        "6": [
+          0.39,
+          0.61,
+          0
+        ],
+        "11": [
+          0.42,
+          0.27,
+          0.31
+        ],
+        "16": [
+          0.3,
+          0.36,
+          0.34
+        ]
+      }
+    },
+    {
+      "controller": "balanced"
+    }
+  ]
+}

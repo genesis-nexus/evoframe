@@ -1,0 +1,26 @@
+{
+  "format": "evoframe/1",
+  "spec": {
+    "world": "office",
+    "title": "The growing studio",
+    "prompt": "A studio of 40 engineers must protect morale and deliver software during a hiring freeze from week 5 to week 10.",
+    "steps": 24,
+    "seed": 2138896559,
+    "goal": "resilience",
+    "people": 40,
+    "stock": 72,
+    "health": 73,
+    "pressure": 1,
+    "events": [
+      {
+        "at": 5,
+        "effect": "freeze",
+        "name": "Hiring freeze",
+        "duration": 6,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {}
+}

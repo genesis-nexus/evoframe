@@ -1,0 +1,33 @@
+{
+  "format": "evoframe/1",
+  "spec": {
+    "world": "orbit",
+    "title": "Red frontier",
+    "prompt": "18 settlers on Mars face a dust storm on sol 7. Keep oxygen flowing until a supply ship arrives on sol 15.",
+    "steps": 24,
+    "seed": 3682404073,
+    "goal": "reserves",
+    "people": 18,
+    "stock": 66,
+    "health": 71,
+    "pressure": 1,
+    "events": [
+      {
+        "at": 7,
+        "effect": "storm",
+        "name": "Dust storm",
+        "duration": 1,
+        "force": 1
+      },
+      {
+        "at": 15,
+        "effect": "aid",
+        "name": "Supply ship",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {}
+}

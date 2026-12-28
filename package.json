@@ -1,0 +1,19 @@
+{
+  "name": "evoframe-engine",
+  "version": "0.3.0",
+  "description": "Seeded evolutionary simulations and an isometric movie player",
+  "type": "module",
+  "license": "MIT",
+  "exports": {".":"./src/engine.js", "./model":"./src/model.js", "./trace":"./src/trace.js", "./renderer":"./web/scene.js", "./environment":"./src/environment.js", "./comparison":"./src/comparison.js"},
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "build": "node bin/build.js",
+    "lab": "node lab/build.js",
+    "lab:live": "node lab/live.js",
+    "start": "node bin/serve.js",
+    "test": "node --test",
+    "check": "node --test && node bin/build.js && node lab/build.js",
+    "mcp": "node bin/mcp.js",
+    "simulate": "node bin/simulate.js"
+  }
+}

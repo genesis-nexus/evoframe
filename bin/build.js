@@ -1,0 +1,13 @@
+import { movieHTML } from './assistant.js';
+import { root,inline } from './inline.js';
+import { mkdirSync,writeFileSync,readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const read=p=>readFileSync(join(root,'web',p),'utf8');
+const script=inline({app:'web/app.js'});
+const html=read('index.html').replace('/*APP_STYLE*/',()=>read('style.css')).replace('/*APP_SCRIPT*/',()=>script);
+mkdirSync(join(root,'dist'),{recursive:true});
+writeFileSync(join(root,'dist','index.html'),html);
+writeFileSync(join(root,'dist','office.html'),html.replace('<body>','<body data-start="office">'));
+const demo=JSON.parse(readFileSync(join(root,'examples','colombo-assistant.json'),'utf8'));
+writeFileSync(join(root,'dist','colombo-assistant.html'),movieHTML(demo,html));
+console.log('Built dist/index.html, dist/office.html and dist/colombo-assistant.html');

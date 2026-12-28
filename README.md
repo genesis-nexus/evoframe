@@ -1,0 +1,175 @@
+# Evoframe
+
+Describe an experiment and watch it play out in an isometric world. Pause on a decision to inspect the competing policies, the conditions they faced and the outcome that won.
+
+![Engineers at work in the Colombo office during the morale-first run](docs/office.png)
+
+## Run from source
+
+Use Node.js 20 or newer. Local scenarios, tests and the bundled decision experiment run without installing packages, downloading a model or setting an API key.
+
+```sh
+git clone https://github.com/genesis-nexus/evoframe.git
+cd evoframe
+npm run check
+npm start
+```
+
+Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all four browser players in `dist/`.
+
+For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
+
+## Walk through the office
+
+Open **One office, three bosses** in your browser. The three towers start with the same 40 engineers. Pause at week 16, choose **Enter** on **Hiring first**, then use **All offices** to visit **Morale first** at the same point. Compare the empty chairs and work piles. Drag to pan and use the zoom buttons to look closer. **Floor view** and **Tower view** switch the perspective across the comparison.
+
+- The seven floors have 28 window bays. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
+- The floor shows up to 12 people representing a team. They type, walk and meet. Their grouping and posture reflect the strategy, pressure and team morale. The simulation tracks group outcomes. The figures have no individual decision state.
+- Paper stacks grow with the backlog. The whiteboard plots up to nine recent observations of morale in teal and backlog in orange. The backlog line tops out at 100. Use the displayed metrics for precise values.
+- Light and weather follow the local calendar. Changing the view leaves the decisions, time and random seed intact.
+
+Both views render locally and work with replay files. From a source checkout, run `npm run build` to create the player and `npm run lab` to build the separate decision lab.
+
+## Try the local decision lab
+
+Open `dist/decision-lab.html` for **A quarter in Colombo** to change a decision, replay any of 33 different final headcounts, and compare five strategies. The player uses saved scores from a local Laya run and needs no key. The [experiment guide](lab/README.md) covers live inference with Ollama, the decision loop, and the full count of 11,943,936 legal paths. This experiment is separate from the main scenario editor.
+
+## Use a ChatGPT or Claude subscription
+
+Open the bundled player, describe an experiment and press **Chat** to bring a response from an ordinary conversation. Select one reply or up to four feedback checkpoints. For an assistant that can operate the simulation directly, see the [local tool and desktop extension guide](docs/assistants.md). The connector makes no provider calls. The signed-in host handles model use under its own plan and billing settings.
+
+Open `dist/colombo-assistant.html` locally for the interactive Colombo example. Read [the Living Worlds development plan](docs/Evoframe-Living-Worlds.md) for the work needed to simulate individual decisions.
+
+## Run your own simulation
+
+Use the local player or open `dist/index.html` directly in a modern browser. The server binds to loopback and serves only the compiled HTML. Try this prompt.
+
+> 32 villagers on an island with limited food. A severe storm in season 4. Aid arrives in season 6. Run 8 generations.
+
+On the default Vancouver Island calendar, food falls from 55% to 37% during the storm and the population ends at 40. [storm.json](examples/storm.json) replays the earlier version of this experiment without a local calendar. Results are illustrative and have no empirical calibration.
+
+- **Scenarios** fills the prompt with an editable example. Enter starts the simulation. Shift+Enter adds another line.
+- **Space** plays or pauses. The left and right keys step through decisions. Gold timeline markers identify the beginning of an event.
+- **Inspect** shows the parsed assumptions, trends, scores and parent IDs. Use **Edit scenario** to change the brief.
+- **Cinema mode** uses a moving camera. Press F to toggle it, click the scene to pause, drag to pan or use the wheel to zoom. Double-click resets the camera. The player opens paused when reduced motion is enabled.
+- **Runs and files** keeps up to 15 runs in memory for this tab. Save a JSON recipe before closing the tab. An in-progress model run uses recorded proposals so far and local evolution for the remaining generations when reopened.
+
+## Compare decisions in the same world
+
+![The same autumn storm strikes two villages with different strategies in generation 12](docs/comparison.png)
+
+Open **Scenarios** (the grid icon) and choose either comparison to start playback immediately.
+
+- [One office, three bosses](examples/three-bosses.json) puts three managers in charge of the same 40-person Colombo team. They prioritize hiring, morale or cash over 20 weeks. A hiring freeze, a deadline and reviews test all three. Watch the desks, work piles, reactions and staff counts. The example uses fictional inputs.
+- [Four seasons at Tidehaven](examples/comparison.json) starts two villages with 32 people and 47% food under Kyoto's seasonal cycle. Watch a storm hit every sixth generation. On the included seed, the growth strategy ends at 20 villagers and the resilience strategy at 93. Try a different seed or location before drawing conclusions.
+
+For your own comparison, type a scenario and select **Compare**, or leave the prompt empty to compare the current plan. Choose two or three strategies. The input is parsed once. The same initial state, random seed, calendar and event schedule drive every branch. Each branch carries its own decisions forward. The camera stays aligned across all views. On a phone, the views stack vertically. Playback, scrubbing and speed changes work across all of them. **Inspect** compares outcomes, then lets you select a branch to review its decisions. Use **Compare → Single view** to return to a single run.
+
+An evolving strategy scores 12 candidates per generation under its chosen objective. Fixed allocation splits effort into approximate thirds. An **AI model** makes the decision itself. Each AI entry takes its own endpoint, model ID, optional key and call limit. Select 1, 4, 12 or every generation. The displayed maximum counts all selected models. Calls start only when you run the comparison. Schedules start on generation 1 and are spaced evenly over the experiment. The latest allocation holds between calls. Comparison playback begins after decisions are collected, so slow providers cannot desynchronize the animation. Cancel stops outstanding requests. A provider may already have billed work in progress.
+
+The comparison prompt uses local interpretation. For a model-generated brief, use the single-run model settings and simulate first. With the prompt cleared, select **Compare** to reuse the resulting world. Compare actual outcomes such as morale and cash. Scores for two distinct objectives have different weights.
+
+## Choose a place and a calendar
+
+Click the planet, location or clock to open **World settings**. Pick a site, a local start hour, a starting season and 1–30 generations per season. Check the live preview, then **Apply and restart**. This reuses the plan and seed. The setting also applies to new prompts in this tab until **Follow prompt** restores automatic selection. Opening a file or a built-in comparison loads that example's own setting and clears the override. A saved AI comparison replays offline. To have a model make fresh choices in a different environment, enter its connection settings again.
+
+| Body | Sites |
+| --- | --- |
+| Earth | Vancouver Island, Colombo, Kyoto, Tromsø, Queenstown, Atacama |
+| Mars | Gale Crater, Valles Marineris, Planum Boreum |
+| Venus | Ishtar Terra, Aphrodite Terra |
+| Moon | Sea of Tranquility, Shackleton Crater |
+
+With automatic selection, try “40 engineers in Colombo at sunset” or “32 islanders in Kyoto. Start in winter at 08:00.” Planet and site control the scenery, light and simulation pressures. The scenario determines the activity. An island on Mars is a speculative settlement. Locations use preset scenery and climate parameters. Earth and Mars advance four local clock hours per generation, Venus and the Moon two. This accelerated clock runs alongside the scenario's own weeks, months or other decision units. Local seasons, lunar phases and weather are stylized. They do not use live observations or astronomical ephemerides.
+
+Windows, lamps and a sweeping lighthouse beam light up at night. Farms, structures, wildlife, occupied desks and work piles respond to state. Spring petals, autumn leaves, snow, polar light, monsoons and dust depend on the preset. Resource levels in the side-by-side desktop view use a 0–100 scale. A population bar fills at twice the starting population. Numerical values remain uncapped by that display scale.
+
+## What can a prompt change?
+
+| World | State | Policies |
+| --- | --- | --- |
+| Island | Villagers, food, resilience | Farm, protect, build |
+| Office | Staff, cash, morale, backlog | Deliver, mentor, hire |
+| Space habitat | Crew, oxygen, hull integrity | Recover oxygen, repair, expand |
+| City | Configurable population, reserves, reliability | Three configurable investments and nine configurable districts |
+| Wildlife | Herd size, forage, habitat | Forage, migrate, breed |
+
+The offline English parser recognizes common nouns, quantities, goals and time expressions. It understands phrases such as “40 engineers”, “for 12 weeks”, “a hiring freeze from week 3 to week 8”, “a storm every 4 seasons” and “protect morale”. Quoting a short title names a run. Unknown details may be ignored. The fallback scene is the island. **Inspect** reveals the interpretation. To test a controlled change, edit a copy of a recipe while keeping its seed fixed.
+
+The renderer draws a representative sample of individuals and buildings. The counters show simulated totals. The wildlife scene represents a single deer herd. The engine evolves resource allocation strategies, with one selected trajectory per strategy. It cannot invent arbitrary 3D assets, physical laws or a new simulation domain from prose.
+
+## Connect your own model
+
+Open **Local engine** or the chip icon. Enter a base URL, the provider's model ID, and a key if required. Choose a call budget. Set a base ending in `/v1` for endpoints like `https://api.openai.com/v1` or `http://localhost:11434/v1`. A full `/chat/completions` URL also works. The provider must accept OpenAI-compatible Chat Completions messages and return text containing JSON.
+
+One planning call converts the brief to a validated specification. Optionally request a policy proposal before each of the first 4 or 12 generations, or before every generation up to the 120-generation limit. The same local evaluator scores every proposal. Stop additional calls in the inspector. A failed live proposal pauses playback and computes the remaining decisions locally. A failed planning request leaves the prior movie in place.
+
+The browser sends requests directly to the selected provider. The app keeps keys in tab memory. Saved comparisons include model IDs and decisions. Recipes omit API keys and endpoint URLs. The text you enter as a prompt is part of the recipe. Use a trusted endpoint and a restricted, revocable key. Only HTTPS and HTTP loopback endpoints are accepted. CORS, local-network permissions or hosting policies can restrict browser access. Use the CLI with environment variables if browser requests are unavailable or you prefer to keep a key out of the browser.
+
+```sh
+export EVOFRAME_BASE_URL=http://localhost:11434/v1
+export EVOFRAME_MODEL=your-model-id
+# Set EVOFRAME_API_KEY through your secret manager if the endpoint requires one.
+node bin/simulate.js --model --proposals 4 "A city of 80 robots facing a power outage in month 4" --out robots.json
+```
+
+## Use the engine in a workflow
+
+Generate a compact replay and a JSONL evidence file with all candidate scores and outcomes. The CLI refuses to overwrite a run or log. Omit `--out` to write the recipe to standard output. Replay with `--input -` to read it from standard input.
+
+```sh
+node bin/simulate.js --input examples/three-bosses.json --out replay.json --audit evidence.jsonl
+node bin/simulate.js 'Can 32 islanders build a thriving village with limited food and a storm every six generations?' --location kyoto --seed 2645680042 --hour 8 --length 6 --compare growth,resilience --out kyoto.json
+node bin/simulate.js '18 settlers on Mars' --planet mars --location gale --season 2 --compare growth,resilience,fixed --out mars.json
+node bin/simulate.js "An office of 35 engineers. A deadline in week 4." --seed 42 --out team.json
+node --test
+npm run build
+```
+
+Run `node bin/simulate.js --help` for all location IDs. The local season index runs from 0 to 3. Choose two or three of `growth`, `resilience`, `reserves`, `balanced` and `fixed`. The CLI supports a shared planning model with `--model`. For separately controlled model branches use the browser or `planComparison` in the JavaScript API.
+
+A Flywheel workflow can execute these commands as a local task and retain the evidence and recipe as artifacts. No Flywheel installation or credentials are needed. The project borrows the separation between proposals and verification from [Flywheel](https://github.com/genesis-nexus/flywheel), and draws on population search and diversity archives in [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve). Both projects are independent. This package does not run generated code or require either runtime.
+
+```js
+import { parsePrompt, recipe } from './src/engine.js';
+import { located } from './src/environment.js';
+import { compare } from './src/comparison.js';
+
+const plan = parsePrompt('A team of 30 engineers. Freeze hiring from week 3 to week 6.');
+const run = compare(located(plan, {location:'colombo', hour:17, season:1}));
+console.log(run.lanes.map(lane => [lane.name, lane.frames.at(-1).state]));
+console.log(JSON.stringify(recipe(run)));
+```
+
+## Replay OpenEvolve traces
+
+Open **Scenarios**, then **Open run or OpenEvolve trace**. Use uncompressed JSONL, a JSON array or an object with a `traces` array. The importer accepts up to 10 MB and 10,000 records. It reads iteration, child ID, parent ID, island and numeric metrics. Raw code, diffs, prompts, model responses and artifacts are discarded. Short IDs may still reveal information, so review shared outputs.
+
+Each tower shows one observation, its color identifies an island modulo four, and the flag marks the current child. Arcs show known parent links among the latest 35 records. Height is normalized against the metric range over the complete trace. The displayed maximum is a running maximum even for a cost metric. **Inspect** switches to any numeric child metric common to all records. The included [example](examples/openevolve.jsonl) uses synthetic data.
+
+```sh
+node bin/simulate.js --input examples/openevolve.jsonl --metric combined_score --out trace.json
+```
+
+## Render a film
+
+Install FFmpeg on your PATH and the optional Node canvas package. Film rendering uses the same scene functions as the interactive player and does not call a provider.
+
+```sh
+npm install --no-save @napi-rs/canvas@0.1.100
+node bin/check-scenes.js
+node bin/film.js examples/comparison.json tidehaven.mp4 45 24 1600 900
+node bin/film.js examples/three-bosses.json three-bosses.mp4 38 24 1600 900
+node bin/film.js examples/office.json studio.png 0.55 24 1280 720
+```
+
+Arguments are the input file or world name, output path, duration in seconds, frames per second, width and height. For a PNG, the third argument is a position from 0 to 1. The H.264 movie includes captions and a progress bar, with no audio. Choose a fresh output name since FFmpeg replaces an existing movie at the same path.
+
+For a 27.5-second tour of the three strategies, render the built-in office comparison with close-ups and captions. The second command saves a single shot at 20 seconds.
+
+```sh
+node bin/office-reel.js office.mp4
+node bin/office-reel.js office.png 20
+```
+
+[Engine design](docs/engine.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

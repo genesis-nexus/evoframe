@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Evoframe • Decision lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b141d;--panel:#111f2c;--ink:#f5f7f8;--muted:#a5bace;--line:#293c4c;--green:#b9f5be;--cool:#85ded7;--amber:#ffbc70;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(31px,3.3vw,43px);line-height:1.15;letter-spacing:-.043em;font-weight:630}
+h2{font-size:21px;line-height:1.25;letter-spacing:-.025em;font-weight:580}h3{font-size:16px}
+button,select{font:inherit;font-size:14px;background:#192b3b;color:var(--ink);border:1px solid #385062;border-radius:9px;cursor:pointer;min-height:37px;padding:7px 13px}
+button:hover:enabled,select:hover{background:#233f54;border-color:#7695a8}button:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+button:disabled{cursor:default;color:#889baa;opacity:.68}
+button.primary{background:var(--green);color:#0b241e;border:0;font-weight:650}
+button.primary:hover:enabled{background:#d6ffd9}
+button.ghost{padding:5px;border:0;background:none;color:var(--cool);min-height:30px;font-size:13px}
+button.ghost:disabled{color:#8396a5}
+header,main,footer{max-width:1256px;padding:0 32px;margin:auto}
+header,.flex,.brand,.row,.badge,.controls,.intro{display:flex;align-items:center;gap:12px}
+header,.row,.intro{justify-content:space-between}
+header{height:69px;border-bottom:1px solid var(--line)}
+.brand{font-size:21px;letter-spacing:-.04em;font-weight:660;gap:10px}.brand svg{width:30px;height:34px}
+.brand span{font-size:14px;color:var(--muted);font-weight:450;letter-spacing:0;padding-left:13px;border-left:1px solid #405464}
+.badge{gap:7px;color:var(--green);font-size:13px}
+.badge:before{content:'';width:7px;height:7px;background:currentColor;border-radius:50%}
+.intro{margin:29px 0 24px;align-items:end}
+.intro p{margin-top:6px;color:#bbcedb}
+.layout{display:grid;grid-template-columns:minmax(0,1.87fr) minmax(348px,1fr);gap:18px}
+.panel{overflow:hidden;border-radius:17px;border:1px solid var(--line);background:var(--panel)}
+.film{display:flex;flex-direction:column}
+.stage{position:relative;min-height:365px;flex:1;isolation:isolate;background:#142c40}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .row{position:absolute;top:15px;left:17px;right:17px;align-items:start;flex-wrap:wrap;gap:6px;pointer-events:none}
+.tag{display:inline-block;font-size:12px;border-radius:6px;background:#081723d9;color:#e2edf6;padding:5px 9px;letter-spacing:.01em}
+#event{color:#ffe1ae}#event:empty{display:none}
+#status{position:absolute;left:17px;bottom:14px;font-weight:500;background:#081723dd;font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0 14px}
+.stat{padding:0 clamp(12px,1.8vw,24px);min-width:0}.stat+.stat{border-left:1px solid var(--line)}
+.stat span,.small{font-size:13px;color:var(--muted)}
+.stat strong{display:inline-block;font-size:24px;line-height:1.35;font-weight:540;letter-spacing:-.02em;margin-right:8px}
+.stat small{font:12px var(--mono);color:#aec2d0;white-space:nowrap}
+.stat small.good{color:var(--green)}.stat small.bad{color:#ffad86}
+.transport{border-top:1px solid var(--line);padding:14px 17px;display:flex;gap:17px;align-items:center}
+#play{width:90px;flex-shrink:0;min-height:42px}
+#timeline{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;flex:1}
+#timeline button{font:13px var(--mono);border:1px solid transparent;border-radius:5px;position:relative;min-height:40px;padding:0 0 5px;color:#c4d3df;background:transparent}
+#timeline button:after{content:'';position:absolute;left:1px;right:1px;height:4px;bottom:4px;background:var(--tone);border-radius:5px}
+#timeline button:hover,#timeline button[aria-pressed=true]{color:white;background:#274458}
+#timeline button[aria-pressed=true]{border-color:var(--tone);color:white}
+#timeline button.pinned:before{content:'';position:absolute;top:2px;right:2px;width:5px;height:5px;background:white;border-radius:50%}
+.decide{padding:20px;display:flex;flex-direction:column;gap:14px}
+.eyebrow{font:600 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.controls{gap:8px}.controls select{min-width:0;flex:1}.controls button{white-space:nowrap}
+#brief{font-size:14px;line-height:1.48;color:#d6e0e9;margin-top:6px;min-height:4.45em}
+#source{font-size:12px;color:var(--green);text-align:right}
+#choices{display:grid;gap:7px;margin-top:6px}
+.choice{display:grid;grid-template-columns:17px 75px 1fr 50px;gap:8px;align-items:center;text-align:left;border-radius:9px;background:#152635;border-color:var(--line);padding:10px 11px;min-height:45px}
+.choice[aria-pressed=true]{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,#122431)}
+.dot{display:grid;place-items:center;width:14px;height:14px;border-radius:50%;border:1px solid #6f8598}
+.choice[aria-pressed=true] .dot{border-color:var(--tone)}
+.choice[aria-pressed=true] .dot:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.choice b{font-weight:550}.rail{height:6px;background:#2f4658;display:block;border-radius:4px;overflow:hidden}
+.rail i{display:block;width:var(--w);height:100%;background:var(--tone);border-radius:4px}
+.choice small{font:12px var(--mono);text-align:right;color:var(--tone)}.choice:disabled small{color:#c3d0db}
+#why{font-size:13px;color:#b8cede;margin-top:9px}
+#end{border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+#difference{font-size:14px;margin:4px 0;color:#ecf7f5}
+#distribution{padding:22px 24px 19px;margin:18px 0 0}
+.numbers{display:grid;grid-template-columns:repeat(3,1fr);margin:21px 0 20px}
+.numbers>div{display:grid;gap:3px;padding:0 15px}
+.numbers>div:first-child{padding-left:0}
+.numbers>div+div{border-left:1px solid var(--line);padding-left:28px}
+.numbers strong{font-size:clamp(26px,2.5vw,33px);font-weight:540;letter-spacing:-.035em;color:var(--green);line-height:1.2}
+.chart{padding:16px 0 0;border-top:1px solid var(--line)}
+#counts{height:120px;display:flex;gap:4px;align-items:stretch;margin:9px 0 12px}
+#counts button{flex:1;min-width:0;padding:0;border:0;color:#9cb6c7;background:none;display:flex;flex-direction:column;justify-content:end;gap:7px;font:11px var(--mono)}
+#counts button:before{content:'';width:100%;height:var(--bar);border-radius:4px 4px 0 0;background:#528ca0}
+#counts span{width:100%;text-align:center}
+#counts button[aria-pressed=true]{color:var(--green)}
+#counts button[aria-pressed=true]:before{background:var(--green)}
+#counts button:is(:hover,:focus-visible):before{background:#ffd18e}
+#countLabel{color:var(--green);font-size:14px;text-align:right}
+footer{margin:22px auto 36px}
+dialog{width:min(740px,94vw);max-height:89dvh;border:1px solid #405365;background:#111f2c;color:var(--ink);padding:0 24px 23px;border-radius:18px;line-height:1.54}
+dialog::backdrop{background:#03090eda}
+dialog .row{position:sticky;top:0;background:var(--panel);padding:17px 0 12px;border-bottom:1px solid var(--line)}
+dialog h3{margin:18px 0 5px;color:var(--green)}dialog p{font-size:14.5px;color:#d0dde7}
+table{width:100%;margin:11px 0;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #304656}
+th{color:#b4c8d6;font-size:12px}td:first-child,th:first-child{text-align:left}
+td:nth-child(2){color:var(--green)}.scroll{overflow-x:auto}
+@media(max-width:1000px){
+header,main,footer{padding:0 18px}.layout{gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(326px,1fr)}
+.transport{gap:7px;padding:12px 8px}#timeline{gap:1px}#play{width:72px;font-size:13px;padding:7px 3px}
+.stat small{display:block;font-size:11px}.stat strong{font-size:21px}.stat{padding:0 10px}
+.decide{padding:16px}.choice{grid-template-columns:15px 65px 1fr 47px}.intro{align-items:start;flex-direction:column}.intro p{font-size:14px}
+}
+@media(max-width:800px){
+.layout{display:flex;flex-direction:column}.stage{min-height:0;flex:none;aspect-ratio:1.48}
+.intro{margin:20px 0 16px;gap:8px}.intro .small{display:none}
+header{height:59px}.brand{font-size:18px;gap:6px}.brand span{font-size:13px;padding-left:8px}.brand svg{width:25px}
+#brief{min-height:0}.decide{gap:12px}.stat small{display:inline-block}
+.badge{display:none}header,main,footer{padding:0 13px}
+.numbers>div+div{padding-left:13px}.numbers>div{padding-right:7px}
+.numbers strong{font-size:22px}.numbers span{font-size:12px}
+.chart .row{flex-direction:column;align-items:start;gap:4px}#countLabel{text-align:left}#counts{gap:2px}
+#counts span{visibility:hidden}#counts button:nth-child(4n+1) span{visibility:visible}
+#distribution{padding:15px}.stats{padding:10px 0}
+}
+@media(max-width:545px){
+header{gap:4px}.brand span{font-size:12px}header button{font-size:12px;min-height:33px;padding:6px 8px}
+.stage .row{top:8px;left:8px;right:8px}.tag,#status{font-size:11px;padding:3px 6px}#status{left:8px;bottom:8px}
+.stat strong{font-size:19px;display:block;margin:0}.stat span{font-size:12px}.stat{padding:0 8px}
+.transport{flex-direction:column;align-items:stretch;gap:8px;padding:10px}#play{width:100%;min-height:35px}
+#timeline button{font-size:12px;min-height:35px}
+.numbers{grid-template-columns:1fr;margin:15px 0;gap:9px}
+.numbers>div,.numbers>div+div{display:flex;align-items:center;gap:13px;border:0;padding:0}.numbers strong{font-size:21px;min-width:108px}
+#distribution h2{font-size:18px}.chart h3{font-size:15px}
+dialog{padding:0 15px 18px}th,td{font-size:12px}h1{font-size:29px}
+}
+#perspective{display:flex;position:absolute;right:14px;bottom:13px;padding:3px;gap:2px;border-radius:10px;background:#051525d9;border:1px solid #afcff733}
+#perspective button{border:none;background:transparent;border-radius:7px;min-height:28px;font-size:12px;padding:5px 11px;color:#d4e7f6}
+#perspective button[aria-pressed=true]{background:#d9edff;color:#0f2434;font-weight:600}
+#perspective button:hover{box-shadow:inset 0 0 0 1px #adcdde70}
+@media(max-width:545px){#perspective{right:6px;bottom:6px;padding:2px}#perspective button{padding:3px 8px;min-height:25px;font-size:11px}}
+</style></head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 36 38" aria-hidden="true"><path fill="#b9f5be" d="M1 10 18 1l17 9-17 9z"/><path fill="#63c4b9" d="m1 14 17 9 17-9v6l-17 9-17-9z"/><path fill="#568ca8" d="m1 24 17 9 17-9v5l-17 9-17-9z"/></svg>Evoframe <span>Decision lab</span></div>
+<div class="flex"><span class="badge">Offline playback</span><button id="method">How it works</button></div></header>
+<main>
+<div class="intro"><div><h1>A quarter in Colombo</h1><p>Can you keep a team of 40 engineers together through a six-week hiring freeze?</p></div><span class="small">13 weeks &nbsp; / &nbsp; Earth &nbsp; / &nbsp; World seed 42</span></div>
+<div class="layout">
+<section class="panel film" aria-label="Office movie">
+<div class="stage"><canvas id="film" role="img" aria-label="An isometric office in Colombo. Team size, workstations, lighting and workload change with each weekly decision."></canvas>
+<div class="row"><span class="tag" id="place"></span><span class="tag" id="event"></span></div>
+<div class="tag" id="status"></div><div id="perspective" role="group" aria-label="Office view"><button id="floor" aria-pressed="true">Floor</button><button id="tower" aria-pressed="false">Tower</button></div></div>
+<div class="stats" id="stats" aria-label="End of selected week and changes since the previous week"></div>
+<div class="transport"><button id="play" class="primary">▶ Play</button><div id="timeline" aria-label="Choose a week"></div></div>
+</section>
+<section class="panel decide" aria-label="Decision controls">
+<div class="controls"><select id="mode" aria-label="Decision strategy">
+<option value="guarded">Laya + rules</option><option value="sample">Laya · weighted draw</option><option value="top">Laya · top choice</option><option value="rules">Rules only</option><option value="uniform">Random · equal odds</option></select>
+<button id="another">New draw</button></div>
+<div><div class="row"><h2 id="weekTitle"></h2><span id="source"></span></div><p id="brief"></p></div>
+<div><div class="row"><span class="eyebrow">Choose a priority</span><span class="eyebrow">Laya weight</span></div>
+<div id="choices"></div><p id="why"></p></div>
+<div id="end"><div class="row"><span class="eyebrow">Quarter end</span><button id="reset" class="ghost">Clear edits</button></div>
+<div id="difference" aria-live="polite"></div>
+<div class="row"><span id="seed" class="small"></span><button id="export" class="ghost">Save replay ↓</button></div></div>
+</section></div>
+<section id="distribution" class="panel"><div class="row"><h2>How many endings are possible?</h2><button class="ghost" id="results">Compare strategies ↗</button></div>
+<div class="numbers"><div><strong id="paths"></strong><span class="small">Legal paths over 13 weeks</span></div>
+<div><strong id="exact"></strong><span class="small">Endings at engine precision</span></div>
+<div><strong id="rounded"></strong><span class="small">Endings in whole units</span></div></div>
+<div class="chart"><div class="row"><h3>Paths by final team size</h3><div id="countLabel"></div></div>
+<div id="counts" aria-label="Select a final team size to replay an example"></div>
+<p class="small">Choose any bar to load one example. The green bar marks your current ending. Each legal path counts once, regardless of how likely Laya is to choose it.</p></div>
+</section>
+</main>
+<footer class="row small">Evoframe 0.3.0 · Local experiment &nbsp; / &nbsp; Simulated outcomes only. The people on screen represent groups.</footer>
+<dialog id="guide" aria-labelledby="guideTitle">
+<div class="row"><h2 id="guideTitle">Inside the experiment</h2><button id="close">Close</button></div>
+<h3>1. Give the manager a small menu</h3>
+<p>Each week the manager sets a priority. Deliver, Mentor, Hire and Balance change how much effort goes into shipping work, mentoring and growing the team. During weeks 5–10, hiring is unavailable and its allocation is zero. A deadline in week 8 and reviews in week 12 raise pressure.</p>
+<h3>2. Score situations locally</h3>
+<p id="inference"></p>
+<h3>3. Choose a decision strategy</h3>
+<p>In Laya + rules, pressure or low morale triggers mentoring. Otherwise, low cash triggers delivery. In other situations a seeded draw uses Laya’s weights. Laya · weighted draw uses those weights every week. Top choice always takes the largest weight. Rules only follows a fixed priority order. Random gives every legal option the same chance.</p>
+<h3>4. Change one week</h3>
+<p>Switch between Floor and Tower at any time. The office is a sample of the team. Lit tower windows show relative staffing. Choose a week and press a priority. The engine recalculates later choices with the same random draws and world conditions. Earlier choices stay fixed. Changing a past week clears any later manual selections. The player shows end-of-week values with changes from the previous week. Save replay exports the actual allocations for comparison with Evoframe’s built-in balanced strategy.</p>
+<h3 id="benchmark">5. Compare strategies</h3>
+<div class="scroll"><table><thead><tr><th>Strategy</th><th>Endings</th><th>Staff</th><th>Morale</th><th>Backlog</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p>The endings column counts distinct results from 1,000 decision seeds in the same world. Staff, morale and backlog are medians from a separate test on the same 1,000 different worlds for each strategy. Higher morale and lower backlog are desirable. These tests describe this simulation only.</p>
+<h3>6. Count every legal path</h3>
+<p id="explanation"></p>
+<p style="margin-top:9px">The same decision sequence and world seed reproduce the same states. A new draw only changes the decision seed. Laya’s scores express model preferences. They have not been calibrated against real managers’ behavior.</p>
+</dialog>
+<noscript>This offline player needs JavaScript enabled in your browser.</noscript>
+<script>/*lab*/</script>
+</body></html>

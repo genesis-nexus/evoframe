@@ -1,0 +1,61 @@
+{
+  "format": "evoframe/comparison-1",
+  "spec": {
+    "world": "island",
+    "environment": {
+      "planet": "earth",
+      "location": "kyoto",
+      "hour": 8,
+      "season": 0,
+      "length": 6
+    },
+    "title": "Tidehaven",
+    "prompt": "Can 32 islanders build a thriving village with limited food and a storm every six generations?",
+    "steps": 24,
+    "seed": 2645680042,
+    "goal": "balanced",
+    "people": 32,
+    "stock": 47,
+    "health": 65,
+    "pressure": 1.2,
+    "events": [
+      {
+        "at": 6,
+        "effect": "storm",
+        "name": "Storm",
+        "duration": 1,
+        "force": 1
+      },
+      {
+        "at": 12,
+        "effect": "storm",
+        "name": "Storm",
+        "duration": 1,
+        "force": 1
+      },
+      {
+        "at": 18,
+        "effect": "storm",
+        "name": "Storm",
+        "duration": 1,
+        "force": 1
+      },
+      {
+        "at": 24,
+        "effect": "storm",
+        "name": "Storm",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "lanes": [
+    {
+      "controller": "growth"
+    },
+    {
+      "controller": "resilience"
+    }
+  ]
+}

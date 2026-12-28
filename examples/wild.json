@@ -1,0 +1,61 @@
+{
+  "format": "evoframe/1",
+  "spec": {
+    "world": "wild",
+    "title": "Pine valley",
+    "prompt": "A herd of 26 deer evolves in an alpine valley. A harsh winter returns every four seasons. Can the forest recover?",
+    "steps": 24,
+    "seed": 4208009217,
+    "goal": "balanced",
+    "people": 26,
+    "stock": 67,
+    "health": 74,
+    "pressure": 1.2,
+    "events": [
+      {
+        "at": 4,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 8,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 12,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 16,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 20,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 24,
+        "effect": "storm",
+        "name": "Winter",
+        "duration": 1,
+        "force": 1.45
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {}
+}

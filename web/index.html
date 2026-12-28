@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#092a39">
+<meta name="referrer" content="no-referrer">
+<title>Evoframe · Evolution simulator</title>
+<style>/*APP_STYLE*/</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="world" aria-label="Animated isometric simulation. Drag to pan, scroll to zoom or use view controls."></canvas>
+  <div id="veil"></div>
+  <section id="split" aria-label="Synchronized comparison"></section>
+  <header>
+    <div class="group">
+      <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#c2fb72" d="m18 1 17 9-17 9L1 10Z"/><path fill="#96e887" d="m1 15 17 9 17-9v5L18 29 1 20Z"/><path fill="#67cdaa" d="m1 24 17 9 17-9v3l-17 9L1 27Z"/></svg>Evoframe</div>
+      <div class="sep"></div>
+      <button id="browse" class="flat" title="Scenarios" aria-label="Scenarios"><i data-icon="grid"></i><span>Scenarios</span><i data-icon="chevron"></i></button>
+      <button id="compare" class="flat" title="Compare strategies or models" aria-label="Compare"><i data-icon="split"></i><span>Compare</span></button>
+    </div>
+    <div class="group right">
+      <button id="connection" class="glass long" aria-label="Model settings" title="Model settings"><i data-icon="cpu"></i><span id="activeModel">Local engine</span><i data-icon="chevron"></i></button>
+      <button id="history" class="glass circle" title="Run history and files" aria-label="Run history and files"><i data-icon="history"></i></button>
+      <button id="cinema" class="glass circle" title="Cinema mode (F)" aria-label="Cinema mode"><i data-icon="expand"></i></button>
+    </div>
+  </header>
+  <section class="summary">
+    <div class="statusline"><div id="status"></div><span id="unit"></span></div>
+    <h1 id="title"></h1>
+    <div id="metrics"></div>
+  </section>
+  <section id="sky" class="glass" aria-label="Simulation environment">
+    <button hidden id="perspective" type="button" aria-label="Switch office view"></button>
+    <button id="planet" title="Choose planet" aria-label="Choose planet"><span class="planet earth" id="globe"></span><span id="planetName">Earth</span></button>
+    <button id="place" title="Choose location" aria-label="Choose location"><i data-icon="pin"></i><span id="placeName">Vancouver Island</span></button>
+    <button id="clock" title="Choose local time and starting season" aria-label="Time and season"><span id="sun"></span><span id="hour"></span><span id="season"></span></button>
+  </section>
+  <div class="viewtools glass">
+    <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+    <button id="fit" title="Reset camera" aria-label="Reset camera"><i data-icon="fit"></i></button>
+    <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+  </div>
+  <section class="director">
+    <div class="caption"><span id="story"></span></div>
+    <div id="transport">
+      <div class="group controls">
+        <button id="prev" class="circle" aria-label="Previous generation" title="Previous generation"><i data-icon="prev"></i></button>
+        <button id="play" class="circle" aria-label="Pause" title="Pause (Space)"></button>
+        <button id="next" class="circle" aria-label="Next generation" title="Next generation"><i data-icon="next"></i></button>
+      </div>
+      <div class="generation"><span id="gen"></span><span id="total"></span></div>
+      <div id="scrub">
+        <div id="rail"><div id="filled"></div><div id="ticks"></div><div id="handle"></div></div>
+        <input type="range" aria-label="Seek through generations" min="0" max="24" value="0" step="0.01" id="seek">
+        <output id="tip" hidden></output>
+      </div>
+      <button id="speed" class="flat" aria-label="Playback speed" title="Change playback speed">1×</button>
+      <div class="sep"></div>
+      <button class="flat" id="inspect" aria-label="Inspect generation" title="Inspect generation"><i data-icon="chart"></i><span>Inspect</span></button>
+    </div>
+    <form id="composer" autocomplete="off">
+      <button id="inspire" class="circle" type="button" aria-label="Choose an example" title="Choose an example"><i data-icon="pen"></i></button>
+      <textarea id="prompt" placeholder="Describe a scenario to simulate…" rows="1" maxlength="1500" aria-label="Describe a new scenario"></textarea>
+      <button id="chat" type="button" class="secondary" title="Use a ChatGPT or Claude reply" aria-label="Chat"><i data-icon="chat"></i>Chat</button>
+      <button class="primary" id="run" type="submit"><i data-icon="play"></i><span>Simulate</span></button>
+    </form>
+  </section>
+  <button id="moviePlay" class="glass circle" aria-label="Play movie"></button>
+  <button id="exit" class="glass circle" aria-label="Exit cinema mode" title="Exit cinema mode"><i data-icon="collapse"></i></button>
+  <div id="toast" role="status" hidden></div>
+  <input type="file" id="file" accept=".json,.jsonl,.ndjson" hidden>
+  <dialog id="panel" aria-labelledby="dialogTitle">
+    <div class="sectionHead"><h2 id="dialogTitle"></h2><button id="close" class="circle" aria-label="Close"><i data-icon="x"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+</main>
+<!--EVOFRAME_REPLAY-->
+<script type="module">/*APP_SCRIPT*/</script>
+</body>
+</html>

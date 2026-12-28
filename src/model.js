@@ -1,0 +1,59 @@
+import { atTime } from './environment.js';
+import { hashText, validateSpec, policy } from './scenario.js';
+
+export function endpointURL(base) {
+  const url=new URL(base);
+  const local=['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+  if(url.protocol!=='https:'&&!(url.protocol==='http:'&&local)) throw Error('Use HTTPS or an HTTP loopback address.');
+  if(url.username||url.password||url.search||url.hash) throw Error('Remove credentials, query strings and fragments from the endpoint.');
+  url.pathname=url.pathname.replace(/\/+$/,'');
+  if(!url.pathname.endsWith('/chat/completions'))url.pathname=url.pathname.replace(/\/+$/,'')+'/chat/completions';
+  return url.toString();
+}
+const schema = `Turn the scenario into a small evolutionary simulation. Return ONLY a valid JSON object.
+Use this exact shape:
+{"world":"island","title":"Short original title","steps":24,"people":30,"stock":65,"health":65,"pressure":1,"goal":"balanced","events":[{"at":5,"effect":"storm","name":"Hurricane","force":1,"duration":1}],"policies":[[40,35,25],[30,50,20]]}
+Pick the closest world: island (village, food, resilience), office (staff, cash, morale), orbit (crew, oxygen, hull integrity) wild (deer, forage, habitat) or city (a programmable district map for other scenarios).
+For city only, also set "design":{"people":"Robots","stock":"Charge","health":"Uptime","unit":"Month","actions":["Charging","Repair","Assembly"],"rates":[1,1,1],"zones":["housing","solar","tower","factory","lab","park","clinic","depot","solar"]}.
+Rename the three stocks and actions to match the experiment. Choose 3 rates in [0.7,1.3] multiplying production, protection, expansion respectively. Choose exactly 9 zones in row-major order from housing, solar, tower, factory, lab, park, clinic, depot. Repeats allowed. Match the user's description.
+Steps 2..120, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
+Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress or boom. Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. Do not include predictions, secrets or executable text.`;
+async function request(settings,instruction,body,signal) {
+  const model=settings.model.trim();
+  if(!model)throw Error('Enter a model ID.');
+  const headers={'Content-Type':'application/json'};
+  if(settings.key?.trim())headers.Authorization='Bearer '+settings.key.trim();
+  const target=endpointURL(settings.base);
+  signal?.throwIfAborted();
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),45000);
+  const stop=()=>ctrl.abort();
+  signal?.addEventListener('abort',stop,{once:true});
+  try{
+    const response=await fetch(target,{method:'POST',headers,credentials:'omit',redirect:'error',
+      cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal,
+      body:JSON.stringify({model,messages:[{role:'system',content:instruction},{role:'user',content:body}]})});
+    if(!response.ok)throw Error('Model request returned HTTP '+response.status+'. Check your endpoint, model and key.');
+    const data=await response.json();
+    const raw=data.choices?.[0]?.message?.content;
+    if(typeof raw!=='string'||raw.length>50000)throw Error('The model returned no usable JSON.');
+    try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
+    catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
+  }catch(e){
+    if(ctrl.signal.aborted)throw Error(signal?.aborted?'Request cancelled.':'Model request timed out.');
+    if(e instanceof TypeError)throw Error('Cannot reach this model. Check browser CORS permissions or use the local CLI.');
+    throw e;
+  }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+}
+export async function compileScenario(prompt,settings,signal){
+  const raw=await request(settings,schema,prompt,signal);
+  return validateSpec({...raw,prompt,seed:hashText(prompt)});
+}
+export async function suggest(run,settings,signal){
+  const {spec,frames}=run, last=frames.at(-1);
+  const body=JSON.stringify({scenario:spec.prompt,world:spec.world,design:spec.design,goal:spec.goal,state:last.state,
+    environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),
+    lastWinner:last.candidates[0]?.genes});
+  const instruction='Propose one strategy. Return only {"weights":[40,35,25]} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. The simulated world evaluates it independently.';
+  return policy((await request(settings,instruction,body,signal)).weights);
+}

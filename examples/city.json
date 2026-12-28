@@ -1,0 +1,53 @@
+{
+  "format": "evoframe/1",
+  "spec": {
+    "world": "city",
+    "design": {
+      "people": "Residents",
+      "stock": "Power",
+      "health": "Reliability",
+      "unit": "Month",
+      "zones": [
+        "factory",
+        "tower",
+        "clinic",
+        "clinic",
+        "solar",
+        "solar",
+        "depot",
+        "park",
+        "housing"
+      ],
+      "actions": [
+        "Generation",
+        "Maintenance",
+        "Construction"
+      ],
+      "rates": [
+        1,
+        1,
+        1
+      ]
+    },
+    "title": "Sunport",
+    "prompt": "A coastal city of 120 residents needs reliable power for its hospital, factories and homes. Build solar farms and survive a blackout in month 6.",
+    "steps": 24,
+    "seed": 260356381,
+    "goal": "resilience",
+    "people": 120,
+    "stock": 62,
+    "health": 68,
+    "pressure": 1,
+    "events": [
+      {
+        "at": 6,
+        "effect": "shortage",
+        "name": "Blackout",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {}
+}

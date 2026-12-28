@@ -1,0 +1,33 @@
+{
+  "format": "evoframe/1",
+  "spec": {
+    "world": "island",
+    "title": "Tidehaven",
+    "prompt": "32 villagers on an island with limited food. A severe storm in season 4. Aid arrives in season 6. Run 8 generations.",
+    "steps": 8,
+    "seed": 879114048,
+    "goal": "balanced",
+    "people": 32,
+    "stock": 47,
+    "health": 65,
+    "pressure": 1.2,
+    "events": [
+      {
+        "at": 4,
+        "effect": "storm",
+        "name": "Storm",
+        "duration": 1,
+        "force": 1.45
+      },
+      {
+        "at": 6,
+        "effect": "aid",
+        "name": "Aid arrives",
+        "duration": 1,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "proposals": {}
+}
