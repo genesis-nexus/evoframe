@@ -96,11 +96,12 @@ export function validateSpec(raw) {
   }).sort((a,b)=>a.at-b.at);
   if(raw.surprises&&!Object.hasOwn(surpriseLevels,raw.surprises))throw Error('Surprise disasters are rare or often.');
   if(!Array.isArray(raw.policies??[])||(raw.policies||[]).length>6)throw Error('Expected up to six initial strategies.');
+  if(raw.horizon!==undefined&&raw.horizon!==0&&!(Number.isInteger(raw.horizon)&&raw.horizon>=1&&raw.horizon<=24))throw Error('A planning horizon is 1 to 24 generations.');
   return {world,...(raw.environment?{environment:normalizePlace(raw.environment)}:{}),...(world==='city'?{design:cityDesign(raw.design)}:{}),title:words(raw.title??k.title,46),prompt:words(raw.prompt??k.demo,1500),
     steps:n,seed:Math.round(finite(raw.seed??1,0,4294967295,'seed')),goal:raw.goal??'balanced',
     people:Math.round(finite(raw.people??k.start,1,1000000,'population')),stock:finite(raw.stock??k.supply,0,100),
     health:finite(raw.health??k.health0,0,100),pressure:finite(raw.pressure??1,0.4,2,'pressure'),
-    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),policies:(raw.policies??[]).map(policy)};
+    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),...(raw.horizon?{horizon:raw.horizon}:{}),policies:(raw.policies??[]).map(policy)};
 }
 const numbers={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,twenty:20};
 function inferWorld(q){

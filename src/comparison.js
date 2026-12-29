@@ -44,7 +44,8 @@ export function compare(input,items=[{controller:'growth'},{controller:'resilien
   const lanes=items.map(v=>lane(spec,v));
   // A collapsed branch stays visible at zero while the other branches continue.
   const longest=lanes.reduce((a,b)=>a.frames.length>=b.frames.length?a:b);
-  return {format:extended(spec)?'evoframe/comparison-2':'evoframe/comparison-1',spec,lanes,frames:longest.frames};
+  const format=spec.horizon?'evoframe/comparison-4':extended(spec)?'evoframe/comparison-2':'evoframe/comparison-1';
+  return {format,spec,lanes,frames:longest.frames};
 }
 export function laneFrame(lane,t){
   return lane.frames[Math.min(Math.floor(t),lane.frames.length-1)];

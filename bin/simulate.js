@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
+import { parsePrompt, simulate, begin, advance, recipe, validateSpec } from '../src/engine.js';
 import { compare, letters, controllers } from '../src/comparison.js';
 import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
@@ -11,7 +11,7 @@ const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   compare:{type:'string'},planet:{type:'string'},location:{type:'string'},hour:{type:'string'},
   season:{type:'string'},length:{type:'string'},
   input:{type:'string'},seed:{type:'string'},out:{type:'string'},audit:{type:'string'},
-  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'}
+  metric:{type:'string'},horizon:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'}
 }});
 async function main(){
   if(opt.help){
@@ -20,11 +20,12 @@ async function main(){
     console.log('With --model, add --cache FILE to reuse replies across runs. Repeated requests then make no provider calls.');
     console.log('Optional local direction for new runs only. Use --director offline|laya|chat [--director-model NAME] [--director-port 11434] [--director-budget 4].');
     console.log('Compare two or three of growth, resilience, reserves, balanced, fixed. Season IDs follow the local order, starting at 0.');
+    console.log('Add --horizon 1..24 to let the search credit each strategy with what it would earn over that many more generations. 8 is a good start.');
     for(const [id,p] of Object.entries(planets))console.log(id+'   '+Object.keys(p.sites).join(', '));
     return;
   }
   let run;
-  const flags=['planet','location','hour','season','length','compare','director','director-model','director-port','director-budget'];
+  const flags=['planet','location','hour','season','length','compare','horizon','director','director-model','director-port','director-budget'];
   if(!opt.input&&opt.metric)throw Error('Use --metric with --input and an OpenEvolve trace.');
   if(opt.cache!==undefined&&!opt.model)throw Error('Use --cache with --model.');
   if(opt.cache!==undefined&&existsSync(opt.cache))modelCache.load(JSON.parse(readFileSync(opt.cache,'utf8')));
@@ -52,6 +53,10 @@ async function main(){
     let spec=located(parsePrompt(prompt),environment);
     if(opt.model)spec=located(await compileScenario(prompt,settings),spec.environment);
     if(opt.seed!==undefined)spec.seed=Number(opt.seed);
+    if(opt.horizon!==undefined){
+      if(!/^\d+$/.test(opt.horizon))throw Error('Use an integer from 1 to 24 for --horizon.');
+      spec=validateSpec({...spec,horizon:Number(opt.horizon)});
+    }
     if(strategies)run=compare(spec,strategies);
     else if(budget){
       run=begin(spec);
