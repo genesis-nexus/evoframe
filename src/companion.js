@@ -4,6 +4,7 @@ import { compare, laneFrame } from './comparison.js';
 import { begin } from './engine.js';
 import { packFor, policy, goals, hashText } from './scenario.js';
 import { atTime, located } from './environment.js';
+import { isDisaster } from './disasters.js';
 
 export function checkpoint(input, choices=[], rounds=Math.min(4,input.steps), baseline='balanced', name='Chat strategy'){
   const origin=begin(located(input)), s=origin.spec, k=packFor(s);
@@ -28,7 +29,8 @@ export function checkpoint(input, choices=[], rounds=Math.min(4,input.steps), ba
     metrics:{population:k.people,reserves:k.stock,health:k.health},actions:k.actions,
     state,baseline,baselineState:match?read(laneFrame(match.lanes[1],done?s.steps:frame.t)):state,
     ...(done?{}:{next:windows[choices.length],remaining:windows.slice(choices.length),
-      events:s.events.filter(e=>e.at+e.duration>frame.t).map(e=>[e.at,e.effect,e.duration,e.force])}),
+      events:s.events.filter(e=>e.at+e.duration>frame.t).map(e=>[e.at,e.effect,e.duration,e.force]),
+      ...(s.surprises?{surprises:s.surprises}:{})}),
     complete:done
   };
   const tag=hashText(JSON.stringify([s,rounds,choices,baseline])).toString(36);
@@ -45,6 +47,7 @@ export function chatMessage(spec,point,adaptive){
     'Return '+n+' allocation triple(s), '+(adaptive?'only for the next inclusive turn range.':'one per remaining inclusive turn range, in order.'),
     'Each triple divides 100 whole percentage points among the three actions in the order shown. Each split holds until the next window.',
     'Protect reserves and health (0 to 100). Low reserves and poor health hurt growth. Backlog is harmful. A freeze prevents growth. Events are [turn, effect, duration, strength].',
+    ...(r.surprises||r.events?.some(e=>isDisaster(e[1]))?['Natural disasters cost reserves, health and population. The second action and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold.'+(r.surprises?' More may strike without warning.':'')]:[]),
     'Return ONLY JSON with this exact id and '+n+' row(s). Example shape: '+JSON.stringify({id:tag,choices:Array.from({length:n},()=>[40,35,25])})
   ].join('\n');
 }

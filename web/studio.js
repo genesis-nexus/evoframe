@@ -4,7 +4,7 @@ import { begin, simulate, parsePrompt } from '../src/engine.js';
 import { packFor } from '../src/scenario.js';
 import { icon } from './icons.js';
 import { schemes } from './district.js';
-import { drawFrame } from './scene.js';
+import { drawFrame,portrait } from './scene.js';
 import { endpointURL } from '../src/model.js';
 
 const $=id=>document.getElementById(id);
@@ -105,7 +105,7 @@ export function drawLanes(run,time,settings){
     const cam=drawFrame(canvas,l,time,{...settings,lane:i,officeView:view,
       widthUnit:office?953:mobile?1020:1050,heightUnit:scaleH,center:middle,
       directed:false,static:settings.static});
-    if(!camera)camera=cam;
+    if(camera)camera.pending||=cam.pending;else camera=cam;
   });
   return camera;
 }
@@ -146,7 +146,7 @@ export function environmentPanel(api,focus){
   const locations=$('locations'),seasons=$('seasonPick'),length=$('seasonLength'),hour=$('startHour');
   function refresh(){
     const e=atTime(p,0),trial=begin(located(base,p));
-    drawFrame($('geoPreview').querySelector('canvas'),trial,0,{static:true,heightUnit:619,widthUnit:1160,center:.532});
+    portrait($('geoPreview').querySelector('canvas'),trial,0,{static:true,heightUnit:619,widthUnit:1160,center:.532});
     $('geoPreview').querySelector('figcaption').textContent=[e.name,e.area,e.seasonName,e.phase].join(' · ');
     $('environmentHint').textContent='Each generation advances the local clock by '+planets[p.planet].hours+' hours. These illustrative seasons affect supplies and health. Apply to restart here and keep this setting for new runs.';
   }

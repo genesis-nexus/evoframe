@@ -66,7 +66,7 @@ test('the board draws a key, a dashed capped backlog and solid morale without to
     const {calls, canvas} = recorder();
     drawFrame(canvas, run, t, {lane, static: true, settled: true});
     const text = calls.filter(c => c[0] === 'fillText').map(c => c[1]);
-    assert.ok(text.includes('Morale') && text.includes('Backlog, max 100'), 'key is drawn');
+    assert.ok(text.includes('Morale') && text.includes('Backlog ≤100'), 'key is drawn');
     const dashes = calls.filter(c => c[0] === 'setLineDash').map(c => c[1].join(','));
     assert.ok(dashes.includes('2,2'), 'cap line is dashed');
     if (t) assert.ok(dashes.includes('5,3'), 'backlog line is dashed');
