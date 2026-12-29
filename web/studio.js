@@ -5,6 +5,7 @@ import { packFor } from '../src/scenario.js';
 import { icon } from './icons.js';
 import { schemes } from './district.js';
 import { drawFrame,portrait } from './scene.js';
+import { density } from './pacing.js';
 import { endpointURL } from '../src/model.js';
 
 const $=id=>document.getElementById(id);
@@ -86,7 +87,8 @@ export function drawLanes(run,time,settings){
   const grid=$('split');
   let camera;
   const mobile=innerWidth<=760&&innerHeight>570;
-  const d=Math.min(2,devicePixelRatio||1,Math.sqrt(2120000/(grid.clientHeight*grid.clientWidth||1)));
+  // Side by side, three places share the memory of one: never below the screen's CSS pixels.
+  const d=density(grid.clientWidth,grid.clientHeight,devicePixelRatio,{pixels:4200000});
   run.lanes.forEach((l,i)=>{
     const el=grid.children[i],canvas=el.querySelector('canvas');
     if(el.hidden)return;

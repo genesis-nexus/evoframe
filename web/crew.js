@@ -29,11 +29,12 @@ if(inside){
   }
   const wake=()=>{if(!waiting){waiting=true;port2.postMessage(0);}};
   port1.onmessage=step;
-  globalThis.onmessage=({data:{id,order,want,frame,turn,keep,room}})=>{
+  globalThis.onmessage=({data:{id,order,want,frame,turn,keep,room,ahead}})=>{
     let city=cities.get(id);if(city)cities.delete(id);else{city=assemble(order);city.id=id;}cities.set(id,city);
     // Pictures that the page has already do not need to be drawn again.
     if(keep)for(const o of [city.ground,...city.objects])o.rough={sent:true};
-    if(frame){if(here&&here!==city)here.frame=null;here=city;if(job&&(job.city!==city||job.aim==='sharp'))job=null;Object.assign(city,{want,frame,turn});}
+    // The next look of a place may be made sharp too, after the place on the screen.
+    if(frame){if(!ahead){if(here&&here!==city)here.frame=null;here=city;if(job&&(job.city!==city||job.aim==='sharp'))job=null;}Object.assign(city,{want,frame,turn});}
     for(const [key,c] of cities){if(cities.size<=room)break;if(c!==here&&c!==city)cities.delete(key);}
     wake();
   };
@@ -51,9 +52,9 @@ export function hire(){
     const text=typeof document==='object'&&document.getElementById('engine')?.textContent,cut=text?text.indexOf(MARK):-1;
     if(cut<0||typeof Worker!=='function'||typeof OffscreenCanvas!=='function')return crew;
     const url=URL.createObjectURL(new Blob([text.slice(0,cut)],{type:'text/javascript'})),worker=new Worker(url);
-    crew={worker,up:false,follow(city,order,sharp){
-      const key=city.turn+'|'+sharp;if(city.told===key)return;city.told=key;cities.set(city.id,city);if(cities.size>5)cities.delete(cities.keys().next().value);
-      worker.postMessage({id:city.id,order,want:city.want,frame:sharp&&city.want>.5?city.frame:null,turn:city.turn,room:roomy()?3:1,keep:!!city.ground.rough&&city.objects.every(o=>o.rough)});
+    crew={worker,up:false,follow(city,order,sharp,ahead=false){
+      const key=city.turn+'|'+sharp+'|'+ahead;if(city.told===key)return;city.told=key;cities.set(city.id,city);if(cities.size>5)cities.delete(cities.keys().next().value);
+      worker.postMessage({id:city.id,order,want:city.want,frame:sharp&&city.want>.5?city.frame:null,ahead,turn:city.turn,room:roomy()?3:1,keep:!!city.ground.rough&&city.objects.every(o=>o.rough)});
     }};
     worker.onerror=e=>{e.preventDefault?.();dismiss();};
     worker.onmessage=({data:m})=>{
