@@ -102,6 +102,7 @@ test('stdio interoperates with a negotiated MCP session and recovers from malfor
     {method:'tools/call',params:{name:'network'}},{method:'ping'}]);
   assert.equal(r[0].result.protocolVersion,'2025-11-25');
   assert.equal(r[1].result.tools.length,2);
+  assert.ok(!('ttlMs' in r[1].result)&&!('cacheScope' in r[1].result));
   assert.equal(r[2].error.code,-32700);
   assert.equal(r[3].error.code,-32600);
   assert.equal(JSON.parse(r[4].result.content[0].text).state.turn,20);
@@ -117,6 +118,10 @@ test('modern MCP requests work without an initialization handshake',()=>{
     {method:'server/discover',params:{_meta:{..._meta,[key]:'unknown'}}}]);
   assert.ok(r[0].result.supportedVersions.includes(_meta[key]));
   assert.equal(r[1].result.resultType,'complete');
+  for(const {result} of r.slice(0,2)){
+    assert.equal(result.ttlMs,0);
+    assert.equal(result.cacheScope,'private');
+  }
   assert.deepEqual(JSON.parse(r[2].result.content[0].text).next,[1,5]);
   assert.equal(r[3].error.code,-32022);
 });

@@ -24,7 +24,9 @@ function receive(line){
   const modern=version===current;
   if(modern&&(!meta[prefix+'clientInfo']||!meta[prefix+'clientCapabilities']))return error(id,-32602,'Missing client metadata');
   const reply=result=>send({id,result:modern?{resultType:'complete',_meta:{[prefix+'serverInfo']:info},...result}:result});
-  if(method==='server/discover'&&modern)return reply({supportedVersions:versions,capabilities,instructions});
+  // MCP 2026-07-28 requires cache hints on cacheable results. Zero means always refetch.
+  const cache=modern?{ttlMs:0,cacheScope:'private'}:{};
+  if(method==='server/discover'&&modern)return reply({...cache,supportedVersions:versions,capabilities,instructions});
   if(method==='initialize'&&!modern){
     if(typeof params.protocolVersion!=='string')return error(id,-32602,'Missing protocol version');
     initialized=true;
@@ -33,7 +35,7 @@ function receive(line){
   }
   if(method==='ping')return reply({});
   if(!modern&&!initialized)return error(id,-32600,'Initialize first');
-  if(method==='tools/list')return reply({tools});
+  if(method==='tools/list')return reply({...cache,tools});
   if(method!=='tools/call')return error(id,-32601,'Method not found');
   if(!tools.some(t=>t.name===params.name))return error(id,-32602,'Unknown tool');
   try{return reply(callTool(params.name,params.arguments));}
