@@ -23,9 +23,23 @@ Turn the actual scenario into initial conditions, strategies and timed shocks. E
 // Only the raw reply text is kept, in memory. API keys are never part of the cache.
 // Pass settings.cache=false to ask the model again, for example to sample a second answer.
 const memo=new Map(), MEMO_LIMIT=200;
+export const MODEL_CACHE_VERSION='evoframe/model-cache-1';
 export const modelCache={hits:0,misses:0,
   get size(){return memo.size;},
-  clear(){memo.clear();this.hits=0;this.misses=0;}};
+  clear(){memo.clear();this.hits=0;this.misses=0;},
+  // A saved cache lets a later process replay the same requests without calls.
+  // Every reply is validated again when it is reused, so an edited file cannot bypass the checks.
+  save(){return {format:MODEL_CACHE_VERSION,entries:[...memo]};},
+  load(data){
+    if(data?.format!==MODEL_CACHE_VERSION||!Array.isArray(data.entries))throw Error('Expected an Evoframe model cache file.');
+    let n=0;
+    for(const e of data.entries.slice(-MEMO_LIMIT)){
+      if(!Array.isArray(e)||typeof e[0]!=='string'||typeof e[1]!=='string'||e[0].length>200000||e[1].length>50000)continue;
+      memo.delete(e[0]);memo.set(e[0],e[1]);n++;
+    }
+    while(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
+    return n;
+  }};
 function parseReply(raw){
   try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
   catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
@@ -40,8 +54,11 @@ async function request(settings,instruction,body,signal,check=x=>x) {
   const cache=settings.cache!==false, key=JSON.stringify([target,model,instruction,body]);
   if(cache&&memo.has(key)){
     const raw=memo.get(key);
-    memo.delete(key);memo.set(key,raw);modelCache.hits++;
-    return check(parseReply(raw));
+    memo.delete(key);
+    // A reply that no longer passes validation (for example from an edited file) is dropped and asked again.
+    let value,ok=true;
+    try{value=check(parseReply(raw));}catch{ok=false;}
+    if(ok){memo.set(key,raw);modelCache.hits++;return value;}
   }
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),45000);
