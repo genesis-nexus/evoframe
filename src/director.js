@@ -1,5 +1,6 @@
 import { hashText, packFor } from './scenario.js';
 import { activeScenes, classify } from './activities.js';
+import { intentOf } from './intents.js';
 import { disasters, isDisaster } from './disasters.js';
 
 // Primitives are capabilities, never script, filenames or free-form canvas calls.
@@ -10,14 +11,18 @@ export const sceneFormat='evoframe/direction-2';
 const firstFormat='evoframe/direction-1',sceneFormats=[firstFormat,sceneFormat];
 export const moves={
   gather:'Stand in a circle and listen', cheer:'Raise arms and celebrate', present:'Show a prototype or give a talk',
-  debate:'Face each other, gesture and step apart', carry:'Move a parcel or equipment', work:'Keep working at stations'
+  debate:'Face each other, gesture and step apart', carry:'Move a parcel or equipment', work:'Keep working at stations',
+  meet:'Sit down or stand in twos and talk', pair:'Help one another at a workstation', sort:'Move cards across a task board', share:'Eat and drink around a table',
+  rest:'Sit on the floor and relax', repair:'Hammer, build and mend', tend:'Bend down and look after plants', patrol:'Walk a round with lanterns', shelter:'Huddle close together'
 };
 export const lighting={daylight:'Normal local light',warm:'Soft amber lanterns',cool:'Cool blue demonstration',rose:'Pink and violet festival lighting'};
 export const objects={
   bunting:'Hanging flags and coloured bulbs', balloons:'A bunch of balloons', cake:'Layered cake with candles',
-  crates:'Delivery boxes', easel:'Presentation board', plants:'Potted plants', confetti:'Falling streamers', lanterns:'Floating lanterns'
+  crates:'Delivery boxes', easel:'Presentation board', plants:'Potted plants', confetti:'Falling streamers', lanterns:'Floating lanterns',
+  cards:'Task board with colored cards', vacancies:'Board with open roles', screen:'Large screen with a progress bar', meal:'Pots, bowls and bread', rug:'Rug with cushions and tea',
+  tools:'Workbench, ladder and timber', wall:'Stone wall that rises', frame:'House frame that goes up', tent:'Open tent with beds', baskets:'Baskets of fresh produce', engine:'Generator with a control panel'
 };
-export const focusAreas={wide:'Wide room view',table:'Meeting table',aisle:'Central aisle',desks:'Workstations'};
+export const focusAreas={wide:'Wide room view',table:'Meeting table',aisle:'Central aisle',desks:'Workstations',front:'Open floor in front'};
 const controlled=['close','leave','arrive','build','wait'];
 const known={
   bankruptcy:['close','dark','wide','crates'], closure:['close','dark','wide','crates'],
@@ -60,9 +65,19 @@ const examples=[
   ['sprint review audit deadline crunch project testing code debugging repairs focus production',
     ['work','cool','desks','easel']]
 ];
+// Everyday work, by what the words of an action ask for.
+const chores={
+  hire:['meet','daylight','table','vacancies'], pair:['pair','daylight','desks'], listen:['meet','warm','aisle','plants'], sort:['sort','cool','table','cards'],
+  ship:['work','cool','desks','screen'], rest:['rest','warm','front','rug','lanterns'], eat:['share','warm','front','meal'], carry:['carry','daylight','aisle','crates'],
+  tend:['tend','daylight','aisle','plants','baskets'], repair:['repair','daylight','front','tools'], hide:['shelter','cool','front'], teach:['present','cool','table','easel','plants'],
+  gather:['gather','warm','table','plants'], heal:['meet','daylight','wide','tent'], wall:['repair','daylight','wide','wall'], build:['repair','daylight','wide','frame'],
+  power:['repair','cool','wide','engine'], walk:['patrol','cool','wide']
+};
 const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
 const localData=examples.map(([words,parts])=>({words:tokens(words),parts}));
-export function localPlan(label){
+export function localPlan(label,world='office'){
+  const intent=intentOf(label,world);
+  if(intent)return plan(chores[intent],'examples');
   const query=tokens(label);
   let best=0,chosen;
   for(const {words,parts} of localData){
@@ -116,7 +131,7 @@ export function stageFrame(spec,prev,frame,format){
   const events=eventLog(spec,prev,frame,format),lead=events[0];
   const seed=hashText(JSON.stringify([spec.seed,spec.world,frame.t,frame.state,frame.candidates[0].genes,events]));
   const parts=known[lead.kind];
-  const design=parts?plan(parts):localPlan(lead.name);
+  const design=parts?plan(parts):localPlan(lead.name,spec.world);
   frame.journal=Object.freeze(events);
   frame.scene=freezePlan({...design,seed});
 }

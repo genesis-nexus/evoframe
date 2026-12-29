@@ -9,9 +9,10 @@ import { checkpoint, readReply } from '../src/companion.js';
 import { compute } from '../bin/assistant.js';
 import { suggest } from '../src/model.js';
 import { importRun } from '../src/trace.js';
-import { localPlan, sceneCaption, validateDesign } from '../src/director.js';
+import { localPlan, moves, objects, sceneCaption, validateDesign } from '../src/director.js';
 import { createDirector, directorOptions } from '../src/scene-model.js';
-import { sceneTime, groupPose, outdoors } from '../web/scene-assets.js';
+import { intentOf } from '../src/intents.js';
+import { models, stages, sceneTime, groupPose, outdoors } from '../web/scene-assets.js';
 import { officeActivity } from '../web/workplace.js';
 import { simulateOffice, asRecipe } from '../lab/run.js';
 
@@ -272,4 +273,37 @@ test('a recording from the first version of the director opens and saves unchang
   assert.ok(!today.direction.lanes[0][4].journal.some(e=>e.kind==='expansion'));
   today.direction.format='evoframe/direction-1';
   assert.throws(()=>importRun(JSON.stringify(today)),/recorded events/);
+});
+
+test('Plain words tell what an action asks people to do',()=>{
+  // None of these come from the runs that the word lists were written for.
+  const said={
+    office:{'Recruit a data analyst':'hire','Phone the top applicants for interviews':'hire','Mentor the graduates':'pair','Do pair programming all week':'pair','Catch up one on one':'listen','Listen to what worries people':'listen',
+      'Prioritise the support queue':'sort','Draw up a roadmap':'sort','Deploy the billing service':'ship','Finish and test the login page':'ship','Take a quiet week and recharge':'rest','Send everyone on holiday':'rest','Cook dinner for the night shift':'eat','Fix the broken air conditioning':'repair'},
+    island:{'Stack sandbags along the harbor':'wall','Build huts above the tide line':'build','Mend the fishing nets':'repair','Harvest the rice early':'tend','Haul timber to the beach':'carry','Cook a feast for the village':'eat','Scout the northern shore':'walk','Take refuge in the caves':'hide','Nurse the injured':'heal'},
+    orbit:{'Weld the cracked airlock':'repair','Water the greenhouse crops':'tend','Run the generators at full load':'power','Sleep in shorter shifts':'rest'},
+    wild:{'Forage in the northern meadow':'tend','Migrate over the pass':'walk','Rest by the river':'rest'}
+  };
+  for(const [world,list] of Object.entries(said))for(const [label,intent] of Object.entries(list))assert.equal(intentOf(label,world),intent,world+': '+label);
+  for(const label of ['Qzx 987','Seed swap','Night vigil','Digital twin','Customer feedback','Protect the deadline',''])assert.equal(intentOf(label),null,label);
+});
+
+test('Different actions make different scenes, and the numbers stay the same',()=>{
+  const labels=['Interview two candidates','Pair on code reviews','Hold one-to-one check-ins','Triage the backlog','Ship the release','Rest and recover','Share a team lunch','Repair the servers','Shelter drill'];
+  const looks=new Set(labels.map(name=>{const {move,props}=localPlan(name);return move+props;}));
+  assert.equal(looks.size,labels.length);
+  assert.notDeepEqual(localPlan('Raise the storm walls','island').props,localPlan('Build new homes','island').props);
+  const play=activity=>({controller:'model',name:activity,decisions:{1:{weights:[40,35,25],activity}}}),run=compare(studio,[play('Triage the backlog'),play('Share a team lunch')]),[a,b]=run.lanes;
+  assert.deepEqual(a.frames.map(f=>f.state),b.frames.map(f=>f.state));
+  assert.deepEqual([a.frames[1].scene.move,b.frames[1].scene.move],['sort','share']);
+  assert.deepEqual(read(run).lanes[1].frames.map(f=>f.scene),b.frames.map(f=>f.scene));
+});
+
+test('Every name in the vocabulary has a picture, and every group stays on its ground',()=>{
+  const drawn=['bunting','balloons','plants','lanterns','crates','confetti'];
+  for(const name of Object.keys(objects))assert.ok(models[name]||stages[name]||drawn.includes(name),name);
+  for(const move of Object.keys(moves))for(let i=0;i<8;i++)for(const p of [0,.5,1]){
+    const g=groupPose({move,p,props:[],has:()=>false},i,8,2+p);
+    assert.ok(Math.abs(g.x)<=5.3&&Math.abs(g.y)<=3.4&&Number.isFinite(g.active??0),move);
+  }
 });

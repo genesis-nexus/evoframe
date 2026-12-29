@@ -93,7 +93,7 @@ export function createDirector(settings={},signal){
       const reason=signal?.aborted?'cancelled':ctrl.signal.aborted?'timeout':
         err instanceof TypeError||err.message==='offline'?'offline':'invalid';
       if(reason==='offline'||reason==='timeout')unavailable=reason;
-      return {...localPlan(label),reason};
+      return {...localPlan(label,world),reason};
     }finally{
       clearTimeout(timer);
       signal?.removeEventListener('abort',cancel);
@@ -105,7 +105,7 @@ export function createDirector(settings={},signal){
     const key=JSON.stringify([world,e.name]);
     if(!cache.has(key)){
       const reason=unavailable||(calls>=budget?'budget':'');
-      cache.set(key,reason?{...localPlan(e.name),reason}:infer(world,e.name));
+      cache.set(key,reason?{...localPlan(e.name,world),reason}:infer(world,e.name));
     }
     const {source,reason,...design}=await cache.get(key);
     if(!signal?.aborted)frame.scene=customPlan(frame,design,source,reason);
