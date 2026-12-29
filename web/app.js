@@ -33,6 +33,12 @@ let run, time=0, speed=1, playing=!reduced, beforePanel=false, zoom=1, dx=0,dy=0
 let dirty=true, lastUI='',lastPaint=-1, lastClock=0, dragging=false, toastTimer, settings=null;
 let filmMode=false, compiling=null, guide=null, autoplayAfterSeek=false;
 let generationSeconds=4.5, camera={scale:1};
+// Wallpaper mode plays a run full screen with no controls, again and again, for a desktop
+// background. It needs no network and no model, like any saved run.
+const wallpaper=document.body.dataset.mode==='wallpaper'||/^#wallpaper\b/.test(location.hash);
+// It keeps one high camera, like the player's opening view, and draws every figure sharp.
+const sharp={cap:260,hold:0};
+let restingUntil=0;
 // The pacer picks the frame rate and the sharpness of figures while a place loads and then
 // keeps them, so playback holds one steady look. A paused view is always drawn in full.
 const pace=pacer();
@@ -61,17 +67,17 @@ function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760;
   // A landscape fills the screen. Phones held upright see a narrower part of it.
   const {center,heightUnit,widthUnit}=viewSettings({width:w,height:h,film:filmMode});
-  const live=playing&&pace.live(),budget=pace.budget();
+  const live=playing&&(wallpaper?sharp:pace.live()),budget=pace.budget();
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live,budget,zoom,panX:dx,panY:dy});
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live,budget,zoom,panX:dx,panY:dy,steady:wallpaper});
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,rise:filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live,budget});
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:!wallpaper&&compact&&zoom===1&&!dx&&!dy,rise:wallpaper||filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live,budget,steady:wallpaper});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
 }
@@ -177,10 +183,12 @@ function tick(now){
       if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
     }
     time=Math.min(time,run.frames.length-.001);
-    if(finished())playing=false;
+    if(finished()&&!wallpaper)playing=false;
+    if(finished()&&wallpaper)rest(now);
     dirty=true;
   }
-  if(dirty&&(due||!playing)){
+  // A wallpaper is content with 30 frames per second, to leave the computer to its owner.
+  if(dirty&&((wallpaper?now-lastPaint>1000/31:due)||!playing)){
     lastPaint=now;update();
     const start=performance.now();draw();
     if(playing)pace.measure(performance.now()-start,camera);
@@ -188,6 +196,13 @@ function tick(now){
     if(pace.take())size();
   }
   requestAnimationFrame(tick);
+}
+// At the end the last scene holds for a few seconds, fades out and the run starts again.
+function rest(now){
+  if(!restingUntil){restingUntil=now+6000;return;}
+  if(now<restingUntil||$('stage').classList.contains('fading'))return;
+  $('stage').classList.add('fading');
+  setTimeout(()=>{time=0;restingUntil=0;resetCamera();lastUI='';dirty=true;update();$('stage').classList.remove('fading');},1400);
 }
 function playPause(){
   if(compiling)return;
@@ -484,6 +499,7 @@ canvas.onpointermove=e=>{
   dy=clamp(dragging.dy+(e.clientY-dragging.y)*px,-reach().y,reach().y);dirty=true;
 };
 window.addEventListener('keydown',e=>{
+  if(wallpaper)return;
   if(panel.open||e.target.matches('textarea,input,select')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='m'||e.key==='M'){if(atlas.isOpen())atlas.close();else openMap();return;}
   if(atlas.isOpen())return;
@@ -533,5 +549,15 @@ if(!replay&&start==='director')jump(1.12,false);
 if(replay){
   $('connection').onclick=()=>notify('Offline replay. Open the full player to configure an API connection.');
   $('activeModel').textContent='Offline replay';
+}
+if(wallpaper){
+  playing=true;
+  $('stage').classList.add('movie','wallpaper');
+  $('stage').classList.toggle('captions',/captions/.test(location.hash));
+  // A host app pauses the wallpaper while the screen sleeps or is locked.
+  window.evoframeWallpaper={
+    pause(on){playing=!on;lastClock=0;dirty=true;update();},
+    captions(on){$('stage').classList.toggle('captions',!!on);}
+  };
 }
 requestAnimationFrame(tick);

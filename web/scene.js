@@ -106,14 +106,15 @@ export function drawFrame(canvas,run,time,settings={}) {
   const W=canvas.width,H=canvas.height;
   // The view never reaches past the drawn land, whatever the shape of the screen.
   const fit=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825)),scale=Math.max(fit,W/1680,H/1330)*(settings.zoom||1);
-  const drift=settings.static?0:1;
+  // A steady view, as on a wallpaper, neither drifts nor shakes.
+  const drift=settings.static||settings.steady?0:1;
   const [tx,ty,lens]=settings.directed&&!isTower&&!settings.static?shot(v,time):[0,0,1];
   // A narrow screen shows part of the studio, so its view drifts to where the scene plays.
   const [fx]=settings.follow&&v.cue&&world==='office'&&!isTower?glide(i=>follow(i>0&&run.frames[i]?.scene),time,v.cue):[0],room=Math.max(0,560-W/scale/2);
   // Controls cover the front of the floor, so the view sinks when people meet there.
   const [fy]=settings.rise&&v.cue&&world==='office'&&!isTower?glide(i=>[i>0&&run.frames[i]?.scene?.focus==='front'?settings.rise:0],time,v.cue):[0];
   const z=scale*lens*(1+.018*drift*Math.sin(.21*t));
-  const [jx,jy]=v.fury?.shake||[0,0];
+  const [jx,jy]=!settings.steady&&v.fury?.shake||[0,0];
   const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
   const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75-fy*scale+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
   const w=Math.max(W-cx,cx)/z+2,h=Math.max(H-cy,cy)/z+2;

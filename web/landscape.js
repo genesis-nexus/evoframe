@@ -132,7 +132,7 @@ export function heavens(b,v,w,h,c,cam,night,extra){
 // Light that dances on open water. `spots` are floor points that the eye can see.
 export function glitter(b,cam,spots,t,night,{color='#ffffff',power=1}={}){
   const {ctx}=b;ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=color;
-  for(let i=0;i<spots.length;i++){const [a,q,far]=spots[i],k=Math.sin(t*(.9+hash(i,1)*1.3)+i*2.1);if(k<.2)continue;const x=cam.x(a+Math.sin(t*.2+i)*4,q),y=cam.y(a,q,0),l=(5+hash(i,2)*15)*cam.focal/far;ctx.globalAlpha=(k-.2)*.34*power*(1-night*.55);ctx.fillRect(x-l/2,y,l,Math.max(.5,1.1*cam.focal/far*.55));}
+  for(let i=0;i<spots.length;i++){const [a,q,far]=spots[i],k=Math.sin(t*(.9+hash(i,1)*1.3)+i*2.1);if(k<.2)continue;const x=cam.x(a+Math.sin(t*.2+i)*4,q),y=cam.y(a,q,0),l=(5+hash(i,2)*15)*cam.focal/far;ctx.globalAlpha=(k-.2)*.26*power*(1-night*.55);ctx.beginPath();ctx.ellipse(x,y,l*.32,Math.max(.35,.45*cam.focal/far),0,0,TAU);ctx.fill();}
   ctx.restore();
 }
 export function openWater(cam,height,{count=170,near=200,far=2600,wide=.7,seed=1}={}){

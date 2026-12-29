@@ -88,7 +88,7 @@ export function drawLanes(run,time,settings){
   let camera;
   const mobile=innerWidth<=760&&innerHeight>570;
   // Side by side, three places share the memory of one: never below the screen's CSS pixels.
-  const d=density(grid.clientWidth,grid.clientHeight,devicePixelRatio,{pixels:4200000});
+  const d=density(grid.clientWidth,grid.clientHeight,devicePixelRatio,settings.steady?{}:{pixels:4200000});
   run.lanes.forEach((l,i)=>{
     const el=grid.children[i],canvas=el.querySelector('canvas');
     if(el.hidden)return;
@@ -106,7 +106,7 @@ export function drawLanes(run,time,settings){
     const middle=office?(gutter+space*.555)/hh:mobile?.535:.573;
     const cam=drawFrame(canvas,l,time,{...settings,lane:i,officeView:view,
       widthUnit:office?953:mobile?1020:1050,heightUnit:scaleH,center:middle,
-      rise:settings.zoom!==1||settings.panX||settings.panY?0:78,directed:false,static:settings.static});
+      rise:settings.steady||settings.zoom!==1||settings.panX||settings.panY?0:78,directed:false,static:settings.static});
     if(camera)camera.pending||=cam.pending;else camera=cam;
   });
   return camera;

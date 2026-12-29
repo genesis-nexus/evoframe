@@ -516,3 +516,10 @@ fieldset{min-width:0;margin:14px 0;border:0;padding:0}
 @media(max-width:830px),(max-height:570px){#scenes span{display:none}#scenes{min-width:30px;padding:0}}
 @media(max-width:464px){#transport{gap:4px}#inspect{padding:0 5px}#shotList button{font-size:.78rem;padding:7px}}
 @media(max-width:366px){#total{display:none}#transport{gap:3px}#transport .controls .circle:not(#play){width:26px}}
+/* Wallpaper mode: the scene alone, with an optional caption. */
+.wallpaper,.wallpaper *{pointer-events:none!important}
+.wallpaper #exit,.wallpaper #moviePlay,.wallpaper #sky,.wallpaper #toast,.wallpaper #atlas,.wallpaper #panel,.wallpaper .enter{display:none!important}
+.wallpaper:not(.captions) .director{display:none}
+.wallpaper #world,.wallpaper #split{transition:opacity 1.4s ease}
+.wallpaper.fading #world,.wallpaper.fading #split{opacity:0}
+.wallpaper #veil{opacity:.3}

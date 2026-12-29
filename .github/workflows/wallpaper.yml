@@ -1,0 +1,25 @@
+name: Wallpaper app
+# Builds the macOS wallpaper app and keeps it for two weeks as a download.
+on:
+  push:
+    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, .github/workflows/wallpaper.yml]
+  pull_request:
+    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, .github/workflows/wallpaper.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wallpaper:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sh mac/build.sh
+      - run: ditto -c -k --keepParent "mac/build/Evoframe Wallpaper.app" Evoframe-Wallpaper.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Evoframe-Wallpaper
+          path: Evoframe-Wallpaper.zip
+          retention-days: 14
