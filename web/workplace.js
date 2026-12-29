@@ -94,6 +94,45 @@ function floor(b,v,key){
   }
   if(n>.08)surface(b,-240,-186,480,372,.4,'rgba(13,30,57,'+.52*n+')');
 }
+// The meeting board plots up to nine recent weeks of morale and outstanding work.
+// Both series share one time axis. Backlog is drawn against a fixed 0–100 scale,
+// and weeks above 100 are pinned to the top and flagged.
+export const BOARD_SPAN=9, BACKLOG_CAP=100;
+export function boardSeries(frames,t){
+  const now=Math.max(0,Math.min(Math.floor(t),frames.length-1));
+  return frames.slice(Math.max(0,now-BOARD_SPAN+1),now+1).map(({t:week,state:s},i)=>({
+    week,slot:i,morale:clamp(s.health,0,100),backlog:Math.min(s.backlog??0,BACKLOG_CAP),capped:(s.backlog??0)>BACKLOG_CAP}));
+}
+function board(b,v){
+  const {line,poly,ctx}=b,r=(u,z)=>P(-233,u,z);
+  const sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col);
+  const at=k=>146-k*13.9,mz=x=>51+x*.44,bz=x=>51+x*.4;
+  sign(19,162,36,125,'#344e62');sign(22,159,39,122,'#eef4ea');
+  for(let k=0;k<5;k++)line([r(31,53+k*13),r(149,53+k*13)],'#aec5c5',.85);
+  for(let k=0;k<3;k++)sign(34+16*k,45+16*k,102,113,['#f5ac44','#dd7664','#54a4b7'][k]);
+  const label=(u,z,text,col)=>{
+    const [x,y]=r(u,z);
+    ctx.save();ctx.translate(x,y);ctx.transform(1,-.49,0,1,0,0);
+    ctx.fillStyle=col;ctx.font='700 6.4px system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(text,0,0);
+    ctx.restore();
+  };
+  const dot=(u,z,col)=>b.oval(...r(u,z),2.4,2.4,col);
+  const square=(u,z,col)=>sign(u-2.2,u+2.2,z-2.2,z+2.2,col);
+  const flag=(u,z,col)=>poly([r(u-2.8,z-1.6),r(u+2.8,z-1.6),r(u,z+3.2)],col);
+  const dashed=(pts,col,w,dash)=>{ctx.save();ctx.setLineDash?.(dash);line(pts,col,w);ctx.restore();};
+  const MORALE='#1b8994',WORK='#d27c36';
+  // A compact key replaces the plain header bar: solid teal dots, dashed orange squares.
+  dot(146,117.5,MORALE);label(143,117.5,'Morale',MORALE);
+  square(118,117.5,WORK);label(115,117.5,'Backlog, max 100',WORK);
+  // The backlog ceiling is marked so a flat top line reads as capped, not steady.
+  dashed([r(31,bz(BACKLOG_CAP)),r(149,bz(BACKLOG_CAP))],WORK+'99',.8,[2,2]);
+  const pts=boardSeries(v.run.frames,v.frame.t);
+  const m=pts.map(p=>r(at(p.slot),mz(p.morale))),w=pts.map(p=>r(at(p.slot),bz(p.backlog)));
+  if(w.length>1)dashed(w,WORK,2.6,[5,3]);
+  for(const p of pts)(p.capped?flag:square)(at(p.slot),bz(p.backlog),WORK);
+  if(m.length>1)line(m,MORALE,2.8);
+  for(const p of pts)dot(at(p.slot),mz(p.morale),MORALE);
+}
 function walls(b,v,key){
   const {ctx,poly,line,grad,glow}=b;
   const {haze,d}=air(v);
@@ -151,19 +190,8 @@ function walls(b,v,key){
   cup(b,...P(-200,-151,40),'#ffeca3');
   for(let k=0;k<3;k++)cup(b,...P(-176+k*11,-153,37),['#f9f6dc','#b34c2f','#f9eddf'][k]);
   plant(b,...P(-126,-159,37),.56);
-  // The meeting board conveys morale and outstanding work with plotted history.
-  const r=(u,z)=>P(-233,u,z),sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col);
-  sign(19,162,36,125,'#344e62');sign(22,159,39,122,'#eef4ea');
-  for(let k=0;k<5;k++)line([r(31,53+k*13),r(149,53+k*13)],'#aec5c5',.85);
-  for(let k=0;k<3;k++)sign(34+16*k,45+16*k,102,113,['#f5ac44','#dd7664','#54a4b7'][k]);
-  sign(93,147,107,111,'#51728b');
-  const hist=v.run.frames.slice(Math.max(0,v.frame.t-8),v.frame.t+1);
-  for(const [j,col] of ['#d27c36','#1b8994'].entries()){
-    const dots=hist.map(({state:s},i)=>r(146-i*13.9,j?51+s.health*.44:51+Math.min(s.backlog,100)*.4));
-    if(dots.length>1)line(dots,col,2.8);
-    for(const pt of dots)b.oval(...pt,2.3,2.3,col);
-  }
-  line([r(20,39),r(158,39)],'#e9dcca',2.7);
+  board(b,v);
+  line([P(-233,20,39),P(-233,158,39)],'#e9dcca',2.7);
   glow(...P(56,-170,108),224,93,mix(haze,'#ffd085',d)+'42');
 }
 
