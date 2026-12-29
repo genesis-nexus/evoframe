@@ -9,7 +9,7 @@ import { beanbag,black,boards,carpet,chrome,counter,desk,foliageplant,lowtable,m
 import { firmament } from './wilds.js';
 import { paces,stage } from './stage.js';
 import { alpha } from './skyline.js';
-import { beam,insignia,schemes } from './district.js';
+import { beam,insignia,mix,schemes } from './district.js';
 import { linear } from './raster.js';
 import { deskMoment,floorTime } from './motion.js';
 import { chair,coworker } from './people.js';
@@ -23,46 +23,6 @@ const DESK=[-10,120,250],ROW=[-92,40,172],TABLE=[-162,106],AISLE=-92;
 const team=[4,2,6,0,1,5,7,3];
 const at=(m,draw,a,b,yaw=0,size=1,z=F)=>graft(m,draw,{a,b,z,yaw,size});
 const lamps=[[55,-92],[190,-92],[55,40],[190,40],[55,172],[190,172],[-162,106],[-196,-70],[-190,-160],[-215,270],[-90,330],[340,-60],[340,250],[120,340]].map(([a,b],i)=>({at:[a,b,F+(i<6?94:88)],rgb:[1.5,1.06,.6].map(k=>k*(i<6?.62:.74))}));
-// The meeting board plots up to nine recent weeks of morale and outstanding work.
-// Both series share one time axis. Backlog is drawn against a fixed 0–100 scale,
-// and weeks above 100 are pinned to the top and flagged.
-export const BOARD_SPAN=9, BACKLOG_CAP=100;
-export function boardSeries(frames,t){
-  const now=Math.max(0,Math.min(Math.floor(t),frames.length-1));
-  return frames.slice(Math.max(0,now-BOARD_SPAN+1),now+1).map(({t:week,state:s},i)=>({
-    week,slot:i,morale:clamp(s.health,0,100),backlog:Math.min(s.backlog??0,BACKLOG_CAP),capped:(s.backlog??0)>BACKLOG_CAP}));
-}
-// r maps a position along the board (u) and a height (z) to the screen.
-function board(b,v,r){
-  const {line,poly,ctx}=b,sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col);
-  const at=k=>162-k*15,mz=x=>44+x*.4,bz=x=>44+x*.38;
-  for(let k=0;k<5;k++)line([r(32,45+k*10.4),r(168,45+k*10.4)],'#aec5c5',.8);
-  for(let k=0;k<3;k++)sign(34+k*17,46+k*17,92,101,['#f5ac44','#dd7664','#54a4b7'][k]);
-  // Text runs along the board's face, in the direction of decreasing u.
-  const [x0,y0]=r(0,0),[x1,y1]=r(-1,0),[x2,y2]=r(0,-1);
-  const label=(u,z,text,col)=>{
-    const [x,y]=r(u,z);
-    ctx.save();ctx.translate(x,y);ctx.transform(x1-x0,y1-y0,x2-x0,y2-y0,0,0);
-    ctx.fillStyle=col;ctx.font='700 6px system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(text,0,0);
-    ctx.restore();
-  };
-  const dot=(u,z,col)=>b.oval(...r(u,z),2.3,2.3,col);
-  const square=(u,z,col)=>sign(u-2.1,u+2.1,z-2.1,z+2.1,col);
-  const flag=(u,z,col)=>poly([r(u-2.7,z-1.5),r(u+2.7,z-1.5),r(u,z+3.1)],col);
-  const dashed=(pts,col,w,dash)=>{ctx.save();ctx.setLineDash?.(dash);line(pts,col,w);ctx.restore();};
-  const MORALE='#1b8994',WORK='#d27c36';
-  // A compact key replaces the plain header bar: solid teal dots, dashed orange squares.
-  dot(164,97,MORALE);label(161,97,'Morale',MORALE);
-  square(136,97,WORK);label(133,97,'Backlog ≤100',WORK);
-  // The backlog ceiling is marked so a flat top line reads as capped, not steady.
-  dashed([r(32,bz(BACKLOG_CAP)),r(168,bz(BACKLOG_CAP))],WORK+'99',.8,[2,2]);
-  const pts=boardSeries(v.run.frames,v.frame.t);
-  const m=pts.map(p=>r(at(p.slot),mz(p.morale))),w=pts.map(p=>r(at(p.slot),bz(p.backlog)));
-  if(w.length>1)dashed(w,WORK,2.4,[5,3]);
-  for(const p of pts)(p.capped?flag:square)(at(p.slot),bz(p.backlog),WORK);
-  if(m.length>1)line(m,MORALE,2.6);
-  for(const p of pts)dot(at(p.slot),mz(p.morale),MORALE);
-}
 function shell(m){
   const rows=60,span=(END-B0)/rows,wide=(END-A0)/rows;for(let i=0;i<rows;i++)for(let j=0;j<rows;j++){const a=A0+i*wide,b=B0+j*span;m.quad([a,b,F],[a+wide,b,F],[a+wide,b+span,F],[a,b+span,F],boards,{size:40,n:[0,0,1]});}
   const rug=(box,mat)=>m.quad([box[0],box[1],F+.5],[box[2],box[1],F+.5],[box[2],box[3],F+.5],[box[0],box[3],F+.5],mat,{size:14,n:[0,0,1]});
@@ -111,6 +71,33 @@ export function officeActivity(v){
   const walker=total>5&&(huddle||total>8);
   return {total,members,walker,working:Math.min(8,total-members-Number(walker)),stressed};
 }
+// The board where work is planned shows up to nine recent weeks of morale and outstanding work.
+// Both share one time axis. One scale from 0 to 100 serves both. A week with more work than that is
+// pinned to the ceiling and flagged. Shape and stroke tell the two apart without color.
+export const BOARD_SPAN=9;
+export const BACKLOG_CAP=100;
+export function boardSeries(frames,t){
+  const now=clamp(Math.floor(t),0,frames.length-1);
+  return frames.slice(Math.max(0,now-BOARD_SPAN+1),now+1).map(({t:week,state:s},slot)=>({week,slot,morale:clamp(s.health,0,100),backlog:Math.min(s.backlog??0,BACKLOG_CAP),capped:(s.backlog??0)>BACKLOG_CAP}));
+}
+function board(b,v,r){
+  // A lit room at night shines on the board, so the ink gets darker and the white a little softer.
+  const n=v.night,MORALE=mix('#12767f','#053a45',n),WORK=mix('#c8641f','#8a3200',n);
+  const {line,poly,ctx}=b,sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col),at=k=>159-k*15.6,y=x=>42+x*.38;
+  const dot=(u,z,R=2.7)=>poly(Array.from({length:14},(_,i)=>r(u+R*Math.cos(i*TAU/14),z+R*Math.sin(i*TAU/14))),MORALE);
+  const square=(u,z,R=2.4)=>sign(u-R,u+R,z-R,z+R,WORK),flag=(u,z)=>poly([r(u-3.7,z-2),r(u+3.7,z-2),r(u,z+4.6)],WORK);
+  const dashed=(pts,col,w,dash)=>{ctx.save();ctx.setLineDash(dash);line(pts,col,w);ctx.restore();};
+  // Lettering lies on the board, so it follows the same perspective as the lines.
+  const label=(u,z,text,col)=>{const o=r(u,z),x=r(u-1,z),y=r(u,z-1);ctx.save();ctx.transform(x[0]-o[0],x[1]-o[1],y[0]-o[0],y[1]-o[1],o[0],o[1]);ctx.fillStyle=col;ctx.font='700 9.6px system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(text,0,0);ctx.restore();};
+  if(n>.02)sign(22,178,34,104,'rgba(24,44,66,'+(.15*n).toFixed(3)+')');
+  for(let k=0;k<4;k++)line([r(30,42+k*10.5),r(170,42+k*10.5)],mix('#aec5c5','#6f8f97',n),.8);
+  dot(170,96.5);label(164.5,96,'Morale',MORALE);square(124,96.5);label(119,96,'Backlog, max 100',WORK);
+  dashed([r(30,y(BACKLOG_CAP)),r(170,y(BACKLOG_CAP))],WORK,.9,[2,2]);
+  const pts=boardSeries(v.run.frames,v.frame.t);
+  if(pts.length>1){dashed(pts.map(p=>r(at(p.slot),y(p.backlog))),WORK,2,[5,3]);line(pts.map(p=>r(at(p.slot),y(p.morale))),MORALE,2.4);}
+  for(const p of pts)(p.capped?flag:square)(at(p.slot),y(p.backlog));
+  for(const p of pts)dot(at(p.slot),y(p.morale));
+}
 let ripples=null;
 export function workplace(b,v,w,h){
   const {line,glow,ctx,rect,poly,oval}=b,{state,t,lane,night}=v,[key]=schemes[lane],c=climateOf(v.pal,v.env);
@@ -143,7 +130,6 @@ export function workplace(b,v,w,h){
     chairAt(l,1,9,1,[.93,0,-.06]);chairAt(r,2,10,-1,[-.78,.06,0]);
   }
   function walls(){
-    // The board plots morale and outstanding work over the last weeks.
     board(b,v,(u,z)=>P(A0+3.8,u,z));
     // Light catches the glass, and strips in the color of the plan run along the beam.
     ctx.save();ctx.globalAlpha=.5*(1-night*.6);for(let side=0;side<2;side++)for(let u=side?-88:B0+29,i=0;u<END;u+=57,i++){if(side?u<-120:u>0&&u<200)continue;const p=(o,z)=>side?P(u+o,B0,z):P(A0,u+o,z);if(i%2)poly([p(14,108),p(30,108),p(6,12),p(-10,12)],'#ffffff14');else poly([p(-6,108),p(-1,108),p(-22,12),p(-27,12)],'#ffffff1c');}ctx.restore();

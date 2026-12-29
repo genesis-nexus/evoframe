@@ -64,9 +64,9 @@ test('the board draws a key, a dashed capped backlog and solid morale without to
   const run = office(), before = JSON.stringify(run);
   for (const lane of [0, 1]) for (const t of [0, 8, 16]) {
     const {calls, canvas} = recorder();
-    drawFrame(canvas, run, t, {lane, static: true, settled: true});
+    drawFrame(canvas, run.lanes[lane], t, {lane, static: true, settled: true});
     const text = calls.filter(c => c[0] === 'fillText').map(c => c[1]);
-    assert.ok(text.includes('Morale') && text.includes('Backlog ≤100'), 'key is drawn');
+    assert.ok(text.includes('Morale') && text.includes('Backlog, max 100'), 'key is drawn');
     const dashes = calls.filter(c => c[0] === 'setLineDash').map(c => c[1].join(','));
     assert.ok(dashes.includes('2,2'), 'cap line is dashed');
     if (t) assert.ok(dashes.includes('5,3'), 'backlog line is dashed');
