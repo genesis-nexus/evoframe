@@ -75,7 +75,7 @@ export function officeActivity(v){
     // The scene sets how many people stand, sit or walk. Everyone else stays at a desk.
     const desks=(v.state.build>=2?9:8)-Number(move==='leave'),busy=['arrive','carry','build'].includes(move);
     const walker=total>0&&(busy||total-desks>3&&move!=='cheer'),most=total-Number(walker);
-    const target={cheer:5,debate:2,gather:5,present:3,wait:total>3?2:0}[move]||0,members=Math.min(most,5,Math.max(target,most-desks));
+    const target={cheer:5,debate:2,gather:5,present:3,wait:total>3?2:0,meet:4,pair:3,sort:4,share:5,rest:4,repair:3,tend:2,patrol:3,shelter:5}[move]||0,members=Math.min(most,5,Math.max(target,most-desks));
     return {total,members,walker,working:most-members,stressed};
   }
   const members=total>=4&&huddle?Math.min(3,total-2):total>10?3:total>6?2:0;
@@ -133,6 +133,8 @@ export function workplace(b,v,w,h){
     const A=x+S*s,heading=actors.facing(-s,0,A,y),yaw=actors.sight(A,y)[1];
     if(!active){seat(A,y,heading,{swivel:[.7,-.4,1.1,.3][i%4],block});return;}
     figure(A,y,id,{action:'desk',seat:true,heading,stressed,moment,block,prop:moment.name==='sip'&&moment.cup?{kind:'mug',hand:1}:moment.name==='phone'?{kind:'phone',hand:1}:null,light:{...room,near:{at:inch((-12-S)*s,0,52,yaw),rgb:linear(color,blackout?0:.2+1.1*night)}}});
+    // A colleague looks over the shoulder and points at the screen.
+    if(cue?.move==='pair'&&order.indexOf(i)<activity.members){const a=A+15*s,q=y+25;figure(a,q,[9,10,11][order.indexOf(i)],{action:'guide',heading:actors.facing(-s,-.35,a,q)});}
   }
   // Without power, or with a storm outside, nobody types. People talk, call home or watch.
   function pause(m,id){
@@ -140,7 +142,7 @@ export function workplace(b,v,w,h){
     return cue?.move==='wait'&&['type','mouse','read','rush','groove'].includes(m.name)?{...m,name:['chat','phone','think','recline'][(id+Math.floor(t/9))%4]}:m;
   }
   function meeting(){
-    const up=standing(cue?.move)||cue?.move==='wait'||cue?.move==='close',members=up?0:activity.members;
+    const up=standing(cue)||cue?.move==='wait'||cue?.move==='close',members=up?0:cue?.move==='meet'?Math.min(2,activity.members):activity.members;
     if(cue?.has('cake')){const [x,y]=P(...TABLE,26.2);actors.print('cake',models.cake,x,y,actors.zoom(...TABLE),{sun:.6});ctx.save();ctx.globalCompositeOperation='lighter';glow(x,y-24*actors.zoom(...TABLE),26,20,alpha('#ffcf6a',.35+.3*night));ctx.restore();}
     const talk=floorTime(t,members),[X,Y]=TABLE,lit={...room,near:{at:[0,0,.9],rgb:linear('#ffd9a0',.12+.5*night)}},l=[X-43,Y+2],r=[X+42,Y-3],third=[X-4,Y-49];
     const block=(a,d)=>[[32.6,9],[30,15],[27,20],[20,27],[15,30],[9,32.6]].map(([p,q])=>[X-p-a,X+p-a,Y-q-d,Y+q-d,29.6,32.4]).concat([[X-3-a,X+3-a,Y-3-d,Y+3-d,0,30]]);

@@ -50,3 +50,10 @@ test('crediting delayed effects lets the growth objective grow',()=>{
   }
   assert.ok(after>2*before,'growth with a horizon '+after+' vs '+before);
 });
+
+test('a long run can plan ahead too, and its recording keeps both rules',()=>{
+  const run=simulate({...located(parsePrompt('32 villagers on an island for 200 generations.',{seed:2})),horizon:4});
+  assert.ok(run.spec.capacity&&run.spec.horizon===4);
+  assert.equal(run.format,'evoframe/5');
+  assert.deepEqual(importRun(JSON.stringify(recipe(run))),run);
+});

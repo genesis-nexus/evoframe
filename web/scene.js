@@ -36,7 +36,7 @@ function weather(b,v,w,h){
   }
 }
 // Where each part of the studio lies in the picture, and how close a film goes.
-const focus={table:[-256,14,1.5],aisle:[150,62,1.3],wide:[0,0,1.06],desks:[64,40,1.22]};
+const focus={table:[-256,14,1.5],aisle:[150,62,1.3],wide:[0,0,1.06],desks:[64,40,1.22],front:[-54,168,1.3]};
 const follow=scene=>scene?{cheer:[-200],gather:[-200],leave:[230],close:[90]}[scene.move]||focus[scene.focus]:[0];
 const glide=(target,time,cue)=>{const k=Math.floor(time),a=clamp(cue.p/.34,0,1),e=a*a*(3-2*a),to=target(k);return target(k-1).map((x,i)=>x+(to[i]-x)*e);};
 // Two-generation shots share a smooth camera path. A manual pan or zoom takes priority.
@@ -110,10 +110,12 @@ export function drawFrame(canvas,run,time,settings={}) {
   const [tx,ty,lens]=settings.directed&&!isTower&&!settings.static?shot(v,time):[0,0,1];
   // A narrow screen shows part of the studio, so its view drifts to where the scene plays.
   const [fx]=settings.follow&&v.cue&&world==='office'&&!isTower?glide(i=>follow(i>0&&run.frames[i]?.scene),time,v.cue):[0],room=Math.max(0,560-W/scale/2);
+  // Controls cover the front of the floor, so the view sinks when people meet there.
+  const [fy]=settings.rise&&v.cue&&world==='office'&&!isTower?glide(i=>[i>0&&run.frames[i]?.scene?.focus==='front'?settings.rise:0],time,v.cue):[0];
   const z=scale*lens*(1+.018*drift*Math.sin(.21*t));
   const [jx,jy]=v.fury?.shake||[0,0];
   const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
-  const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
+  const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75-fy*scale+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
   const w=Math.max(W-cx,cx)/z+2,h=Math.max(H-cy,cy)/z+2;
   ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
   if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}

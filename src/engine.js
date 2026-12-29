@@ -8,8 +8,10 @@ export const VERSION='evoframe/1';
 // Runs with disasters or scheduled activities need a player that knows their rules.
 export const hasDisasters=s=>!!s.surprises||s.events.some(e=>isDisaster(e.effect));
 export const extended=s=>hasDisasters(s)||!!s.activities?.length;
-// A planning horizon changes which candidate wins, so its recordings need a player that knows it.
-export const formatOf=s=>s.horizon?'evoframe/5':extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
+// A ceiling on population came with long runs. Older players would ignore it, so it has a format of its own.
+// A planning horizon changes which candidate wins, so its recordings need a player that knows it. A long run
+// with a horizon uses the later format, because every player that reads it knows both.
+export const formatOf=s=>s.horizon?'evoframe/5':s.capacity?'evoframe/4':extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
 const round=x=>Math.round(x*100)/100;
 const effort=g=>g.map(x=>Math.sqrt(x*3));
 const weights={balanced:[.38,.30,.32],growth:[.68,.16,.16],resilience:[.21,.19,.60],reserves:[.2,.6,.2]};
@@ -80,7 +82,10 @@ export function project(s,b,genes,c) {
       break;
     }
     case 'office': {
-      const backlog=Math.max(0, b.backlog+15*p+c.stress*12-c.climate-16*supply*(1.24-strain*.7)*load);
+      // In a long run, work arrives in step with the size of the team, so a smaller team can still
+      // catch up instead of drowning in a backlog that never stops growing.
+      const inflow=s.capacity?Math.min(1.5,Math.max(.3,load)):1;
+      const backlog=Math.max(0, b.backlog+(15*p+c.stress*12)*inflow-c.climate-16*supply*(1.24-strain*.7)*load);
       food=29*supply*(1.25-strain*.65)-18*load-6*grow-2*p;
       health=16*care-6*p-7*genes[0]*3-3*grow-Math.min(11,backlog/6);
       growth=.083*grow-.038-.08*strain;
@@ -137,6 +142,8 @@ export function project(s,b,genes,c) {
   const vitality=round(clamp(b.health+health-Math.max(0,30-stock)*.39));
   growth+=.12*c.boom-.052*c.storm*(1-shield)-.022*c.stress-Math.max(0,38-stock)*.004-Math.max(0,40-vitality)*.003;
   if(toll)growth-=toll.people;
+  // Near the ceiling a long run grows more slowly and stops at it.
+  if(s.capacity&&growth>0)growth*=Math.max(0,1-b.people/(s.people*s.capacity));
   if(c.freeze) growth=Math.min(0,growth);
   // Common seeded stochastic rounding prevents populations of one from becoming immortal.
   const projected=clamp(Math.floor(b.people*(1+growth)+c.rounding),0,1e7);

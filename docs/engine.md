@@ -78,7 +78,7 @@ The six general effects are shortage, storm, aid, freeze, stress and boom. A fre
 
 `localize` runs when a scenario gets its place. It renames a disaster for the planet or replaces it with one that can happen there. `spec.surprises` is `rare` or `often`. `surprises(spec)` then draws at most one disaster per generation from its own seeded stream, with weights for the region and season, and keeps it apart from other disasters. `conditions` merges scheduled events and surprises, so every candidate and every lane faces the same ones.
 
-Recipes with a disaster, with surprises or with scheduled activities use `evoframe/3` and `evoframe/comparison-2`. Older players reject them instead of replaying them with other rules. Recipes without them keep their format and their results.
+Recipes with a disaster, with surprises or with scheduled activities use `evoframe/3` and `evoframe/comparison-2`. Older players reject them instead of replaying them with other rules. Recipes without them keep their format and their results. A run longer than 120 generations has a population ceiling, `capacity`, and uses `evoframe/4` or `evoframe/comparison-3`. Its eras are ordinary events in the spec.
 
 ## Extension points
 
