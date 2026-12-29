@@ -117,7 +117,13 @@ export function drawFrame(canvas,run,time,settings={}) {
   const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
   const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75-fy*scale+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
   const w=Math.max(W-cx,cx)/z+2,h=Math.max(H-cy,cy)/z+2;
-  ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
+  // A directed film moves closer and further on its own. Its places are drawn once for the
+  // closest lens and the widest view, so the camera never waits for sharper pictures.
+  if(settings.directed&&!isTower&&!settings.static){
+    const base=scale*(1+.018*drift*Math.sin(.21*t)),bx=cx+tx*scale*(lens-1)*1.75,by=cy+ty*scale*(lens-1)*1.75,at=(s,c,o)=>c+z*(s-o)/base;
+    v.sharpen=scale*1.44*1.018/z;v.screen=[Math.min(0,at(0,cx,bx)),Math.min(0,at(0,cy,by)),Math.max(W,at(W,cx,bx)),Math.max(H,at(H,cy,by))];
+  }else v.sharpen=1+.018*drift;
+  ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';ctx.imageSmoothingQuality='low';
   if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}
   const scene=v=>{
   if(world==='orbit')colony(b,v,w,h);

@@ -87,6 +87,8 @@ h1.longtitle{font-size:clamp(1.45rem,2.4vw,3.125rem);max-width:30vw}
 #exit{display:none;position:absolute;right:var(--edge);top:var(--top)}
 .movie #exit{display:flex;opacity:.6}
 .movie #exit:hover{opacity:1}
+.movie.idle,.movie.idle canvas{cursor:none}
+.movie.idle #exit{opacity:0;transition:opacity .6s}
 .movie header,.movie .summary,.movie .viewtools,.movie #composer,.movie #transport{visibility:hidden;pointer-events:none;opacity:0;display:none}
 .movie #veil{opacity:.4}
 .movie .director{pointer-events:none}

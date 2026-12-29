@@ -17,6 +17,7 @@ import { hazardPanel } from './hazards.js';
 import { trials } from '../src/demos.js';
 import { isDisaster } from '../src/disasters.js';
 import { icon, fillIcons } from './icons.js';
+import { density, pacer, viewSettings } from './pacing.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,16 +33,9 @@ let run, time=0, speed=1, playing=!reduced, beforePanel=false, zoom=1, dx=0,dy=0
 let dirty=true, lastUI='',lastPaint=-1, lastClock=0, dragging=false, toastTimer, settings=null;
 let filmMode=false, compiling=null, guide=null, autoplayAfterSeek=false;
 let generationSeconds=4.5, camera={scale:1};
-// Figures step down in sharpness and refresh rate when drawing runs long, and back up
-// when there is time to spare. A paused view is always drawn in full.
-const grades=[{cap:190,hold:0},{cap:150,hold:.07},{cap:120,hold:.07},{cap:96,hold:.07}];
-let grade=1,cost=10,sinceGrade=0,budget=20;
-function regulate(ms){
-  cost+=(ms-cost)*.12;
-  if(++sinceGrade<24)return;
-  const next=clamp(grade+(cost>15?1:cost<6?-1:0),0,grades.length-1);
-  if(next!==grade){grade=next;sinceGrade=0;}
-}
+// The pacer picks the frame rate and the sharpness of figures while a place loads and then
+// keeps them, so playback holds one steady look. A paused view is always drawn in full.
+const pace=pacer();
 fillIcons(document);
 function notify(message,timeout=4700){
   clearTimeout(toastTimer);$('toast').hidden=!message;$('toast').textContent=message;
@@ -57,24 +51,27 @@ function setPlaceholder(){
 }
 function size(){
   setPlaceholder();
-  const d=Math.min(2,devicePixelRatio||1,Math.sqrt(3000000/(innerWidth*innerHeight)));
-  canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d);dirty=true;
+  // Every pixel of the screen, up to a 4K screen, unless this computer cannot keep up.
+  const d=density(canvas.clientWidth,canvas.clientHeight,devicePixelRatio,{scale:pace.scale()});
+  const w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);
+  if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;pace.reset({hold:4000});}
+  dirty=true;
 }
 function draw(){
-  const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760,low=h<=570;
-  const center=filmMode?.51:low?.495:compact?.493:.464;
+  const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760;
   // A landscape fills the screen. Phones held upright see a narrower part of it.
-  const heightUnit=filmMode?690:low?700:compact?760:800,widthUnit=filmMode?986:compact?620:1060;
+  const {center,heightUnit,widthUnit}=viewSettings({width:w,height:h,film:filmMode});
+  const live=playing&&pace.live(),budget=pace.budget();
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live:playing&&grades[grade],budget,zoom,panX:dx,panY:dy});
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live,budget,zoom,panX:dx,panY:dy});
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,rise:filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,rise:filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live,budget});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
 }
@@ -87,11 +84,11 @@ function progress(){
   $('seek').value=Math.min(time,n);
 }
 function update(){
-  const f=current(),directing=waitingForScene(f.t)||waitingForScene(f.t+1)&&time-f.t>=.998,key=[f.t,playing,directing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide].join('/');
+  const f=current(),directing=waitingForScene(f.t)||waitingForScene(f.t+1)&&time-f.t>=.998,loading=playing&&pace.holding(camera),key=[f.t,playing,directing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide,loading].join('/');
   progress();if(lastUI===key)return;lastUI=key;
   if(run.spec.surprises)timeline();
   const s=run.spec,k=packFor(s),count=run.frames.length;
-  const status=compiling?'Planning':directing?'Directing':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
+  const status=compiling?'Planning':loading?'Loading':directing?'Directing':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
   $('status').textContent=status;
   $('unit').textContent=run.trace?'Iteration '+f.entry.iteration:(run.spec.environment&&k.unit==='Season'?'Round':k.unit)+' '+pad(f.t);
   const metrics=run.trace?[[run.metric,fmt(f.state.people),'chart'],['Maximum',fmt(f.state.stock),'plus'],['Island',f.state.health,'grid']]:
@@ -137,7 +134,7 @@ function showRun(next,{model=null,remember=true,play=!reduced,saved=false}={}){
   run=next;time=0;playing=play;lastUI='';dirty=true;generationSeconds=run.trace?1.6:4.5;
   if(model)guide={settings:model,limit:Math.min(model.budget,run.spec.steps),waiting:false};
   prepareDirection(run,saved,()=>{dirty=true;lastUI='';update();});
-  resetCamera();mountStudio(run,resetCamera);size();$('hazards').disabled=!!run.trace;$('scenes').hidden=!!run.trace;
+  resetCamera();mountStudio(run,resetCamera);size();pace.reset();$('hazards').disabled=!!run.trace;$('scenes').hidden=!!run.trace;
   $('title').textContent=run.spec.title;
   $('compare').title=run.trace?'Open a scenario to compare strategies':run.lanes?'Edit comparison or return to single view':'Compare strategies or models';
   $('title').classList.toggle('longtitle',run.spec.title.length>17);
@@ -169,10 +166,13 @@ async function requestStrategy(){
 function tick(now){
   const dt=Math.min(.15,(now-(lastClock||now))/1000);lastClock=now;
   if(atlas.isOpen())return requestAnimationFrame(tick);
+  // Every refresh is counted, so that frames keep an even beat.
+  const due=pace.due(now);
   if(playing&&!document.hidden&&!compiling){
     if(guide)requestStrategy();
     const turn=Math.floor(time);
-    if(!waitingForScene(turn)){
+    // A place that is still loading holds the clock, so that playback starts sharp.
+    if(!waitingForScene(turn)&&!pace.holding(camera)){
       time+=dt*speed/generationSeconds;
       if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
     }
@@ -180,11 +180,12 @@ function tick(now){
     if(finished())playing=false;
     dirty=true;
   }
-  if(dirty&&(now-lastPaint>1000/40||!playing)){
+  if(dirty&&(due||!playing)){
     lastPaint=now;update();
-    // Slow frames leave more time for sharpening, so a busy city still finishes.
-    budget=playing?clamp(dt*450,8,45):30;const start=performance.now();draw();
-    if(playing&&!camera?.pending)regulate(performance.now()-start);
+    const start=performance.now();draw();
+    if(playing)pace.measure(performance.now()-start,camera);
+    // A computer that cannot keep up at full resolution gets fewer pixels once, while loading.
+    if(pace.take())size();
   }
   requestAnimationFrame(tick);
 }
@@ -204,9 +205,21 @@ function step(delta){jump(Math.max(0,Math.min(Math.floor(time)+delta,run.frames.
 function reach(){const w=canvas.width/camera.scale/2,h=canvas.height/camera.scale/2;return {x:Math.max(0,820-w)*zoom,y:Math.max(0,560-h)*zoom};}
 function resetCamera(){dx=0;dy=0;zoom=1;dirty=true;}
 function scaleBy(n){zoom=clamp(zoom*n,1,3.4);dirty=true;}
+// Cinema mode fills the whole screen where the browser allows it. Leaving full screen,
+// for example with Escape, leaves cinema mode too.
+let screenFilled=false,idleTimer;
 function cinema(){
   filmMode=!filmMode;$('stage').classList.toggle('movie',filmMode);dirty=true;
+  const root=document.documentElement;
+  if(filmMode&&document.fullscreenEnabled&&!document.fullscreenElement&&root.requestFullscreen)root.requestFullscreen({navigationUI:'hide'}).then(()=>{screenFilled=true;},()=>{});
+  if(!filmMode&&screenFilled&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(!filmMode)screenFilled=false;
+  showPointer();
 }
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&screenFilled){screenFilled=false;if(filmMode)cinema();}});
+// In cinema mode the pointer hides after two still seconds.
+function showPointer(){clearTimeout(idleTimer);$('stage').classList.remove('idle');if(filmMode)idleTimer=setTimeout(()=>$('stage').classList.add('idle'),2000);}
+window.addEventListener('pointermove',showPointer);
 function openPanel(title,html){
   if(!panel.open){beforePanel=playing;playing=false;update();}
   $('dialogTitle').textContent=title;content.innerHTML=html;

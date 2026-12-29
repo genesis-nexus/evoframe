@@ -15,6 +15,9 @@ const shown=new WeakMap(),FADE=900;
 export const READY=Symbol('ready');
 // Pictures come in steps of the square root of two, so that zooming rarely waits.
 const step=s=>Math.pow(2,Math.ceil(Math.log2(clamp(s,.35,3.4))*2-.12)/2);
+// The pixels of one layer of pictures for a view, with the margin that frames get, and the
+// most that a place may prepare beyond what is on the screen.
+const size=(r,want)=>(r[2]-r[0])*(r[3]-r[1])*1.64*want*want,PIXELS=12e6;
 
 // Returns a city with as much detail as the time allows. With a crew, the drawing happens
 // in the background. Until a new season is ready, the city keeps its old look.
@@ -25,8 +28,12 @@ export function raise(b,v,id,order){
   if(v.ahead){
     // The next look bakes in the background, if there is a crew to do it.
     if(crew&&!city){if(cities.size>(roomy()?3:1))for(const [key,c] of cities)if(c.id!==v.ahead){cities.delete(key);break;}city=assemble(order);city.id=id;city.climate=order.args.find(x=>x?.low&&x.light);city.want=.5;const list=[...cities];cities.clear();cities.set(id,city);for(const [key,c] of list)cities.set(key,c);crew.follow(city,order,false);}
+    // A roomy computer also makes it sharp, for the view on the screen now, so that a new
+    // season or weather arrives at full resolution.
+    const here=cities.get(v.ahead);
+    if(crew&&city&&roomy()&&ready(city)&&here?.frame&&here.want>.5&&city.frame!==here.frame&&size(here.frame,here.want)<=PIXELS){city.frame=here.frame;city.want=here.want;city.turn++;city.plate=null;for(const o of [city.ground,...city.objects])o.sharp=null;crew.follow(city,order,true,true);}
     if(crew&&city.climate&&city.cam)v.sky={c:city.climate,cam:city.cam};
-    v.done=!!city&&ready(city);
+    v.done=!!city&&ready(city)&&(!city.frame||[city.ground,...city.objects].every(o=>o.sharp?.turn===city.turn));
     throw READY;
   }
   if(!city){
@@ -34,10 +41,18 @@ export function raise(b,v,id,order){
     if(cities.size>(!wait||roomy()?3:1))cities.delete(cities.keys().next().value);
     city=assemble(order);city.id=id;city.climate=order.args.find(x=>x?.low&&x.light);cities.set(id,city);
   }else{cities.delete(id);cities.set(id,city);}
-  b.wait=wait;b.spent=0;const {ctx}=b,{a,e,f}=ctx.getTransform(),want=step(Math.abs(a)),start=clock(),sharp=want>.5||!wait;
+  // `v.sharpen` is how much closer the camera may come on its own, and `v.screen` the part
+  // of the screen, in pixels, that it may show. Pictures are made for both at once.
+  // Within a budget of pixels: a very sharp screen prepares only the view it shows.
+  b.wait=wait;b.spent=0;const {ctx}=b,{a,e,f}=ctx.getTransform(),start=clock(),seen=([X0,Y0,X1,Y1])=>[(X0-e)/a,(Y0-f)/a-city.y,(X1-e)/a,(Y1-f)/a-city.y];
+  let want=step(Math.abs(a)*(v.sharpen||1)),view=seen(v.screen||[0,0,ctx.canvas.width,ctx.canvas.height]);
+  if(size(view,want)>PIXELS){want=step(Math.abs(a));view=seen([0,0,ctx.canvas.width,ctx.canvas.height]);}
+  const sharp=want>.5||!wait;
   if(sharp){
-    const view=[-e/a,-f/a-city.y,(ctx.canvas.width-e)/a,(ctx.canvas.height-f)/a-city.y],out=city.frame;
-    if(!out||city.want!==want||view[0]<out[0]||view[1]<out[1]||view[2]>out[2]||view[3]>out[3]){
+    const out=city.frame;
+    // New pictures only when the view needs more detail or more room. Pictures that are
+    // sharper than needed serve on, unless they are four times as large as they need be.
+    if(!out||want>city.want||want<=city.want/2||view[0]<out[0]||view[1]<out[1]||view[2]>out[2]||view[3]>out[3]){
       const x=(view[2]-view[0])*.14,y=(view[3]-view[1])*.14;city.frame=[view[0]-x,view[1]-y,view[2]+x,view[3]+y];city.want=want;city.turn++;city.plate=null;if(city.aim==='sharp')city.job=null;
       for(const c of cities.values())if(c!==city&&c.frame){c.turn++;c.plate=null;c.frame=null;if(c.aim==='sharp')c.job=null;for(const o of [c.ground,...c.objects])o.sharp=null;}
     }
@@ -72,11 +87,12 @@ export function raise(b,v,id,order){
 function print(b,p,x,y,night,power,fade=1,size=1,ember=0){
   if(!p||p.empty)return;
   const {ctx}=b,X=x+p.x*size,Y=y+p.y*size,w=p.w*size,h=p.h*size;
+  if(b.fine)ctx.imageSmoothingQuality='high';
   if(night<.995||fade<1){ctx.globalAlpha=fade;ctx.drawImage(p.day,X,Y,w,h);}
   if(night>.005){ctx.globalAlpha=night*fade;ctx.drawImage(p.dark,X,Y,w,h);
   }
   const shine=(night+ember)*power*fade;if(p.glow&&shine>.005){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.min(1,shine);ctx.drawImage(p.glow,X,Y,w,h);ctx.globalCompositeOperation='source-over';}
-  ctx.globalAlpha=1;
+  ctx.globalAlpha=1;ctx.imageSmoothingQuality='low';
 }
 const show=(b,city,o,night,power,fade)=>{
   if(o.sharp?.turn!==city.turn)print(b,o.rough,0,city.y,night,power,fade,1,city.ember);
@@ -113,6 +129,8 @@ export function drawProp(b,shots,x,y,{sun=1,night=0,power=1,size=1,fade=1}={}){
 // `ember` is the share of its light that a glowing thing keeps by day.
 export function compose(b,v,city,{night,power=1,growth=()=>1,keep=()=>1,after,ember=0}){
   city.ember=ember;
+  // Pictures made sharper than the view are scaled down with care, so they do not shimmer.
+  b.fine=city.want>Math.abs(b.ctx.getTransform().a)*1.15;
   const {ctx,poly,line,oval}=b,moving=[],{objects}=city,shine=typeof power==='function'?power:()=>power;
   const sunAt=(a,c,z=2)=>city.lit?city.lit.shadow(a,c,z):1;
   const join=(a,c,draw,{r=3,z=0}={})=>{
