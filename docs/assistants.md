@@ -63,6 +63,12 @@ To disconnect, remove the extension in Claude Desktop or use `codex mcp remove e
 - The assistant sends the full decision list each time. There is no shared conversation state in the connector. The client controls the number of model turns and any approvals. A checkpoint count is not a billing cap. Repeat calls, retries and conversation context can add usage.
 - The five existing world types and the local parser still define what can happen. The model chooses a resource split for a whole population. Individual people do not yet have memories, conversations or private goals. All runs are illustrative.
 
+## Run a long experiment
+
+`evoframe_long_run` runs hundreds or thousands of generations. The local search runs on its own and stops only at a key moment, such as the start, an event, a crisis or a stall, with a short briefing. The assistant appends one split to `advice` and calls again with everything else unchanged. A two-hour run with the default budget of 16 takes about a dozen to seventeen tool calls. Similar moments reuse an earlier split without a stop. When `complete` is true, the result compares the run with the search alone and shows ten snapshots across it. `evoframe_long_export` saves the movie and replay, like `evoframe_export`.
+
+> Use the Evoframe tools to run “32 villagers on an island with limited food. Natural disasters may strike at random. A 2-hour run.” Start with an empty advice list. At each stop, read the briefing and append one split. At the end, tell me how the run compared with the search alone and export the movie.
+
 ## Maintainer checks
 
 Run `node --test` and `node bin/build.js`. To rebuild the desktop package, run `python3 bin/package-desktop.py`. The extension uses only Node built-ins and the bundled simulator. The archive ships with a ready-to-open player and a prebuilt extension.

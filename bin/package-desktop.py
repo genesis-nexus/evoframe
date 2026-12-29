@@ -19,7 +19,9 @@ manifest = {
     }},
     "tools": [
         {"name": "evoframe_simulate", "description": "Review results and make another decision."},
-        {"name": "evoframe_export", "description": "Write a local player and a replay file."}
+        {"name": "evoframe_export", "description": "Write a local player and a replay file."},
+        {"name": "evoframe_long_run", "description": "Run hundreds or thousands of generations and decide only at key moments."},
+        {"name": "evoframe_long_export", "description": "Write a local player and a replay file for a long run."}
     ]
 }
 # Follow relative imports from the server so a new module can never be left out.

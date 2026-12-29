@@ -5,13 +5,16 @@ import { compare, letters, controllers } from '../src/comparison.js';
 import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
 import { createDirector } from '../src/scene-model.js';
-import { compileScenario, suggest, modelCache } from '../src/model.js';
+import { compileScenario, suggest, advise, modelCache, MODEL_CACHE_VERSION } from '../src/model.js';
+import { longRun, advisorPolicy, adviceMemory, rememberAdvice, ADVICE_VERSION } from '../src/advisor.js';
+import { claudeTransport, claudeUsage } from './claude-transport.js';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   director:{type:'string'},'director-model':{type:'string'},'director-port':{type:'string'},'director-budget':{type:'string'},
   compare:{type:'string'},planet:{type:'string'},location:{type:'string'},hour:{type:'string'},
   season:{type:'string'},length:{type:'string'},
   input:{type:'string'},seed:{type:'string'},out:{type:'string'},audit:{type:'string'},
-  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'}
+  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'},
+  long:{type:'boolean'},claude:{type:'boolean'},budget:{type:'string'},gap:{type:'string'},hold:{type:'string'},stall:{type:'string'},checkpoint:{type:'string'}
 }});
 async function main(){
   if(opt.help){
@@ -19,6 +22,9 @@ async function main(){
     console.log('For a new run, optionally add --planet ID --location ID --hour 0..23 --season 0..3 --length 1..30 and --compare growth,resilience[,fixed].');
     console.log('With --model, add --cache FILE to reuse replies across runs. Repeated requests then make no provider calls.');
     console.log('Optional local direction for new runs only. Use --director offline|laya|chat [--director-model NAME] [--director-port 11434] [--director-budget 4].');
+    console.log('Long runs: add --long for advice only at key moments. Use --model (API) or --claude (the local Claude Code sign-in, no key).');
+    console.log('  --budget 24 calls, --gap 40, --hold 20 and --stall 30 generations. --checkpoint FILE saves progress and resumes from it.');
+    console.log('  Without --model or --claude, --long runs the search alone with no calls.');
     console.log('Compare two or three of growth, resilience, reserves, balanced, fixed. Season IDs follow the local order, starting at 0.');
     for(const [id,p] of Object.entries(planets))console.log(id+'   '+Object.keys(p.sites).join(', '));
     return;
@@ -26,9 +32,20 @@ async function main(){
   let run;
   const flags=['planet','location','hour','season','length','compare','director','director-model','director-port','director-budget'];
   if(!opt.input&&opt.metric)throw Error('Use --metric with --input and an OpenEvolve trace.');
-  if(opt.cache!==undefined&&!opt.model)throw Error('Use --cache with --model.');
-  if(opt.cache!==undefined&&existsSync(opt.cache))modelCache.load(JSON.parse(readFileSync(opt.cache,'utf8')));
-  if(opt.input){
+  const asks=opt.model||opt.claude;
+  if(opt.model&&opt.claude)throw Error('Choose --model or --claude.');
+  if(opt.cache!==undefined&&!asks)throw Error('Use --cache with --model or --claude.');
+  if(opt.claude&&!opt.long)throw Error('Use --claude with --long.');
+  const tuning=['budget','gap','hold','stall','checkpoint'].filter(k=>opt[k]!==undefined);
+  if(tuning.length&&!opt.long)throw Error('Use --'+tuning[0]+' with --long.');
+  let memory=new Map();
+  if(opt.cache!==undefined&&existsSync(opt.cache)){
+    const saved=JSON.parse(readFileSync(opt.cache,'utf8'));
+    modelCache.load(saved);memory=adviceMemory(saved.advice);
+  }
+  if(opt.long){
+    run=await long(memory);
+  }else if(opt.input){
     if(opt.model||opt.proposals||positionals.length||opt.seed!==undefined||flags.some(k=>opt[k]!==undefined))throw Error('File replays only accept output, audit and metric options.');
     run=importRun(readFileSync(opt.input==='-'?0:opt.input,'utf8'),opt.metric);
   }else{
@@ -67,13 +84,10 @@ async function main(){
     const fallback=(run.lanes||[run]).flatMap(l=>l.frames.filter(f=>f.scene?.reason));
     if(fallback.length)console.error('Used offline direction for '+fallback.length+' scenes ('+fallback[0].scene.reason+').');
   }
-  if(opt.model){
-    console.error('Model calls: '+modelCache.misses+' new, '+modelCache.hits+' reused.');
-    if(opt.cache!==undefined){
-      // Replace the cache in one step so an interrupted run never leaves half a file.
-      writeFileSync(opt.cache+'.tmp',JSON.stringify(modelCache.save())+'\n');
-      renameSync(opt.cache+'.tmp',opt.cache);
-    }
+  if(asks){
+    console.error('Model calls: '+modelCache.misses+' new, '+modelCache.hits+' reused. About '+Math.round(modelCache.sent/4)+' input and '+Math.round(modelCache.received/4)+' output tokens.');
+    if(claudeUsage.calls)console.error('Claude Code reported '+claudeUsage.input+' input, '+claudeUsage.cached+' cached and '+claudeUsage.output+' output tokens'+(claudeUsage.cost?', listed at $'+claudeUsage.cost.toFixed(4)+' (a plan sign-in counts this against plan usage instead)':'')+'.');
+    if(opt.cache!==undefined)atomic(opt.cache,{...modelCache.save(),format:MODEL_CACHE_VERSION,advice:[...memory].map(([k,v])=>[k,v.weights||v])});
   }
   const data=JSON.stringify(recipe(run,!opt.input),null,2)+'\n';
   if(opt.audit){
@@ -86,5 +100,49 @@ async function main(){
   }
   if(opt.out)writeFileSync(opt.out,data,{flag:'wx'});
   else process.stdout.write(data);
+}
+// Replace a file in one step so an interrupted run never leaves half of it.
+function atomic(file,data){
+  writeFileSync(file+'.tmp',JSON.stringify(data)+'\n');
+  renameSync(file+'.tmp',file);
+}
+// A long run stops for advice only at key moments. Each answer is saved to the checkpoint
+// before the run goes on, so a stopped run resumes without asking again.
+async function long(memory){
+  if(opt.input||opt.proposals||opt.compare||opt.director)throw Error('Use --long for a new single run, without --input, --proposals, --compare or --director.');
+  const number=k=>opt[k]===undefined?undefined:/^\d+$/.test(opt[k])?Number(opt[k]):NaN;
+  if(['planet','location','hour','season','length'].some(k=>opt[k]!==undefined))throw Error('For --long, name the place and season in the prompt.');
+  let spec,advice=[],policy,known=[...memory].map(([k,v])=>[k,v.weights||v]);
+  const saved=opt.checkpoint!==undefined&&existsSync(opt.checkpoint)?JSON.parse(readFileSync(opt.checkpoint,'utf8')):null;
+  if(saved){
+    if(saved.format!==ADVICE_VERSION||!Array.isArray(saved.advice))throw Error('Expected an Evoframe long-run checkpoint.');
+    if(positionals.length&&positionals.join(' ').trim()!==saved.spec?.prompt)throw Error('This checkpoint belongs to another prompt. Leave the prompt out to resume it.');
+    spec=saved.spec;advice=saved.advice;known=Array.isArray(saved.memory)?saved.memory:[];policy=advisorPolicy({...saved.policy,...Object.fromEntries(['budget','gap','hold','stall'].filter(k=>opt[k]!==undefined).map(k=>[k,number(k)]))});
+    console.error('Resuming with '+advice.length+' saved decisions.');
+  }else{
+    const prompt=positionals.join(' ').trim();
+    if(!prompt||prompt.length>1500)throw Error('Provide a 1–1500 character scenario or a checkpoint to resume.');
+    spec=located(parsePrompt(prompt));
+    if(opt.seed!==undefined)spec={...spec,seed:Number(opt.seed)};
+    policy=advisorPolicy(Object.fromEntries(['budget','gap','hold','stall'].map(k=>[k,number(k)])));
+  }
+  if(!opt.model&&!opt.claude)policy={...policy,budget:0};
+  const settings=opt.claude?{via:'claude',model:process.env.EVOFRAME_MODEL||'haiku',transport:claudeTransport()}
+    :{base:process.env.EVOFRAME_BASE_URL,model:process.env.EVOFRAME_MODEL,key:process.env.EVOFRAME_API_KEY};
+  if(opt.model&&(!settings.base||!settings.model))throw Error('Set EVOFRAME_BASE_URL and EVOFRAME_MODEL before using --model.');
+  // The checkpoint keeps the saved advice this run started with, so a resumed run replays the same way.
+  const save=()=>opt.checkpoint!==undefined&&atomic(opt.checkpoint,{format:ADVICE_VERSION,spec,policy,memory:known,advice});
+  save();
+  let result;
+  while((result=longRun(spec,advice,{...policy,memory:known})).pending){
+    const {pending}=result;
+    console.error('Generation '+pending.t+' of '+spec.steps+' ('+pending.reason+'): asking for advice.');
+    advice.push(await advise(pending.briefing,settings));
+    save();
+  }
+  rememberAdvice(memory,result);
+  const {stats}=result;
+  console.error('Advisor: '+stats.calls+' calls, '+stats.reused+' reused in this run, '+stats.remembered+' from saved advice and '+stats.skipped+' moments left to the search, over '+(result.run.frames.length-1)+' generations. The advice won '+stats.selected+' of the '+stats.offered+' generations it joined.');
+  return result.run;
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});
