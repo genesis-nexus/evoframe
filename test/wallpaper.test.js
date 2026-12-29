@@ -49,7 +49,7 @@ test('the wallpaper keeps one camera and draws at full sharpness',async()=>{
   assert.doesNotMatch(app,/if\(wallpaper\)\{\s*filmMode=true/);
   assert.match(app,/follow:!wallpaper&&/);
   assert.match(app,/steady:wallpaper/);
-  assert.match(app,/wallpaper\?8300000:3000000/);
+  assert.match(app,/wallpaper\?sharp:pace\.live\(\)/);
   const { drawFrame }=await import('../web/scene.js');
   const run=simulate(located(parsePrompt(packs.wild.demo)));
   const canvas=()=>{const calls=[];const ctx=new Proxy({getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),canvas:{width:1600,height:1000}},{get:(o,k)=>k in o?o[k]:(...a)=>{calls.push([k,a]);return new Proxy({},{get:()=>()=>{}});},set:()=>true});return {width:1600,height:1000,getContext:()=>ctx,calls};};

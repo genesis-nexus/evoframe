@@ -1,6 +1,7 @@
 import { atTime } from './environment.js';
 import { hashText, validateSpec, decision } from './scenario.js';
 import { disasters } from './disasters.js';
+import { lengthen } from './eras.js';
 
 export function endpointURL(base) {
   const url=new URL(base);
@@ -17,22 +18,24 @@ Use this exact shape:
 Pick the closest world: island (village, food, resilience), office (staff, cash, morale), orbit (crew, oxygen, hull integrity), wild (deer, forage, habitat), metro (dense present-day megacity: commuters, transit, livability), dystopia (bleak future city: citizens, energy, hope), alien (settlers on an alien planet: biolight, harmony) or city (a programmable district map for other scenarios).
 For city only, also set "design":{"people":"Robots","stock":"Charge","health":"Uptime","unit":"Month","actions":["Charging","Repair","Assembly"],"rates":[1,1,1],"zones":["housing","solar","tower","factory","lab","park","clinic","depot","solar"]}.
 Rename the three stocks and actions to match the experiment. Choose 3 rates in [0.7,1.3] multiplying production, protection, expansion respectively. Choose exactly 9 zones in row-major order from housing, solar, tower, factory, lab, park, clinic, depot. Repeats allowed. Match the user's description.
-Steps 2..120, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
+Steps 2..120, or up to 2000 when the user asks for a long run, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
 Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress, boom, or a natural disaster: ${Object.keys(disasters).join(', ')}. A disaster usually lasts 1 to 5 generations. If disasters may strike at random, also set "surprises":"rare" or "often". Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. For other named incidents and activities include optional "activities":[{"at":3,"name":"Prototype exhibition","duration":1}]. Use only events the user asked for. An office bankruptcy closes the run. Do not include predictions, secrets or executable text.`;
 // Identical requests to the same endpoint and model reuse the first successful reply
 // for the rest of the session, so replaying or restarting a run costs no new calls.
 // Only the raw reply text is kept, in memory. API keys are never part of the cache.
 // Pass settings.cache=false to ask the model again, for example to sample a second answer.
 const memo=new Map(), MEMO_LIMIT=200;
-export const MODEL_CACHE_VERSION='evoframe/model-cache-1';
-export const modelCache={hits:0,misses:0,
+// Version 2 files can also carry advice saved by situation for long runs.
+export const MODEL_CACHE_VERSION='evoframe/model-cache-2';
+const cacheFormats=['evoframe/model-cache-1',MODEL_CACHE_VERSION];
+export const modelCache={hits:0,misses:0,sent:0,received:0,
   get size(){return memo.size;},
-  clear(){memo.clear();this.hits=0;this.misses=0;},
+  clear(){memo.clear();this.hits=0;this.misses=0;this.sent=0;this.received=0;},
   // A saved cache lets a later process replay the same requests without calls.
   // Every reply is validated again when it is reused, so an edited file cannot bypass the checks.
   save(){return {format:MODEL_CACHE_VERSION,entries:[...memo]};},
   load(data){
-    if(data?.format!==MODEL_CACHE_VERSION||!Array.isArray(data.entries))throw Error('Expected an Evoframe model cache file.');
+    if(!cacheFormats.includes(data?.format)||!Array.isArray(data.entries))throw Error('Expected an Evoframe model cache file.');
     let n=0;
     for(const e of data.entries.slice(-MEMO_LIMIT)){
       if(!Array.isArray(e)||typeof e[0]!=='string'||typeof e[1]!=='string'||e[0].length>200000||e[1].length>50000)continue;
@@ -50,7 +53,9 @@ async function request(settings,instruction,body,signal,check=x=>x) {
   if(!model)throw Error('Enter a model ID.');
   const headers={'Content-Type':'application/json'};
   if(settings.key?.trim())headers.Authorization='Bearer '+settings.key.trim();
-  const target=endpointURL(settings.base);
+  // A transport, such as a local command signed in to a subscription, replaces the HTTP call.
+  const transport=typeof settings.transport==='function'?settings.transport:null;
+  const target=transport?'transport:'+String(settings.via||'local').slice(0,40):endpointURL(settings.base);
   signal?.throwIfAborted();
   const cache=settings.cache!==false, key=JSON.stringify([target,model,instruction,body]);
   if(cache&&memo.has(key)){
@@ -61,11 +66,16 @@ async function request(settings,instruction,body,signal,check=x=>x) {
     try{value=check(parseReply(raw));}catch{ok=false;}
     if(ok){memo.set(key,raw);modelCache.hits++;return value;}
   }
+  let raw;
+  if(transport){
+    // The transport keeps its own time limit.
+    raw=await transport({model,instruction,body,signal});
+    if(typeof raw!=='string'||raw.length>50000)throw Error('The model returned no usable JSON.');
+  }else{
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),45000);
   const stop=()=>ctrl.abort();
   signal?.addEventListener('abort',stop,{once:true});
-  let raw;
   try{
     const response=await fetch(target,{method:'POST',headers,credentials:'omit',redirect:'error',
       cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal,
@@ -79,8 +89,10 @@ async function request(settings,instruction,body,signal,check=x=>x) {
     if(e instanceof TypeError)throw Error('Cannot reach this model. Check browser CORS permissions or use the local CLI.');
     throw e;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  }
   // Only replies that pass validation are kept, so a rejected answer can be retried.
   const value=check(parseReply(raw));
+  modelCache.sent+=instruction.length+body.length;modelCache.received+=raw.length;
   if(cache){
     modelCache.misses++;memo.set(key,raw);
     if(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
@@ -88,7 +100,7 @@ async function request(settings,instruction,body,signal,check=x=>x) {
   return value;
 }
 export async function compileScenario(prompt,settings,signal){
-  return request(settings,schema,prompt,signal,raw=>validateSpec({...raw,prompt,seed:hashText(prompt)}));
+  return request(settings,schema,prompt,signal,raw=>validateSpec(lengthen({...raw,prompt,seed:hashText(prompt)})));
 }
 export async function suggest(run,settings,signal){
   const {spec,frames}=run, last=frames.at(-1);
@@ -98,4 +110,9 @@ export async function suggest(run,settings,signal){
     lastWinner:last.candidates[0]?.genes});
   const instruction='Propose one strategy. Return only {"weights":[40,35,25],"activity":"Prototype review"} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. Protection and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold. The optional activity is a short physical action for the group to perform, up to 80 plain-text characters. Never declare results. The simulated world evaluates it independently.';
   return request(settings,instruction,body,signal,decision);
+}
+// Advice at one decision point of a long run. The briefing is short and the reply is one split.
+const adviceInstruction='You advise a long evolutionary simulation at one decision point. Return only {"weights":[40,35,25],"activity":"Short action"} with three relative weights in 0..100 for production, protection and expansion, held for the window shown. The search keeps your split only in generations where it scores best, so offer what the search is missing. Protection and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold. Low reserves or health hurt growth. In an office, backlog is harmful. The optional activity is a physical action of up to 80 plain-text characters. Never declare results.';
+export async function advise(briefing,settings,signal){
+  return request(settings,adviceInstruction,JSON.stringify(briefing),signal,decision);
 }

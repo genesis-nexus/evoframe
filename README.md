@@ -148,11 +148,43 @@ The offline English parser recognizes common nouns, quantities, goals and time e
 
 The renderer draws a representative sample of individuals and buildings. The counters show simulated totals. The wildlife scene represents a single deer herd. The engine evolves resource allocation strategies, with one selected trajectory per strategy. It cannot invent arbitrary 3D assets, physical laws or a new simulation domain from prose.
 
+## Run an experiment for hours
+
+Ask for a long run in the prompt, such as “Run 1600 generations” or “a 2-hour run”. A run can last up to 2000 generations. At normal speed the player shows about 800 generations an hour. The simulation itself takes well under a second.
+
+> 32 villagers on an island with limited food. Natural disasters may strike at random. A 2-hour run.
+
+A run longer than 120 generations changes in two ways, so that it keeps moving.
+
+- **Eras:** good years, lean years, hard years, newcomers and stormy years last 30 to 110 generations each, with calm stretches between them. They come from the seed and join the timeline as ordinary events, so every strategy meets the same ones.
+- **A ceiling:** the population grows more slowly as it nears 50 times its start, and stops there. In an office, new work arrives in step with the size of the team.
+
+These runs use the `evoframe/4` and `evoframe/comparison-3` formats. Older players reject them instead of replaying them with other rules.
+
+### Ask a model only at key moments
+
+With `--long`, the evolutionary search runs the whole experiment and a model advises it only at decision points: the start, the first turn of an event or era, a crisis when reserves or health fall below 30 or the population drops by 15%, and a stall when the winning split has barely moved for 30 generations. Points stay at least 40 generations apart, or 20 for an event or a crisis. The advice joins the search as one more candidate for the next 20 generations, as in assist mode, and wins only when it scores best.
+
+- **Budget:** at most 24 calls per run by default, spread across the run so that the second half keeps some. Past the budget the search goes on alone.
+- **Reuse:** a point whose situation matches an earlier one, by levels in bands of 20, the population trend, the events under way and the season, reuses that advice with no call. With `--cache FILE` that advice is kept for later runs too.
+- **Checkpoint:** `--checkpoint FILE` saves the spec and every answer as they arrive. Run the same command again, without the prompt, to resume after an interruption. The resumed run asks only for the points it has not answered and ends exactly as an uninterrupted run would.
+- **Replay:** the saved recipe holds every decision, so the movie replays offline with no calls.
+
+To use the plan that your Claude Code command is signed in to, with no API key in Evoframe, add `--claude`. Each call is one turn of `claude -p` with no tools, MCP servers, settings files or saved session, run from an empty folder. The default model is `haiku`. Set `EVOFRAME_MODEL` to choose another, and `EVOFRAME_CLAUDE_BIN` if the command is not on your path. The plan's own limits apply. If the command is signed in with an API key, that key's account pays.
+
+```sh
+node bin/simulate.js "32 villagers on an island with limited food. Natural disasters may strike at random. A 2-hour run." --long --claude --checkpoint island.ckpt.json --cache advice.json --out island.json
+```
+
+Use `--model` instead with the same `EVOFRAME_*` settings as above for an OpenAI-compatible endpoint. Without either, `--long` runs the search alone. Change the defaults with `--budget`, `--gap`, `--hold` and `--stall`. Each call sends a short instruction and a briefing of about 700 characters, and gets back one split. The CLI reports the calls, reused points, approximate tokens and, through Claude Code, the tokens it counted.
+
+An assistant can run a long experiment through the local tools too, as `evoframe_long_run` and `evoframe_long_export`. See the [assistant guide](docs/assistants.md#run-a-long-experiment).
+
 ## Connect your own model
 
 Open **Local engine** or the chip icon. Enter a base URL, the provider's model ID, and a key if required. Choose a call budget. Set a base ending in `/v1` for endpoints like `https://api.openai.com/v1` or `http://localhost:11434/v1`. A full `/chat/completions` URL also works. The provider must accept OpenAI-compatible Chat Completions messages and return text containing JSON.
 
-One planning call converts the brief to a validated specification. Optionally request a policy proposal before each of the first 4 or 12 generations, or before every generation up to the 120-generation limit. The same local evaluator scores every proposal. Stop additional calls in the inspector. A failed live proposal pauses playback and computes the remaining decisions locally. A failed planning request leaves the prior movie in place.
+One planning call converts the brief to a validated specification. Optionally request a policy proposal before each of the first 4 or 12 generations, or before every generation of a run up to 120 generations. For longer runs, see [Run an experiment for hours](#run-an-experiment-for-hours). The same local evaluator scores every proposal. Stop additional calls in the inspector. A failed live proposal pauses playback and computes the remaining decisions locally. A failed planning request leaves the prior movie in place.
 
 Within a tab or a CLI process, an identical request to the same endpoint and model reuses the first valid reply instead of calling the provider again. Restarting a run, replaying it after changing the view or running the same AI comparison twice therefore costs no new calls. The cache holds up to 200 replies in memory, never stores keys and keeps no reply that failed validation. In the JavaScript API, pass `cache:false` in the model settings to ask again, and read `modelCache.hits` to count the calls saved.
 
@@ -185,6 +217,8 @@ npm run build
 ```
 
 Run `node bin/simulate.js --help` for all location IDs. The local season index runs from 0 to 3. Choose two or three of `growth`, `resilience`, `reserves`, `balanced` and `fixed`. The CLI supports a shared planning model with `--model`. For separately controlled model branches use the browser or `planComparison` in the JavaScript API.
+
+Add `--horizon 8` to let the search plan ahead. Each generation's score rewards only that generation's change, so on its own the search undervalues health and reserves, which pay off later. With a horizon, it also credits each candidate with the scores its split would earn over the next generations of scheduled events. Across the eight demo worlds and 20 seeds, the growth objective then ends at a median of 3.06 times its starting population on the island instead of 0.97. Recordings with a horizon use a newer format.
 
 A Flywheel workflow can execute these commands as a local task and retain the evidence and recipe as artifacts. No Flywheel installation or credentials are needed. The project borrows the separation between proposals and verification from [Flywheel](https://github.com/genesis-nexus/flywheel), and draws on population search and diversity archives in [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve). Both projects are independent. This package does not run generated code or require either runtime.
 
