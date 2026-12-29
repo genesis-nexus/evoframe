@@ -9,7 +9,7 @@ import { beanbag,black,boards,carpet,chrome,counter,desk,foliageplant,lowtable,m
 import { firmament } from './wilds.js';
 import { paces,stage } from './stage.js';
 import { alpha } from './skyline.js';
-import { beam,insignia,schemes } from './district.js';
+import { beam,insignia,mix,schemes } from './district.js';
 import { linear } from './raster.js';
 import { deskMoment,floorTime } from './motion.js';
 import { chair,coworker } from './people.js';
@@ -71,6 +71,33 @@ export function officeActivity(v){
   const walker=total>5&&(huddle||total>8);
   return {total,members,walker,working:Math.min(8,total-members-Number(walker)),stressed};
 }
+// The board where work is planned shows up to nine recent weeks of morale and outstanding work.
+// Both share one time axis. One scale from 0 to 100 serves both. A week with more work than that is
+// pinned to the ceiling and flagged. Shape and stroke tell the two apart without color.
+export const BOARD_SPAN=9;
+export const BACKLOG_CAP=100;
+export function boardSeries(frames,t){
+  const now=clamp(Math.floor(t),0,frames.length-1);
+  return frames.slice(Math.max(0,now-BOARD_SPAN+1),now+1).map(({t:week,state:s},slot)=>({week,slot,morale:clamp(s.health,0,100),backlog:Math.min(s.backlog??0,BACKLOG_CAP),capped:(s.backlog??0)>BACKLOG_CAP}));
+}
+function board(b,v,r){
+  // A lit room at night shines on the board, so the ink gets darker and the white a little softer.
+  const n=v.night,MORALE=mix('#12767f','#053a45',n),WORK=mix('#c8641f','#8a3200',n);
+  const {line,poly,ctx}=b,sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col),at=k=>159-k*15.6,y=x=>42+x*.38;
+  const dot=(u,z,R=2.7)=>poly(Array.from({length:14},(_,i)=>r(u+R*Math.cos(i*TAU/14),z+R*Math.sin(i*TAU/14))),MORALE);
+  const square=(u,z,R=2.4)=>sign(u-R,u+R,z-R,z+R,WORK),flag=(u,z)=>poly([r(u-3.7,z-2),r(u+3.7,z-2),r(u,z+4.6)],WORK);
+  const dashed=(pts,col,w,dash)=>{ctx.save();ctx.setLineDash(dash);line(pts,col,w);ctx.restore();};
+  // Lettering lies on the board, so it follows the same perspective as the lines.
+  const label=(u,z,text,col)=>{const o=r(u,z),x=r(u-1,z),y=r(u,z-1);ctx.save();ctx.transform(x[0]-o[0],x[1]-o[1],y[0]-o[0],y[1]-o[1],o[0],o[1]);ctx.fillStyle=col;ctx.font='700 9.6px system-ui,sans-serif';ctx.textBaseline='middle';ctx.fillText(text,0,0);ctx.restore();};
+  if(n>.02)sign(22,178,34,104,'rgba(24,44,66,'+(.15*n).toFixed(3)+')');
+  for(let k=0;k<4;k++)line([r(30,42+k*10.5),r(170,42+k*10.5)],mix('#aec5c5','#6f8f97',n),.8);
+  dot(170,96.5);label(164.5,96,'Morale',MORALE);square(124,96.5);label(119,96,'Backlog, max 100',WORK);
+  dashed([r(30,y(BACKLOG_CAP)),r(170,y(BACKLOG_CAP))],WORK,.9,[2,2]);
+  const pts=boardSeries(v.run.frames,v.frame.t);
+  if(pts.length>1){dashed(pts.map(p=>r(at(p.slot),y(p.backlog))),WORK,2,[5,3]);line(pts.map(p=>r(at(p.slot),y(p.morale))),MORALE,2.4);}
+  for(const p of pts)(p.capped?flag:square)(at(p.slot),y(p.backlog));
+  for(const p of pts)dot(at(p.slot),y(p.morale));
+}
 let ripples=null;
 export function workplace(b,v,w,h){
   const {line,glow,ctx,rect,poly,oval}=b,{state,t,lane,night}=v,[key]=schemes[lane],c=climateOf(v.pal,v.env);
@@ -103,10 +130,7 @@ export function workplace(b,v,w,h){
     chairAt(l,1,9,1,[.93,0,-.06]);chairAt(r,2,10,-1,[-.78,.06,0]);
   }
   function walls(){
-    // The board shows morale and outstanding work over the last weeks.
-    const r=(u,z)=>P(A0+3.8,u,z),sign=(u,U,z,Z,col)=>poly([r(u,z),r(U,z),r(U,Z),r(u,Z)],col),hist=v.run.frames.slice(Math.max(0,v.frame.t-8),v.frame.t+1);
-    for(let k=0;k<5;k++)line([r(32,45+k*10.4),r(168,45+k*10.4)],'#aec5c5',.8);for(let k=0;k<3;k++)sign(34+k*17,46+k*17,92,101,['#f5ac44','#dd7664','#54a4b7'][k]);sign(100,166,95,98.5,'#51728b');
-    for(const [j,col] of ['#d27c36','#1b8994'].entries()){const dots=hist.map(({state:s},i)=>r(162-i*15,j?44+s.health*.4:44+Math.min(s.backlog,100)*.38));if(dots.length>1)line(dots,col,2.6);for(const p of dots)oval(...p,2.3,2.3,col);}
+    board(b,v,(u,z)=>P(A0+3.8,u,z));
     // Light catches the glass, and strips in the color of the plan run along the beam.
     ctx.save();ctx.globalAlpha=.5*(1-night*.6);for(let side=0;side<2;side++)for(let u=side?-88:B0+29,i=0;u<END;u+=57,i++){if(side?u<-120:u>0&&u<200)continue;const p=(o,z)=>side?P(u+o,B0,z):P(A0,u+o,z);if(i%2)poly([p(14,108),p(30,108),p(6,12),p(-10,12)],'#ffffff14');else poly([p(-6,108),p(-1,108),p(-22,12),p(-27,12)],'#ffffff1c');}ctx.restore();
     for(const [p,q] of [[[A0+1,B0+4],[A0+1,430]],[[-118,B0+1],[430,B0+1]]])beam(b,Array.from({length:9},(_,i)=>P(p[0]+(q[0]-p[0])*i/8,p[1]+(q[1]-p[1])*i/8,HEAD-12)),key,1.5,(.35+.6*night)*dim);
