@@ -460,6 +460,10 @@ function carry(kit,sk,prop,level){
     if(prop.kind==='crate'){box(c,fr,[.13,.17,.1],props.crate,9);}
     else{lathe(add(c,[0,0,1],-.1),fr,[[0,.004],[0,.12],[.09,.165],[.14,.17],[.14,.15],[.1,.14],[.1,.002]],cols,kit.mat.straw);
       for(let i=0;i<5;i++)lathe(add(c,[Math.cos(i*2.4)*.075,Math.sin(i*2.4)*.075,.02+.01*(i%2)]),fr,[[-.045,.004],[-.03,.035],[0,.047],[.03,.036],[.045,.004]],8,kit.mat.lanyard);}
+  }else if(prop.kind==='hammer'){
+    // The handle leaves the fist upward and forward, so the head lands on the strike.
+    const along=unit(add(arm.aim.map(v=>v*.9),cross(arm.aim,arm.palm),.5)),top=add(grip,along,.27);
+    rod(add(grip,along,-.07),top,.014,props.wood,6);box(top,{f:unit(cross(along,sk.base.s)),s:sk.base.s,u:along},[.075,.026,.028],props.iron,6);
   }else if(prop.kind==='tool'){
     // Rests over the shoulder with the blade behind.
     const along=unit(add(sk.base.f.map(v=>-v*.84),[0,0,1],.55)),low=add(grip,along,-.3),top=add(grip,along,.92);

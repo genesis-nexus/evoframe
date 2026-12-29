@@ -74,7 +74,7 @@ function draw(){
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,rise:!filmMode&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
 }

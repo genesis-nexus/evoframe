@@ -2,7 +2,7 @@ import { clamp } from '../src/scenario.js';
 import { cast,dress } from './cast.js';
 import { aim,reset,paint,redraw,occluder,daylight,detail,PER_METRE } from './raster.js';
 import { skeleton,figure,chairMesh } from './body.js';
-import { STRIDE,stand,walk,wave,celebrate,argue,talkStanding,sit,deskPose,meetingPose,expression,blend } from './motion.js';
+import { STRIDE,stand,walk,wave,celebrate,argue,talkStanding,chores,sit,deskPose,meetingPose,expression,blend } from './motion.js';
 
 // Headings are measured from the right of the screen, away from the viewer.
 export const toward=(dx,dy)=>Math.atan2(-dy/.49,dx);
@@ -25,6 +25,7 @@ function perform(id,t,o){
     const p=walk(phase,id,{mood,pace,carry});return o.wave>0?wave(p,t,o.wave):p;
   }
   if(action==='cheer')return celebrate(t,id,{mood});
+  if(Object.hasOwn(chores,action))return chores[action](t,id,mood);
   if(action==='debate')return argue(t,id,{mood,active});
   if(action==='talk')return talkStanding(t,id,{mood,active});
   return action==='sit'?sit(t,id,mood):stand(t,id,mood);
