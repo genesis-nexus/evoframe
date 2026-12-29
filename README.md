@@ -243,6 +243,12 @@ Each tower shows one observation, its color identifies an island modulo four, an
 node bin/simulate.js --input examples/openevolve.jsonl --metric combined_score --out trace.json
 ```
 
+## Preview the office in Three.js
+
+![The same week drawn on a canvas and with Three.js](docs/office-3d.jpg)
+
+An optional preview draws the office floor on the graphics card, with a camera that moves, live shadows and room for a crowd. It shows the same recorded weeks as the main player. See [gpu/README.md](gpu/README.md) to build it and to compare both on your own device.
+
 ## Use your run as a live macOS wallpaper
 
 Evoframe Wallpaper plays one of your own runs behind the desktop icons. It loops the run on its own: the last scene holds, fades out and the run starts again. It makes no network requests or model calls, and it pauses while the screen sleeps, locks or shows a screen saver.

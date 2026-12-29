@@ -97,22 +97,24 @@ export class Crowd{
     const mesh=new THREE.Mesh(g,this.material(look,map));mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.name=key;this.scene.add(mesh);
     const made={mesh,rows,count:0};this.groups.set(key,made);return made;
   }
-  person(kit){return this.group('person|'+kit.key,()=>{const d=dummy(kit,2),atlas=paintAtlas(d,paintsOf(kit),this.sharp);return {geometry:geometry(d,atlas,d.index,d.weight,kit.mat.face.id),look:kit.look,map:atlas.map};});}
+  // Someone further away needs fewer corners.
+  person(kit,level){return this.group('person|'+kit.key+'|'+level,()=>{const d=dummy(kit,level),atlas=paintAtlas(d,paintsOf(kit),level<2?Math.min(512,this.sharp):this.sharp);return {geometry:geometry(d,atlas,d.index,d.weight,kit.mat.face.id),look:kit.look,map:atlas.map};});}
   held(kit,kind){return this.group('held|'+kind,()=>{const d=holding(kit,kind),n=d.part.n,index=new Uint8Array(n*4).fill(HELD),weight=new Float32Array(n*2);for(let i=0;i<n;i++)weight[i*2]=1;const atlas=paintAtlas(d,paintsOf(kit),256);this.rests??={};this.rests[kind]=d.rest;return {geometry:geometry(d,atlas,index,weight,-1),map:atlas.map};});}
   chair(){return this.group('chair',()=>{
     reset();const part=bake(()=>chairMesh(2,0,0,0)),list=forms(part),index=new Uint8Array(part.n*4),weight=new Float32Array(part.n*2);
     list.forEach((g,j)=>{const b=j<11?0:j<17?1:2;for(let i=g.v;i<g.v+g.rows*g.cols;i++){index[i*4]=index[i*4+1]=b;weight[i*2]=1;}});
     const d={part,list},atlas=paintAtlas(d,paintsOf(null),256);return {geometry:geometry(d,atlas,index,weight,-1),map:atlas.map};});}
   add(group,row){group.rows.array[group.count++]=row;}
-  // Poses everyone for one moment of the run.
-  pose({people,chairs}){
+  // Poses everyone for one moment of the run. `detail` tells how many pixels a metre covers
+  // at a place in the room.
+  pose({people,chairs},detail=()=>1e3){
     const need=people.length+chairs.length+people.filter(p=>p.seat).length;if(need>this.room)this.resize(need*2);
     for(const g of this.groups.values())g.count=0;
     let row=0;const {data}=this,seats=[];
     for(const p of people){
       const kit=clothe(p.id,p.coat,p.outfit),mood=p.mood??73,pose=perform(p.id,p.t,{...p,mood}),face=expression(p.t,p.id,mood,pose.talk??(p.action==='present'||p.action==='talk'?(p.active||0)*.8:0)),k=pose.k??1,own=pose.mood||{};
       for(const key in face){const v=own[key];if(v!==undefined)face[key]=key==='lid'?face.lid*(1-k+k*v):blend(face[key],v,k*.8);}
-      const group=this.person(kit),sk=skeleton(pose,kit.look,p.heading),d=dummy(kit,2),at=[p.a/K,(p.z-FLOOR)/K,p.b/K],o=row*WIDE*4;
+      const at=[p.a/K,(p.z-FLOOR)/K,p.b/K],level=detail(at)<125?1:2,group=this.person(kit,level),sk=skeleton(pose,kit.look,p.heading),d=dummy(kit,level),o=row*WIDE*4;
       carry(data,o,frames(sk,pose,kit.look),d.rest,at);
       const thing=p.prop||(p.carry?{kind:p.carry}:null);
       if(thing){const g=this.held(kit,thing.kind);carry(data,o+HELD*12,[holder(thing.kind,sk,thing.kind==='mug'&&pose.tilt?[-.55*pose.tilt,0,1]:null)],this.rests[thing.kind],at);this.add(g,row);}

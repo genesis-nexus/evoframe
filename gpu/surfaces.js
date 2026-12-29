@@ -2,7 +2,7 @@
 // function of the same name in web/furniture.js or web/architect.js, so that wood, cloth
 // and metal keep their grain and color at every distance.
 import * as THREE from 'three/webgpu';
-import { Fn,If,Loop,abs,attribute,clamp,dot,exp,float,floor,fract,fwidth,int,max,min,mix,normalWorld,normalize,positionGeometry,positionWorld,pow,smoothstep,sqrt,texture,uniform,uniformArray,varying,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,If,Loop,abs,attribute,clamp,dot,exp,float,floor,fract,fwidth,int,max,min,mix,normalView,normalWorld,normalize,positionGeometry,positionViewDirection,positionWorld,pow,smoothstep,sqrt,texture,uniform,uniformArray,varying,vec2,vec3,vec4 } from 'three/tsl';
 import { S,W,noise as value } from '../web/architect.js';
 
 // Floor units in a metre, and the height of the floor above the harbor.
@@ -62,7 +62,7 @@ export function furniture({two=false}={}){
     .ElseIf(kind.lessThan(6.5),()=>{const n=noise(a.mul(.12),b.mul(.5));c.assign(mix(c.mul(float(.8).add(n.mul(.2))),vec3(.45,.42,.4),ease(.03,.008,abs(n.sub(.5)))));});
     return c;
   })();
-  const glow=kind.greaterThan(3.5).and(kind.lessThan(4.5)).select(tint.mul(make.y).mul(sky.power.mul(.5).add(.5)),vec3(0)),metal=kind.greaterThan(.5).and(kind.lessThan(1.5)).select(float(.82),float(0));
+  const glow=kind.greaterThan(3.5).and(kind.lessThan(4.5)).select(tint.mul(make.y).mul(sky.power.mul(.5).add(.5)).mul(abs(dot(normalView,positionViewDirection)).mul(.75).add(.3)),vec3(0)),metal=kind.greaterThan(.5).and(kind.lessThan(1.5)).select(float(.82),float(0));
   return dress(material,{color:tone,gloss:kind.greaterThan(3.5).and(kind.lessThan(4.5)).select(float(0),make.y),metal,glow});
 }
 export function floorboards(){

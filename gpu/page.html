@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One office, two ways to draw it</title>
+<style>
+:root{color-scheme:dark;--accent:#c4f978;--ink:#f7fcfa;--mute:#bad1d5;--line:#d5f4ff2e;--glass:rgba(4,20,32,.72);--gap:clamp(12px,2vw,26px);font-family:Inter,"Avenir Next",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#06131f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+h1,p,dl,dd{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#views{position:fixed;inset:0;display:flex;background:#06131f}
+.view{position:relative;flex:1;min-width:0;overflow:hidden}
+.view+.view{border-left:2px solid #06131f}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+#new canvas{cursor:grab}
+#new canvas:active{cursor:grabbing}
+.name{position:absolute;left:50%;top:calc(var(--gap) + 62px);transform:translateX(-50%);padding:6px 12px;border-radius:99px;background:var(--glass);font-size:.8125rem;font-weight:600;white-space:nowrap;pointer-events:none}
+.wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:6px;background:#06131fd9;font-weight:600}
+.wait small{font-weight:400;color:var(--mute);max-width:34ch}
+#top,#bottom{position:fixed;left:0;right:0;display:flex;gap:12px;pointer-events:none;padding:var(--gap)}
+#top>*,#bottom>*{pointer-events:auto}
+#top{top:env(safe-area-inset-top);align-items:center;flex-wrap:wrap}
+#bottom{bottom:env(safe-area-inset-bottom);flex-direction:column}
+.group{display:flex;gap:2px;padding:4px;border-radius:13px;background:var(--glass);border:1px solid var(--line)}
+.group button{min-height:36px;padding:0 13px;border-radius:9px;font-size:.875rem;font-weight:600;color:var(--mute);white-space:nowrap}
+.group button:hover{background:#ebfffd17;color:var(--ink)}
+.group button[aria-pressed=true]{background:var(--accent);color:#10240a}
+#top .right{margin-left:auto}
+#story{align-self:center;max-width:62ch;text-align:center;font-size:.9375rem;line-height:1.4;padding:7px 14px;border-radius:12px;background:var(--glass)}
+#bar{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:15px;background:var(--glass);border:1px solid var(--line);width:min(760px,100%);align-self:center}
+#play{width:40px;height:40px;flex:none;border-radius:50%;background:var(--ink);color:#06131f;display:grid;place-items:center}
+#play svg{width:16px;height:16px;fill:currentColor}
+#seek{flex:1;min-width:60px;accent-color:var(--accent);height:28px}
+#week{font-variant-numeric:tabular-nums;font-size:.875rem;font-weight:600;min-width:74px;text-align:right}
+#panel{position:fixed;right:var(--gap);top:calc(var(--gap) + 58px + env(safe-area-inset-top));width:min(350px,calc(100vw - 2*var(--gap)));max-height:calc(100dvh - 190px);overflow:auto;padding:16px 18px;border-radius:16px;background:rgba(4,20,32,.92);border:1px solid var(--line);font-size:.875rem;line-height:1.45}
+#panel h2{font-size:1rem;margin:0 0 8px}
+#panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+#panel th{text-align:right;font-weight:600;padding:5px 0 5px 10px}
+#panel th:first-child,#panel td:first-child{text-align:left;padding-left:0;color:var(--mute);font-weight:400}
+#panel td{text-align:right;padding:5px 0 5px 10px;border-top:1px solid var(--line)}
+#panel p{color:var(--mute);margin-top:10px}
+#panel .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#panel .row button{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-weight:600}
+#panel .row .main{background:var(--accent);color:#10240a;border-color:transparent}
+#panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+#panel textarea{width:100%;margin-top:10px;background:#0d2536;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px;font:.75rem/1.4 ui-monospace,Menlo,monospace}
+#panel select{background:#0d2536;border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+@media(max-width:760px){
+  .group button{padding:0 10px;font-size:.8125rem;min-height:38px}
+  #top{gap:8px}
+  #teams button{min-width:38px}
+  .name{top:calc(var(--gap) + 104px)}
+  #panel{top:auto;bottom:calc(var(--gap) + 128px);max-height:56dvh}
+  #story{font-size:.84rem}
+  #views.both{flex-direction:column}
+  .both .view+.view{border-left:0;border-top:2px solid #06131f}
+  .both .view+.view .name{top:12px}
+  #modes{flex:1 0 100%;max-width:max-content}
+}
+</style>
+</head>
+<body>
+<main id="views">
+  <section class="view" id="new" aria-label="Three.js"><canvas tabindex="0" aria-label="The office in three dimensions. Drag to turn, pinch or scroll to come closer."></canvas><span class="name" hidden>Three.js</span><div class="wait"><span>Building the room</span><small>This takes a few seconds the first time.</small></div></section>
+  <section class="view" id="old" aria-label="Today's version" hidden><canvas></canvas><span class="name" hidden>Today</span></section>
+</main>
+<header id="top">
+  <div class="group" id="modes" role="group" aria-label="Which version"><button data-mode="new" aria-pressed="true">Three.js</button><button data-mode="old" aria-pressed="false">Today</button><button data-mode="both" aria-pressed="false">Side by side</button></div>
+  <div class="group" id="teams" role="group" aria-label="Team"></div>
+  <div class="group right"><button id="home">Reset view</button><button id="speed" aria-expanded="false">Speed</button></div>
+</header>
+<aside id="panel" hidden aria-label="Speed">
+  <h2>Speed on this device</h2>
+  <table><thead><tr><th></th><th>Three.js</th><th>Today</th></tr></thead><tbody id="results"></tbody></table>
+  <p id="note">Now: <span id="live">measuring</span></p>
+  <div class="row"><button class="main" id="measure">Measure both</button><button id="copy" hidden>Copy the result</button></div>
+  <textarea id="text" rows="5" readonly hidden aria-label="Result to copy"></textarea>
+  <label>Graphics <select id="graphics"><option value="">Automatic</option><option value="webgl">WebGL 2</option></select></label>
+  <label>Extra people, Three.js only <select id="crowd"><option value="0">None</option><option value="50">50</option><option value="150">150</option><option value="400">400</option></select></label>
+  <p>Extra people are a stress test. They are not part of the run.</p>
+</aside>
+<footer id="bottom">
+  <p id="story"></p>
+  <div id="bar"><button id="play" aria-label="Pause"></button><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Week"><span id="week"></span></div>
+</footer>
+<script type="application/json" id="run">/*RUN*/</script>
+<script type="text/plain" id="engine">/*ENGINE*/</script>
+<script>/*PAGE*/</script>
+</body>
+</html>

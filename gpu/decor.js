@@ -16,6 +16,8 @@ function rgba(c){
 // The canvas player blends in the space of the screen, where faint light over a dark room stays
 // faint. Light adds up differently here, so faint paint is thinned to match.
 const thin=(c,a,add)=>add?a**1.75:a<.6&&c[0]+c[1]+c[2]>.9?a**1.6:a;
+// Added light keeps a little white, or it turns to its purest hue over a dark wall.
+const soften=c=>{const l=(c[0]+c[1]+c[2])/3;return [c[0]*.6+l*.5,c[1]*.6+l*.5,c[2]*.6+l*.5,c[3]];};
 class Sheet{
   constructor(scene,add,size=9000){
     this.size=size;this.add=add;const g=this.geometry=new THREE.BufferGeometry();this.P=new Float32Array(size*3);this.C=new Float32Array(size*4);this.U=new Float32Array(size*3);
@@ -35,7 +37,7 @@ export class Decor{
     // Everything sits a hair in front of the surface that it belongs to.
     const at=([a,b,z,x,y],near=.006)=>{const p=metres(a,b,z).addScaledVector(right,x/K).addScaledVector(up,y/K);return p.addScaledVector(v().subVectors(eye,p).normalize(),near);};
     for(const m of marks){
-      const c=rgba(m.color),sheet=m.add?this.light:this.flat;
+      const c=m.add?soften(rgba(m.color)):rgba(m.color),sheet=m.add?this.light:this.flat;
       if(m.kind==='poly'){const p=m.pts.map(q=>at(q));for(let i=2;i<p.length;i++){sheet.put(p[0],c,m.alpha);sheet.put(p[i-1],c,m.alpha);sheet.put(p[i],c,m.alpha);}}
       else if(m.kind==='line'||m.kind==='beam'){
         const p=m.pts.map(q=>at(q,.009)),w=m.w/K/2;

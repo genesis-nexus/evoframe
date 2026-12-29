@@ -19,7 +19,7 @@ const wide={eye:EYE,yaw:YAW,right:[Math.cos(YAW),-Math.sin(YAW)],toward:[Math.si
 
 // ---- Fronts ----------------------------------------------------------------
 // Eight by eight windows of every kind of front, painted once by web/architect.js.
-const TILE=256,CELLS=8,walls=['deco','stone','ribbon','curtain'];
+const TILE=typeof matchMedia==='function'&&matchMedia('(pointer: coarse)').matches?128:192,CELLS=8,walls=['deco','stone','ribbon','curtain'];
 const rise=m=>m.kind==='ribbon'?m.floor||6:m.kind==='curtain'?m.floor||6.6:7,bayOf=m=>m.kind==='deco'?m.bay||10.5:m.kind==='stone'?m.bay||6.4:m.kind==='ribbon'?6.8:m.bay||4.2;
 const code=x=>Math.min(255,Math.max(0,x)**(1/2.2)*255+.5);
 function fronts(mats){
@@ -86,7 +86,7 @@ function surface(c,light,lit,[colors,lights]){
     const color=vec3(tint).toVar(),shine=vec3(0).toVar(),gloss=float(0).toVar(),normal=normalize(n).toVar(),shop=wall.w.lessThan(12);
     const uv=select(shop,vec2(wall.x,wall.w.div(12)),wall.xy),layer=int(select(shop,float(colors.image.depth-1),wall.z).add(.5)),front=texture(colors,uv).depth(layer),glow=texture(lights,uv).depth(layer);
     const fine=noise(a.mul(.55).add(z.mul(.3)),b.mul(.55).sub(z.mul(.2))).toVar(),coarse=noise(a.mul(.06),b.mul(.06));
-    If(kind.greaterThan(.5).and(kind.lessThan(1.5)),()=>{color.assign(front.rgb.mul(1.45).mul(select(shop,mix(vec3(1),tint.mul(1.6),.5),vec3(1))));gloss.assign(front.a);shine.assign(glow.rgb.mul(5.2));})
+    If(kind.greaterThan(.5).and(kind.lessThan(1.5)),()=>{color.assign(front.rgb.mul(1.12).mul(select(shop,mix(vec3(1),tint.mul(1.6),.5),vec3(1))));gloss.assign(front.a);shine.assign(glow.rgb.mul(3.4));})
     .ElseIf(kind.lessThan(.5),()=>{color.mulAssign(fine.mul(.3).add(.85));})
     .ElseIf(kind.lessThan(2.5),()=>{const w=vec2(noise(a.mul(.16),b.mul(.5)),noise(a.mul(.13).add(9),b.mul(.42))).sub(.5).mul(clamp(float(1.1).sub(far.div(2600)),.06,1)).mul(.22);normal.assign(normalize(vec3(w.x,1,w.y)));gloss.assign(1.6);})
     .ElseIf(kind.lessThan(3.5),()=>{color.mulAssign(noise(a.mul(1.5).add(z),b.mul(1.5)).mul(.7).add(.6));})
@@ -103,8 +103,10 @@ function surface(c,light,lit,[colors,lights]){
       const g=vec2(noise(a.mul(.05),b.mul(.05).add(z.mul(.03))),noise(a.mul(.05).add(31),b.mul(.05).add(z.mul(.03)))).add(vec2(f3,f4)).sub(1).mul(steep.mul(.75).add(.25));normal.assign(normalize(normal.add(vec3(g.x,0,g.y).mul(step(4,z)))));
     });
     const nl=max(dot(normal,vec3(sx,sz,sy)),0),up=normal.y.mul(.5).add(.5),day=color.mul(tone(own.sun).mul(nl.mul(sun)).add(tone(own.sky).mul(open.mul(up))).add(tone(own.bounce).mul(open.mul(.65).add(.35)).mul(up.oneMinus().add(.15)))).toVar();
-    const dark=color.mul(tone(own.moon)).mul(open).mul(up.add(1.1)).add(color.mul(tone(own.lamp)).mul(exp(z.max(0).div(-24)))).toVar();
-    const r=view.sub(normal.mul(dot(view,normal).mul(2))).toVar(),facing=max(dot(view,normal).negate(),0),fres=pow(facing.oneMinus(),4).mul(.88).add(.12),air=mix(tone(own.horizon),tone(own.zenith),clamp(r.y.mul(1.35),0,1));
+    const dark=color.mul(tone(own.moon)).mul(open).mul(up.add(.6)).add(color.mul(tone(own.lamp)).mul(exp(z.max(0).div(-24)))).toVar();
+    const r=view.sub(normal.mul(dot(view,normal).mul(2))).toVar(),facing=max(dot(view,normal).negate(),0),fres=pow(facing.oneMinus(),4).mul(.88).add(.12),above=clamp(r.y.sub(.2).mul(7).add(.5),0,1),dome=mix(tone(own.horizon),tone(own.zenith),clamp(r.y.mul(1.35),0,1)),
+      // Windows mirror the sky only above the roofs across the street.
+      air=select(gloss.greaterThan(1.2),dome,mix(vec3(.09,.08,.085),dome,above));
     const mirror=select(gloss.greaterThan(1.2),pow(facing.oneMinus(),2.6).mul(.94).add(.06),max(fres,.3).mul(gloss).mul(open.mul(.65).add(.35)));
     day.assign(select(gloss.greaterThan(1.2),day.mul(mirror.oneMinus()).add(air.mul(mirror)),day.add(air.mul(mirror))));dark.addAssign(vec3(.035,.05,.1).mul(mirror).mul(1.2));
     day.addAssign(tone(own.sun).mul(pow(max(dot(r,vec3(sx,sz,sy)),0),90)).mul(gloss).mul(sun).mul(1.6));
