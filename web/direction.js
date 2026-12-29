@@ -2,7 +2,7 @@ import { createDirector, directorOptions } from '../src/scene-model.js';
 import { moves, sceneCaption } from '../src/director.js';
 import { importRun } from '../src/trace.js';
 import { recipe } from '../src/engine.js';
-import { drawFrame } from './scene.js';
+import { portrait } from './scene.js';
 
 const $=id=>document.getElementById(id);
 const sources={examples:'Offline examples',fallback:'Default scene',rules:'Rules',chat:'Local chat',laya:'Laya'};
@@ -108,7 +108,7 @@ export function directorPanel(api,turn,lane,live){
       box.append(row);
     }
     $('remaining').textContent=[c?.reason?reasons[c.reason]+' · Using offline direction.':'',session?session.director.calls+' local calls'+(session.pending.size?' · '+session.pending.size+' pending':''):''].filter(Boolean).join(' ');
-    drawFrame($('scenePreview').querySelector('canvas'),r,index+.48,{static:true,settled:true,lane:selected,center:.56,heightUnit:676,widthUnit:1020});
+    portrait($('scenePreview').querySelector('canvas'),r,index+.48,{static:true,settled:true,lane:selected,center:.52,heightUnit:640,widthUnit:1060});
     const list=$('shotList');
     list.replaceChildren();
     for(const step of r.frames.slice(1)){

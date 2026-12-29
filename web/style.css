@@ -105,7 +105,7 @@ p,.hint{font-size:.94rem;color:var(--mute);line-height:1.5}
 p+p{margin-top:10px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:12px 0}
 .card{display:block;overflow:hidden;background:#153346;border-radius:15px;border:1px solid var(--border);text-align:left}
-.card canvas{display:block;width:100%;height:auto;aspect-ratio:1.79}
+.card img{display:block;width:100%;height:auto;aspect-ratio:1.79;object-fit:cover}
 .card span{display:block;margin:12px 14px;font-size:.99rem}
 label{display:block;font-size:.9rem;margin-top:17px}
 label input:not([type=checkbox]),select{background:#061c29;border-radius:12px;color:white;border:1px solid #7798aa88;margin:7px 0 3px;padding:12px;width:100%;font-size:1rem}
@@ -162,7 +162,7 @@ td b{color:var(--accent)}
   #run span{display:none}
   #tip{font-size:.76rem;max-width:58vw;white-space:normal}
   .sectionHead{padding:14px 17px 10px}#content{padding:0 17px 20px}.card span{font-size:.9rem;margin:10px}
-  .card canvas{aspect-ratio:1.44}
+  .card img{aspect-ratio:1.44}
 }
 @media(max-height:570px){
   :root{--top:10px;--bottom:9px}
@@ -208,7 +208,7 @@ td b{color:var(--accent)}
 .mars:after,.moon:after{inset:0;background:radial-gradient(circle at 72% 60%,#2b173440 13%,transparent 14%),radial-gradient(circle at 28% 43%,#341f3b21 8%,transparent 10%),radial-gradient(circle at 42% 18%,#311f392c 7%,transparent 9%)}
 .venus{background:repeating-linear-gradient(-25deg,#f7c25d 0%,#fcd08b 17%,#cd8941 23%,#e4904f 29%)}
 .moon{background:radial-gradient(circle at 31% 18%,#fcf5e0,#c2c9c9,#908c9e)}
-.worldList{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:4px 0 14px}
+.worldList{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:4px 0 14px}
 .planetOption{display:flex;flex-direction:column;gap:9px;border-radius:16px;background:#d6eff609;border:1px solid var(--border);padding:12px 2px;font-size:.875rem}
 .planetOption .planet{height:39px;width:39px}
 .planetOption[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#bdff770b}
@@ -454,6 +454,44 @@ fieldset{min-width:0;margin:14px 0;border:0;padding:0}
   .workplace.inside .viewtools button{width:29px;height:29px}
 }
 
+#atlas{position:absolute;inset:0;z-index:4;background:#071022;overflow:hidden;touch-action:none;cursor:grab;animation:mapIn .35s}
+#atlas[hidden]{display:none}#atlas:active{cursor:grabbing}
+#atlas canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+@keyframes mapIn{from{opacity:0}}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .4s}
+.placeLabel{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:1px;padding:5px 11px;border-radius:12px;pointer-events:auto;white-space:nowrap;background:#061325b8;border:1px solid #d5f4ff24;line-height:1.25;transition:background .2s,border-color .2s}
+.placeLabel strong{font-size:.9rem;font-weight:600}.placeLabel small{font-size:.75rem;color:var(--mute)}
+.placeLabel:hover,.placeLabel:focus-visible{background:#12304af0;border-color:var(--accent)}
+.placeLabel.here{border-color:#c4f97899}.placeLabel.here small{color:var(--accent)}
+.leaving .labels,.leaving .mapHead,.leaving .mapTools{opacity:0;pointer-events:none}
+.mapHead{position:absolute;top:var(--top);left:var(--edge);pointer-events:none;transition:opacity .3s}
+.mapHead h2{margin:0;font-size:1.5rem;font-weight:600}.mapHead p{margin:2px 0 0;font-size:.9rem}
+.closeMap{position:absolute;top:var(--top);right:var(--edge);transition:opacity .3s}
+.mapZoom{position:absolute;right:var(--edge);bottom:var(--bottom);display:grid;border-radius:22px;overflow:hidden;transition:opacity .3s}
+.mapZoom button{width:43px;height:44px}.mapZoom button+button{border-top:1px solid #d9f2ff21}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mapped>header,.mapped>.summary,.mapped>.director,.mapped>.viewtools,.mapped>#sky,.mapped>#split{visibility:hidden}
+.planet.oria{background:radial-gradient(circle at 30% 24%,#f3d9ff,transparent 30%),radial-gradient(ellipse at 70% 77%,#2b2f86,#7d6be0 55%,#4fd6c0)}
+.planet.future{background:radial-gradient(circle at 30% 24%,#ffc58a,transparent 30%),radial-gradient(ellipse at 70% 77%,#2a1512,#a4532f)}
+@media(max-width:760px){.placeLabel{padding:3px 7px;border-radius:9px}.placeLabel strong{font-size:.75rem}.placeLabel small{display:none}.placeLabel.here small{display:block;font-size:.66rem}.mapHead h2{font-size:1.2rem}.mapHead p{font-size:.8rem}#openMap span,#compare span,#hazards span{display:none}}
+
+/* Natural disasters */
+.hazardLead{margin-bottom:14px}
+.hazardGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:4px 0 16px}
+.hazard{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-height:88px;padding:13px 4px 10px;border-radius:16px;border:1px solid var(--border);background:#d6eff609;font-size:.83rem;line-height:1.2;text-align:center}
+.hazard svg{width:25px;height:25px}
+.hazard:hover{border-color:#ffb27a80}
+.hazard[aria-pressed=true]{border-color:#ffb27a;color:#ffc594;background:#ff8a3c1c}
+.triple{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}.triple>*,.triple select{min-width:0}
+#strike{width:100%;margin-top:16px;gap:9px;justify-content:center}#strike i svg{width:18px;height:18px}
+.segments{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin:4px 0 10px}
+.segments button{min-height:42px;border-radius:0;font-size:.93rem}.segments button+button{border-left:1px solid var(--border)}
+.segments [aria-pressed=true]{background:#bdff7718;color:var(--accent)}
+.hazardList{list-style:none;margin:0;padding:0}.hazardList li{display:flex;align-items:center;gap:12px;padding:8px 4px 8px 10px;border:1px solid var(--border);border-radius:13px;margin:6px 0;min-height:52px}
+.hazardList li>span{flex:1;min-width:0}.hazardList strong{display:block;font-weight:600;font-size:.96rem}.hazardList small{margin:0}.hazardList li>i{color:#ffc594;display:flex}.hazardList li>i svg{width:21px;height:21px}
+#ticks .event.danger{width:8px;height:8px;top:-11px;background:#ff8f4f;box-shadow:0 0 0 2px #ff8f4f38}
+@media(max-width:560px){.hazardGrid{grid-template-columns:1fr 1fr}.hazard{flex-direction:row;min-height:50px;padding:8px 11px;gap:10px;font-size:.88rem;text-align:left}.hazard svg{width:22px;height:22px}.triple{grid-template-columns:1fr 1fr;gap:10px 12px}.triple>:first-child{grid-column:1/3}}
+@media(max-width:355px){#hazards{width:32px}}
 /* Recorded scene index and local direction controls */
 #scenes{color:#a8edf4;padding:0 5px}
 #afterHours{grid-column:1/-1;background:linear-gradient(112deg,#5f4e68,#2e425b);border-color:#ffcf7b5e;color:#fff1c6}

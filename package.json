@@ -1,7 +1,7 @@
 {
   "name": "evoframe-engine",
   "version": "0.4.0",
-  "description": "Seeded evolutionary simulations and an isometric movie player",
+  "description": "Seeded evolutionary simulations and a 3D movie player",
   "type": "module",
   "license": "MIT",
   "exports": {".":"./src/engine.js", "./model":"./src/model.js", "./trace":"./src/trace.js", "./renderer":"./web/scene.js", "./environment":"./src/environment.js", "./comparison":"./src/comparison.js", "./director":"./src/director.js", "./scene-model":"./src/scene-model.js"},

@@ -1,62 +1,28 @@
 import { atTime } from '../src/environment.js';
-import { palette, celestial, illumination } from './atmosphere.js';
-import { brushes, TAU } from './art.js';
-import { valley } from './valley.js';
-import { sceneTime, sceneFinish } from './scene-assets.js';
+import { palette, illumination } from './atmosphere.js';
+import { brushes } from './art.js';
 import { workplace } from './workplace.js';
 import { tower } from './tower.js';
-import { orbit, traceCity, city } from './worlds.js';
+import { evolution } from './evolution.js';
+import { fireworks,outdoors,sceneLight,sceneTime } from './scene-assets.js';
+import { sunport } from './sunport.js';
+import { wilds } from './wilds.js';
+import { tidehaven } from './tidehaven.js';
+import { colony } from './colony.js';
+import { glowwood } from './glowwood.js';
+import { metro } from './metro.js';
+import { dystopia } from './dystopia.js';
+import { softStill,stillArea,stillFor } from './previews.js';
 import { randomFrom, clamp } from '../src/scenario.js';
+import { isDisaster } from '../src/disasters.js';
+import { fury } from './fury.js';
+import { READY } from './cityscape.js';
+import { roomy } from './crew.js';
+import { sheet } from './bakery.js';
+import { skyFor } from './landscape.js';
 
-function waterSky(b,v,w,h){
-  const {grad,rect,glow,oval,line,poly}=b,{t,world}=v;
-  const wild=world==='wild';
-  rect(-w,-h,2*w,2*h,grad(-w*.3,-h*.52,w*.32,h*.78,...(v.pal.sky|| (wild?['#17485e','#397989','#59a6a5','#23546e']:['#123c50','#147d91','#12adac','#095576']))));
-  glow(0,45,750,412,v.pal.space?'#ffd0955f':wild?'#92dddb9e':'#38ffe4a6');
-  const rng=randomFrom(799);
-  for(let i=0;i<1250;i++){
-    const x=(rng()-.5)*2250,y=(rng()-.5)*1220;
-    const f=rng(),a=(1+Math.sin(f*331+t*(.8+f*.85)))*.5;
-    if(Math.abs(x)>w||Math.abs(y)>h)continue;
-    const color=i%7===1?'rgba(8,53,75,'+(.06+a*.1)+')':'rgba(204,255,244,'+(a*.35)+')';
-    const u=x+Math.cos(t*.43+f*56)*10;
-    oval(u,y,(1+f*12)*a+.1,.3+f*.7,color);
-    if(i%5===0)oval(u-7,y+4,4*a,.8,color);
-  }
-  for(let i=0;i<27;i++){
-    let x=(rng()-.5)*1780,y=(rng()-.5)*891;
-    poly([[x,y],[x+43,y+1],[x+22,y+4],[x-22,y+3]],'#88eeea12');
-  }
-  for(let i=0;i<12;i++){
-    const u=(rng()-.5)*2130, z=rng()*62;
-    poly([[u,-h],[u+z,-h],[u-550+z,h],[u-620,h]],grad(u,-h,u-600,h,'#fdffcf13','#ffffff00'));
-  }
-}
-function clouds(b,v,w,h){
-  const {t}=v;
-  const {oval,at,line,grad}=b;
-  for(let i=0;i<6;i++){
-    const [x,y,s]=[[-710,-88,1.15],[-557,191,1.32],[531,-207,1.1],[706,70,1.5],[564,240,.87],[-288,-267,.65]][i];
-    at(x+Math.sin(i*4+t*.029)*78,y+8*Math.sin(t*.05+i),s,()=>{
-      for(const [u,v,z] of [[-54,2,24],[-24,-6,37],[16,-15,47],[62,4,25],[6,16,39]]){
-        oval(u,v+34,z*1.37,z*.52,'#163d5120');
-      }
-      for(const [u,v,z] of [[-54,2,24],[-24,-6,37],[16,-15,47],[62,4,25],[6,16,39]]){
-        oval(u,v,z*1.36,z*.68,grad(u,v-z*.66,u,v+z*.8,'#ffffffeb','#d4f5ffdc','#87c6d5a3'));
-      }
-    });
-  }
-  if(v.night>.7)return;
-  for(let i=0;i<10;i++){
-    const a=t*.14+i*1.71, u=378*Math.sin(a)+(i%3-1)*52,y=-131+63*Math.cos(a)+Math.sin(i*44)*71;
-    const v=Math.sin(t*6+i)*4-2;
-    const pts=[[u-9,y+v],[u-4,y-2],[u,y+1],[u+4,y-2],[u+9,y+v]];
-    line(pts,'#2b47694d',3.5);line(pts,'#fffde4',1.9);
-  }
-}
 function weather(b,v,w,h){
-  const {night,t,storm,world}=v,{line,rect,oval}=b;
-  if(night>0)rect(-w,-h,w*2,h*2,'rgba(32,36,96,'+(night*.38)+')');
+  const {t,squall:storm,world}=v,{line,rect,oval}=b;
   if(v.dry)rect(-w,-h,w*2,h*2,'#ec9a272c');
   if(!storm)return;
   const rng=randomFrom(144);
@@ -69,36 +35,56 @@ function weather(b,v,w,h){
     else line([[x,y],[x+(dust?34:-5),y+(dust?2:16)]],dust?'#ffe3ac70':'#d5f3ff69',.9);
   }
 }
+// Where each part of the studio lies in the picture, and how close a film goes.
+const focus={table:[-256,14,1.5],aisle:[150,62,1.3],wide:[0,0,1.06],desks:[64,40,1.22]};
+const follow=scene=>scene?{cheer:[-200],gather:[-200],leave:[230],close:[90]}[scene.move]||focus[scene.focus]:[0];
+const glide=(target,time,cue)=>{const k=Math.floor(time),a=clamp(cue.p/.34,0,1),e=a*a*(3-2*a),to=target(k);return target(k-1).map((x,i)=>x+(to[i]-x)*e);};
 // Two-generation shots share a smooth camera path. A manual pan or zoom takes priority.
 function shot(view,time) {
   const {run,world}=view;
   const points={
     island:[[171,13],[-76,-58],[-215,4]],wild:[[-183,36],[17,-38],[184,47]],
     city:[[106,11],[-120,22],[44,-41]],office:[[114,-15],[-180,-32],[-57,-81]],
-    orbit:[[175,-16],[-55,-24],[-146,19]],trace:[[0,0],[0,0],[0,0]]
+    orbit:[[175,-16],[-55,-24],[-146,19]],alien:[[-120,-20],[-62,-90],[118,-30]],
+    metro:[[0,40],[-90,20],[70,-60]],dystopia:[[150,-60],[-60,60],[20,-80]],trace:[[0,0],[0,0],[0,0]]
   };
   const target=i=>{
     if(i<=0||world==='trace')return [0,0,1];
     const frame=run.frames[Math.min(i,run.frames.length-1)];
-    if(world==='office'&&frame.scene){
-      return {table:[-250,-58,1.57],aisle:[-102,-21,1.36],wide:[0,0,1.08],desks:[98,-12,1.26]}[frame.scene.focus];
-    }
+    if(world==='office'&&frame.scene)return focus[frame.scene.focus];
     if(i>=run.frames.length-1&&run.frames.length>=run.spec.steps)return [0,0,1];
     const g=frame.candidates[0]?.genes;
     if(!g||frame.events.length)return [0,0,1.08];
     const p=points[world][g.indexOf(Math.max(...g))];
     return [p[0],p[1],1.44];
   };
-  if(world==='office'&&view.cue){
-    const k=Math.floor(time),a=clamp(view.cue.p/.34,0,1),to=target(k);
-    return target(k-1).map((x,i)=>x+(to[i]-x)*a*a*(3-2*a));
-  }
+  if(world==='office'&&view.cue)return glide(target,time,view.cue);
   const k=Math.floor(time/2)*2;
   const from=target(k),to=target(k+2);
   const a=clamp((time-k-.65)/1.35,0,1);
   const e=a*a*(3-2*a);
   return from.map((x,i)=>x+(to[i]-x)*e);
 }
+// The disaster that sets the look of a frame. Water and wind come before heat.
+const order=['flood','hurricane','tornado','blizzard','wildfire','drought','heatwave','earthquake','wind','meteor'];
+export function hazardIn(frame){
+  const list=(frame?.events||[]).filter(e=>isDisaster(e.effect)).sort((a,b)=>order.indexOf(a.effect)-order.indexOf(b.effect));
+  return list.length?{id:list[0].effect,force:list[0].force,event:list[0]}:null;
+}
+// How strong each disaster is right now. It builds up, holds and fades within its span.
+function dangers(run,frame,time){
+  const ease=x=>{const k=clamp(x,0,1);return k*k*(3-2*k);};
+  return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,k:ease(age/.22)*ease((span-age)/.26)};});
+}
+// Season, hour and disaster at a moment of a run.
+function weatherAt(run,time){
+  if(!run.spec.environment)return null;const env=atTime(run.spec.environment,time),hazard=hazardIn(run.frames[clamp(Math.floor(time),0,run.frames.length-1)]);return hazard?{...env,hazard}:env;
+}
+const lookOf=env=>env?[env.season,env.rain,env.snow,env.hazard?.id,env.hazard?.force].join():'';
+// Settings for a caller that draws in real time: `live` lets figures reuse their images,
+// and `budget` is the time in milliseconds that a city may spend on sharpening its
+// pictures. The result says `pending` while some are left and `waiting` while a still picture
+// stands in for the place.
 export function drawFrame(canvas,run,time,settings={}) {
   const frame=run.frames[clamp(Math.floor(time),0,run.frames.length-1)];
   const world=run.spec.world,t=settings.clock??time*4.5,phase=Math.min(.999,time-frame.t);
@@ -107,34 +93,82 @@ export function drawFrame(canvas,run,time,settings={}) {
   const state={...frame.state};
   if(world!=='trace')for(const k of ['build','people','stock','health','backlog'])state[k]=last.state[k]+f*(state[k]-last.state[k]);
   state.structures=Math.floor(last.state.build/2)*(1-f)+Math.floor(frame.state.build/2)*f;
-  const storm=frame.events.some(e=>e.effect==='storm'),dry=frame.events.some(e=>e.effect==='shortage');
-  const env=run.spec.environment?atTime(run.spec.environment,time):null;
+  const squall=frame.events.some(e=>e.effect==='storm'),storm=squall||frame.events.some(e=>['flood','tornado','wind','hurricane','blizzard'].includes(e.effect)),dry=frame.events.some(e=>e.effect==='shortage');
+  const env=weatherAt(run,settings.look??time);
   const pal=palette(env);
   const night=env?env.night:world==='trace'?0:Math.pow(.5-.5*Math.cos(t*.205),3);
   const isTower=world==='office'&&settings.officeView==='tower';
   const lane=[0,1,2].includes(settings.lane)?settings.lane:0;
-  const v={frame,run,world,env,pal,lane,lights:[],state,storm,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
+  const v={frame,run,world,env,pal,lane,live:settings.live,budget:settings.budget,state,storm,squall,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
   v.cue=sceneTime(frame,phase,settings.reduced||settings.settled&&phase===0);
-  const ctx=canvas.getContext('2d',{alpha:false}),b=brushes(ctx,v);
+  const risks=world==='trace'?[]:dangers(run,frame,time);if(risks.length)v.fury=fury(v,risks,{indoors:world==='office'&&!isTower,still:settings.static});
+  const ctx=canvas.getContext('2d',{alpha:false}),b=brushes(ctx,v);b.time=t;
   const W=canvas.width,H=canvas.height;
-  const scale=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825))*(settings.zoom||1);
+  // The view never reaches past the drawn land, whatever the shape of the screen.
+  const fit=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825)),scale=Math.max(fit,W/1680,H/1330)*(settings.zoom||1);
   const drift=settings.static?0:1;
   const [tx,ty,lens]=settings.directed&&!isTower&&!settings.static?shot(v,time):[0,0,1];
+  // A narrow screen shows part of the studio, so its view drifts to where the scene plays.
+  const [fx]=settings.follow&&v.cue&&world==='office'&&!isTower?glide(i=>follow(i>0&&run.frames[i]?.scene),time,v.cue):[0],room=Math.max(0,560-W/scale/2);
   const z=scale*lens*(1+.018*drift*Math.sin(.21*t));
-  const cx=W*.5-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
-  const cy=H*(settings.center??(world==='office'?.558:.49))-ty*scale*(lens-1)*1.75+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
+  const [jx,jy]=v.fury?.shake||[0,0];
+  const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
+  const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
   const w=Math.max(W-cx,cx)/z+2,h=Math.max(H-cy,cy)/z+2;
   ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
-  if(world==='orbit')orbit(b,v,w,h);
+  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}
+  const scene=v=>{
+  if(world==='orbit')colony(b,v,w,h);
+  else if(world==='alien')glowwood(b,v,w,h);
+  else if(world==='metro')metro(b,v,w,h);
+  else if(world==='dystopia')dystopia(b,v,w,h);
+  else if(world==='wild')wilds(b,v,w,h);
+  else if(world==='island')tidehaven(b,v,w,h);
   else if(isTower)tower(b,v,w,h);
   else if(world==='office')workplace(b,v,w,h);
-  else if(world==='city')city(b,v,w,h);
-  else if(world==='trace')traceCity(b,v,w,h);
-  else{waterSky(b,v,w,h);celestial(b,v,w,h);valley(b,v);if(!pal.space)clouds(b,v,w,h);}
-  if(world!=='office'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
-  sceneFinish(b,v,w,h,isTower);
+  else if(world==='city')sunport(b,v,w,h);
+  else if(world==='trace')evolution(b,v,w,h);
+  };
+  scene(v);
+  if(world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
+  // Outdoors only a blackout changes the light of the whole place.
+  if(v.staging&&['emergency','dark'].includes(v.cue.light))sceneLight(b,v,w,h);
+  v.fury?.over(b,w,h);
+  // While a place is being drawn, a still picture of it holds the view and then fades.
+  if(v.blank||v.veil){
+    const image=softStill(stillFor(world,env?.planet,isTower)),area=stillArea;
+    if(image){ctx.save();ctx.globalAlpha=v.blank?1:v.veil;ctx.imageSmoothingQuality='high';if(v.blank){const s=Math.max(2*w/area.w,2*h/area.h)*1.35;ctx.drawImage(image,-area.w*s/2,-area.h*s/2,area.w*s,area.h*s);b.rect(-w,-h,2*w,2*h,'#0a182866');}
+      ctx.drawImage(image,area.x,area.y,area.w,area.h);if(night>.05){ctx.globalAlpha*=night*.62;b.rect(-w,-h,2*w,2*h,'#070d24');}ctx.restore();}
+    else if(v.blank)b.rect(-w,-h,2*w,2*h,b.grad(0,-h,0,h,'#17304a','#0a1524'));
+  }
   ctx.setTransform(1,0,0,1,0,0);
-  const g=ctx.createRadialGradient(W*.5,H*.46,H*.18,W*.5,H*.46,Math.hypot(W,H)*.59);
-  g.addColorStop(0,'#001b2a00');g.addColorStop(1,'#01153070');b.rect(0,0,W,H,g);
-  return {x:cx,y:cy,scale:z};
+  // The last look of the place fades over the new one. A player keeps a copy of the view, and
+  // a film draws both, so that every frame can be repeated.
+  if(v.fade){ctx.globalAlpha=v.fade.k;ctx.drawImage(v.fade.image,0,0);ctx.globalAlpha=1;}
+  else if(settings.budget===undefined&&!settings.settled&&settings.look===undefined&&frame.t>0&&phase<.2&&world!=='trace'&&lookOf(env)!==lookOf(weatherAt(run,frame.t-.01))){
+    const copy=sheet(ctx,W,H);drawFrame(copy,run,time,{...settings,look:frame.t-.01});const k=1-phase/.2;ctx.globalAlpha=k*k*(3-2*k);ctx.drawImage(copy,0,0);ctx.globalAlpha=1;
+  }
+  // With time to spare, the next look of the place is prepared.
+  if(settings.live&&settings.budget!==undefined&&!v.pending&&world!=='trace'&&v.city){
+    const seen=new Set([lookOf(env)]);for(const n of [1,2,3]){
+      const to=weatherAt(run,Math.min(run.frames.length-1,frame.t+n)+.01),look=lookOf(to);if(seen.has(look))continue;seen.add(look);
+      const next={...v,env:to,pal:palette(to),ahead:v.city,fury:null,staging:null,festive:null};try{scene(next);}catch(e){if(e!==READY)throw e;}if(next.sky)skyFor(ctx,next.sky.c,next.sky.cam,4);if(!next.done||!roomy())break;
+    }
+  }
+  const g=ctx.createRadialGradient(W*.5,H*.46,H*.3,W*.5,H*.46,Math.hypot(W,H)*.59);
+  g.addColorStop(0,'#001b2a00');g.addColorStop(1,'#0115303a');b.rect(0,0,W,H,g);
+  return {x:cx,y:cy,scale:z,pending:!!v.pending||!!b.late,waiting:!!v.blank};
+}
+// Draws still pictures one after another without blocking the page.
+const queue=[];
+export function portrait(canvas,run,time,settings,done) {
+  queue.push({canvas,run,time,settings,done});if(queue.length>1)return;
+  const work=()=>{
+    const job=queue[0];if(!job)return;
+    const gone=job.canvas.isConnected===false&&!job.settings.offscreen,end=performance.now()+14;let r;
+    if(!gone)do r=drawFrame(job.canvas,job.run,job.time,{...job.settings,budget:8});while(r.pending&&!r.waiting&&performance.now()<end);
+    if(gone||!r.pending){queue.shift();if(!gone)job.done?.();}
+    if(queue.length)setTimeout(work,r?.pending?60:4);
+  };
+  setTimeout(work,0);
 }

@@ -11,7 +11,7 @@ import { suggest } from '../src/model.js';
 import { importRun } from '../src/trace.js';
 import { localPlan, sceneCaption, validateDesign } from '../src/director.js';
 import { createDirector, directorOptions } from '../src/scene-model.js';
-import { sceneTime, groupPose } from '../web/scene-assets.js';
+import { sceneTime, groupPose, outdoors } from '../web/scene-assets.js';
 import { officeActivity } from '../web/workplace.js';
 import { simulateOffice, asRecipe } from '../lab/run.js';
 
@@ -41,6 +41,17 @@ test('Nine directed weeks record concrete facts, actions and the same playback',
   assert.deepEqual(read(run),run);
   const file=readFileSync(new URL('../examples/after-hours.json',import.meta.url),'utf8');
   assert.deepEqual(importRun(file),run);
+});
+
+test('A disaster leads the week it strikes, then people do, and its week is not staged twice',()=>{
+  const p=parsePrompt('40 engineers in Colombo for 8 weeks. Week 3: flood. Office party in week 4.',{seed:42});
+  assert.deepEqual(p.events.map(e=>[e.at,e.effect]),[[3,'flood']]);
+  assert.deepEqual(p.activities.map(a=>a.name),['Office party']);
+  const r=simulate(p);
+  assert.equal(r.format,'evoframe/3');
+  assert.deepEqual([3,4].map(t=>r.frames[t].journal[0].kind),['flood','celebration']);
+  assert.ok(r.frames[4].journal.some(e=>e.kind==='flood'&&e.origin==='condition'));
+  assert.deepEqual(read(r),r);
 });
 
 test('Offline parser preserves quoted names, calendar words, repetitions and negation',()=>{
@@ -213,9 +224,16 @@ test('Actor counts, paused closing pose and world choreography are time-based',(
     }
     if(cue.move==='close')assert.equal(sceneTime(f,0,true).p,1);
   }
-  const frame=r.frames[1],v={frame,cue:sceneTime(frame,.5,false),world:'island',t:1};
-  assert.equal(groupPose(v,0,1,2).action,'cheer');
-  assert.equal(groupPose(v,17,1,2).action,'walk');
+  // Outdoors a group repeats the same positions and gestures at the same moment.
+  const cue=f=>sceneTime(r.frames[f],.5,false);
+  for(let i=0;i<6;i++)assert.deepEqual(groupPose(cue(1),i,6,3.2),groupPose(cue(1),i,6,3.2));
+  assert.equal(groupPose(cue(1),0,6,1).action,'cheer');
+  assert.deepEqual([0,1].map(i=>groupPose(cue(2),i,2,1).face[0]),[1,-1]);
+  assert.equal(groupPose(cue(8),0,6,1).carry,'crate');
+  // Nobody arranges a scene for the weather, or in a place without people.
+  const view=(f,people=4,journal=r.frames[f].journal)=>outdoors({cue:cue(f),frame:{journal},state:{people},start:4,world:'island',t:1,night:0},'island');
+  assert.equal(typeof view(1),'function');assert.equal(view(1,0),null);
+  assert.equal(view(1,4,[{origin:'condition'}]),null);
 });
 test('CLI records the direction track, refuses live direction during file replay and keeps older formats',()=>{
   const command=['bin/simulate.js','40 engineers for 5 weeks. Scene “Seed swap” in week 2.','--director','offline'];

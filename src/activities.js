@@ -27,9 +27,9 @@ export function schedule(input,steps){
     return {name:activityName(name),at,duration};
   }).sort((a,b)=>a.at-b.at);
 }
-export function promptScenes(text,steps){
+export function promptScenes(text,steps,weather=()=>false){
   const scenes=[];
-  const timing=/\b(?:week|season|generation|turn|round|month|day|sol)\s*(\d+)\b/i;
+  const timing=/\b(?:week|season|generation|turn|round|month|day|sol|cycle|year)\s*(\d+)\b/i;
   const quoted=[];
   const marked=text.replace(/["“]([^"”]*)["”]/g,(_,body)=>'“'+(quoted.push(body)-1)+'”');
   for(const clause of marked.split(/[.;!?\n,]|\b(?:then|followed by|and)\b/i)){
@@ -37,8 +37,9 @@ export function promptScenes(text,steps){
     const explicit=part.match(/\b(?:scene|activity|event)\s*[:=]?\s*["“]([^"”]{1,80})["”]/i);
     const match=vocabulary.map(([,re])=>clause.match(re)).find(Boolean);
     const at=clause.match(timing);
-    const free=part.match(/^\s*(?:week|season|generation|turn|round|month|day|sol)\s*\d+\s*:\s*(.+?)\s*$/i);
+    const free=part.match(/^\s*(?:week|season|generation|turn|round|month|day|sol|cycle|year)\s*\d+\s*:\s*(.+?)\s*$/i);
     if(!explicit&&(!free&&!match||/\b(?:no|without|prevent|avoid|avoiding|preventing|risk of|if|unless)\b/i.test(clause.slice(0,match?.index))))continue;
+    if(!explicit&&!match&&weather(free[1]))continue;
     const label=explicit?.[1]||free?.[1]||match[0];
     const every=Number(clause.match(/every (\d+)(?:st|rd|th|nd)?/i)?.[1]||0);
     const t=Number(at?.[1]||every||Math.ceil(steps/3));

@@ -134,7 +134,7 @@ function show(){
 function paint(now){
   if(!result||!canvas.width||!canvas.height)return;
   const phase=playing&&!reduced?Math.min(.999,Math.max(0,(now-start)/duration)):0;
-  scene.drawFrame(canvas,result.run,week+phase,{officeView,clock:(week+phase)*4.5,static:reduced,reduced,settled:!playing||!tween||reduced,center:.56,widthUnit:938,heightUnit:675});
+  scene.drawFrame(canvas,result.run,week+phase,{officeView,clock:(week+phase)*4.5,static:reduced,reduced,settled:!playing||!tween||reduced,live:playing&&!reduced&&{cap:140,hold:0},center:.56,widthUnit:938,heightUnit:675});
 }
 function resize(){
   const rect=canvas.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);

@@ -1,22 +1,23 @@
 import { parseArgs } from 'node:util';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
 import { compare, letters, controllers } from '../src/comparison.js';
 import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
 import { createDirector } from '../src/scene-model.js';
-import { compileScenario, suggest } from '../src/model.js';
+import { compileScenario, suggest, modelCache } from '../src/model.js';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   director:{type:'string'},'director-model':{type:'string'},'director-port':{type:'string'},'director-budget':{type:'string'},
   compare:{type:'string'},planet:{type:'string'},location:{type:'string'},hour:{type:'string'},
   season:{type:'string'},length:{type:'string'},
   input:{type:'string'},seed:{type:'string'},out:{type:'string'},audit:{type:'string'},
-  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},help:{type:'boolean'}
+  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'}
 }});
 async function main(){
   if(opt.help){
     console.log('node bin/simulate.js "Prompt" [--model] [--proposals N] [--seed N] [--out file.json] [--audit evidence.jsonl]\nnode bin/simulate.js --input run.json|trace.jsonl [--metric NAME] [--out file.json] [--audit evidence.jsonl]');
     console.log('For a new run, optionally add --planet ID --location ID --hour 0..23 --season 0..3 --length 1..30 and --compare growth,resilience[,fixed].');
+    console.log('With --model, add --cache FILE to reuse replies across runs. Repeated requests then make no provider calls.');
     console.log('Optional local direction for new runs only. Use --director offline|laya|chat [--director-model NAME] [--director-port 11434] [--director-budget 4].');
     console.log('Compare two or three of growth, resilience, reserves, balanced, fixed. Season IDs follow the local order, starting at 0.');
     for(const [id,p] of Object.entries(planets))console.log(id+'   '+Object.keys(p.sites).join(', '));
@@ -25,6 +26,8 @@ async function main(){
   let run;
   const flags=['planet','location','hour','season','length','compare','director','director-model','director-port','director-budget'];
   if(!opt.input&&opt.metric)throw Error('Use --metric with --input and an OpenEvolve trace.');
+  if(opt.cache!==undefined&&!opt.model)throw Error('Use --cache with --model.');
+  if(opt.cache!==undefined&&existsSync(opt.cache))modelCache.load(JSON.parse(readFileSync(opt.cache,'utf8')));
   if(opt.input){
     if(opt.model||opt.proposals||positionals.length||opt.seed!==undefined||flags.some(k=>opt[k]!==undefined))throw Error('File replays only accept output, audit and metric options.');
     run=importRun(readFileSync(opt.input==='-'?0:opt.input,'utf8'),opt.metric);
@@ -63,6 +66,14 @@ async function main(){
     await session.apply(run);
     const fallback=(run.lanes||[run]).flatMap(l=>l.frames.filter(f=>f.scene?.reason));
     if(fallback.length)console.error('Used offline direction for '+fallback.length+' scenes ('+fallback[0].scene.reason+').');
+  }
+  if(opt.model){
+    console.error('Model calls: '+modelCache.misses+' new, '+modelCache.hits+' reused.');
+    if(opt.cache!==undefined){
+      // Replace the cache in one step so an interrupted run never leaves half a file.
+      writeFileSync(opt.cache+'.tmp',JSON.stringify(modelCache.save())+'\n');
+      renameSync(opt.cache+'.tmp',opt.cache);
+    }
   }
   const data=JSON.stringify(recipe(run,!opt.input),null,2)+'\n';
   if(opt.audit){

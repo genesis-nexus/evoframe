@@ -1,6 +1,6 @@
 # Evoframe
 
-Describe an experiment and watch it play out in an isometric world. Pause on a decision to inspect the competing policies, the conditions they faced and the outcome that won.
+Describe an experiment and watch it play out in a living 3D world. Pause on a decision to inspect the competing policies, the conditions they faced and the outcome that won.
 
 ![Engineers at work in the Colombo office during the morale-first run](docs/office.png)
 
@@ -23,18 +23,20 @@ For a first contribution, see the [source map and agent guide](AGENTS.md), [star
 
 Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.
 
+![An office party, an expansion, a power cut and a prototype exhibition in the same studio](docs/scenes.jpg)
+
 Try this prompt in single view.
 
 > Follow 40 engineers in Colombo for 8 weeks. An office party in week 2. A power outage in week 4. Scene “Prototype exhibition” in week 6.
 
-The [scene director guide](docs/scene-director.md) covers model actions, scheduled effects, offline examples, local Laya and chat settings, the replay format and adding animations. The default director makes zero network requests.
+The same events work in the other worlds, where a group gathers on open ground. The [scene director guide](docs/scene-director.md) covers model actions, scheduled effects, offline examples, local Laya and chat settings, the replay format and adding animations. The default director makes zero network requests.
 
 ## Walk through the office
 
 Open **One office, three bosses** in your browser. The three towers start with the same 40 engineers. Pause at week 16, choose **Enter** on **Hiring first**, then use **All offices** to visit **Morale first** at the same point. Compare the empty chairs and work piles. Drag to pan and use the zoom buttons to look closer. **Floor view** and **Tower view** switch the perspective across the comparison.
 
-- The tower starts with seven floors and 28 occupancy indicators. Expansion adds a visible eighth floor while the occupancy scale stays fixed. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
-- The floor shows up to 12 people representing a team. They type, walk and meet. Their grouping and posture reflect the strategy, pressure and team morale. The simulation tracks group outcomes. The figures have no individual decision state.
+- The seven floors have 28 workplaces behind glass. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
+- The floor view stands inside the building, with the town outside its windows. It shows up to 12 people representing a team. Each has a look and habits of their own. They type, sip coffee, take calls, stretch, present and walk the aisle. Their grouping, posture and expressions reflect the strategy, pressure and team morale. Low morale brings slumped shoulders and heads in hands, high morale brings chats and the odd cheer. The simulation tracks group outcomes. The figures have no individual decision state.
 - Paper stacks grow with the backlog. The whiteboard plots up to nine recent observations of morale in teal and backlog in orange. The backlog line tops out at 100. Use the displayed metrics for precise values.
 - Light and weather follow the local calendar. Changing the view leaves the decisions, time and random seed intact.
 
@@ -49,6 +51,39 @@ Open `dist/decision-lab.html` for **A quarter in Colombo** to change a decision,
 Open the bundled player, describe an experiment and press **Chat** to bring a response from an ordinary conversation. Select one reply or up to four feedback checkpoints. For an assistant that can operate the simulation directly, see the [local tool and desktop extension guide](docs/assistants.md). The connector makes no provider calls. The signed-in host handles model use under its own plan and billing settings.
 
 Open `dist/colombo-assistant.html` locally for the interactive Colombo example. Read [the Living Worlds development plan](docs/Evoframe-Living-Worlds.md) for the work needed to simulate individual decisions.
+
+## Travel between worlds
+
+![Ten places in one style, from Tidehaven and Meridian City to Mars, Glowwood and Ashport](docs/worlds.jpg)
+
+Choose **Map** or press M. The map shows ten places around Earth, the Moon, Mars, Venus, the invented planet Oria and an Earth of the year 2149. Each one waits inside a sphere of glass that shows the real scene, and a place you have visited shows how you left it. Drag to look around, zoom with the wheel, a pinch or the buttons, and choose a place to fly there. A place keeps its run and its position while you are away. Press M or Escape to close the map.
+
+- **Tidehaven** is a village on a bay under high mountains. Food stands in its fields and on the pier, and resilience builds the sea wall.
+- **Pine valley** holds a herd between a lake and the forest. Forage grows as shrubs and flowers, and a healthy habitat keeps the woods dense.
+- **Mars, the Moon and Venus** share one colony of glass domes in three landscapes: tablelands, craters, and a plateau above the clouds. New domes rise as the settlement grows.
+- **Meridian City** is a dense megacity on Tokyo Bay. Transit sets the number and length of its trains and how freely traffic flows. Livability brings trees and people outside. Construction raises new towers floor by floor.
+- **Ashport** is a ruined city in 2149, seen down its old main avenue. Energy decides how many windows glow. Hope decides whether people tend gardens and hang lanterns, or fires burn and drones multiply. New homes rise among the ruins.
+- **Glowwood** lies on Oria under two suns. Biolight feeds the settlers and harmony keeps the grove and its creatures bright.
+- **Sunport** has nine districts between a beach and green hills. A scenario decides what each district is for.
+
+Every place is modeled and lit in 3D on your device, with sun shadows, sky light, reflections and lit windows, and each one changes with its site and season. A background worker does the drawing. A still picture holds the view for the first seconds, then the live scene takes over and sharpens. A browser without workers draws in the page instead, which takes longer.
+
+## Let disaster strike
+
+![A tornado in Sunport, the flooded Meridian City, wildfire in Pine valley and other disasters](docs/disasters.jpg)
+
+Choose **Disasters** or press D while a run plays. Pick what strikes, when, how hard and for how long. The run goes on from the same moment, and everything before the new event stays as it was. Remove an event in the same place.
+
+| Disaster | What helps against it |
+| --- | --- |
+| Flood, tornado, high winds, hurricane, wildfire, earthquake, meteor shower | Good health and effort spent on protection |
+| Drought, heatwave, blizzard | Full reserves and effort spent on production |
+
+Each disaster costs supplies, health, buildings and lives in every generation that it lasts. A wildfire does more harm during a drought or a heatwave. Other planets have their own versions, such as giant dust devils and marsquakes on Mars or solar flares on the Moon. What cannot happen in a place gives way to something that can.
+
+Set **Surprises** to rare or often, and disasters strike without warning. Place and season decide which are likely. They come from the seed, so a run replays exactly, and every strategy in a comparison meets the same ones. A surprise joins the timeline once it strikes.
+
+A prompt can do the same: “a severe flood in month 6 for 3 months”, “a tornado every 5 seasons”, or “natural disasters may strike at random”. **Scenarios** has six ready-made ones, and [the great flood](examples/great-flood.json) compares two strategies in Meridian City. These rules are illustrative. They do not predict real hazards or losses.
 
 ## Run your own simulation
 
@@ -85,10 +120,12 @@ Click the planet, location or clock to open **World settings**. Pick a site, a l
 
 | Body | Sites |
 | --- | --- |
-| Earth | Vancouver Island, Colombo, Kyoto, Tromsø, Queenstown, Atacama |
+| Earth | Vancouver Island, Colombo, Kyoto, Tromsø, Queenstown, Atacama, Tokyo Bay |
 | Mars | Gale Crater, Valles Marineris, Planum Boreum |
 | Venus | Ishtar Terra, Aphrodite Terra |
 | Moon | Sea of Tranquility, Shackleton Crater |
+| Oria | Glass Fen, Twin Sun Mesa, Umbra Shelf |
+| Earth 2149 | Ashport, Dome Nine |
 
 With automatic selection, try “40 engineers in Colombo at sunset” or “32 islanders in Kyoto. Start in winter at 08:00.” Planet and site control the scenery, light and simulation pressures. The scenario determines the activity. An island on Mars is a speculative settlement. Locations use preset scenery and climate parameters. Earth and Mars advance four local clock hours per generation, Venus and the Moon two. This accelerated clock runs alongside the scenario's own weeks, months or other decision units. Local seasons, lunar phases and weather are stylized. They do not use live observations or astronomical ephemerides.
 
@@ -103,6 +140,9 @@ Windows, lamps and a sweeping lighthouse beam light up at night. Farms, structur
 | Space habitat | Crew, oxygen, hull integrity | Recover oxygen, repair, expand |
 | City | Configurable population, reserves, reliability | Three configurable investments and nine configurable districts |
 | Wildlife | Herd size, forage, habitat | Forage, migrate, breed |
+| Megacity | Commuters, transit, livability | Rail lines, public services, high-rises |
+| Future city | Citizens, energy, hope | Reactor output, mutual aid, megablocks |
+| Alien world | Settlers, biolight, harmony | Light harvest, tending the grove, new pods |
 
 The offline English parser recognizes common nouns, quantities, goals and time expressions. It understands phrases such as “40 engineers”, “for 12 weeks”, “a hiring freeze from week 3 to week 8”, “a storm every 4 seasons” and “protect morale”. Quoting a short title names a run. Unknown details may be ignored. The fallback scene is the island. **Inspect** reveals the interpretation. To test a controlled change, edit a copy of a recipe while keeping its seed fixed.
 
@@ -113,6 +153,14 @@ The renderer draws a representative sample of individuals and buildings. The cou
 Open **Local engine** or the chip icon. Enter a base URL, the provider's model ID, and a key if required. Choose a call budget. Set a base ending in `/v1` for endpoints like `https://api.openai.com/v1` or `http://localhost:11434/v1`. A full `/chat/completions` URL also works. The provider must accept OpenAI-compatible Chat Completions messages and return text containing JSON.
 
 One planning call converts the brief to a validated specification. Optionally request a policy proposal before each of the first 4 or 12 generations, or before every generation up to the 120-generation limit. The same local evaluator scores every proposal. Stop additional calls in the inspector. A failed live proposal pauses playback and computes the remaining decisions locally. A failed planning request leaves the prior movie in place.
+
+Within a tab or a CLI process, an identical request to the same endpoint and model reuses the first valid reply instead of calling the provider again. Restarting a run, replaying it after changing the view or running the same AI comparison twice therefore costs no new calls. The cache holds up to 200 replies in memory, never stores keys and keeps no reply that failed validation. In the JavaScript API, pass `cache:false` in the model settings to ask again, and read `modelCache.hits` to count the calls saved.
+
+The CLI can keep that cache between runs. Add `--cache FILE` with `--model` and a repeated run replays from the file with no provider calls. Every run reports on standard error how many calls were new and how many were reused. The file holds prompts, endpoint URLs, model IDs and replies, never keys. Each saved reply is validated again before reuse, and one that fails is asked again.
+
+```sh
+node bin/simulate.js --model --proposals 4 "A city of 80 robots facing a power outage in month 4" --cache robots-cache.json --out robots.json
+```
 
 The browser sends requests directly to the selected provider. The app keeps keys in tab memory. Saved comparisons include model IDs and decisions. Recipes omit API keys and endpoint URLs. The text you enter as a prompt is part of the recipe. Use a trusted endpoint and a restricted, revocable key. Only HTTPS and HTTP loopback endpoints are accepted. CORS, local-network permissions or hosting policies can restrict browser access. Use the CLI with environment variables if browser requests are unavailable or you prefer to keep a key out of the browser.
 
@@ -155,7 +203,7 @@ console.log(JSON.stringify(recipe(run)));
 
 Open **Scenarios**, then **Open run or OpenEvolve trace**. Use uncompressed JSONL, a JSON array or an object with a `traces` array. The importer accepts up to 10 MB and 10,000 records. It reads iteration, child ID, parent ID, island and numeric metrics. Raw code, diffs, prompts, model responses and artifacts are discarded. Short IDs may still reveal information, so review shared outputs.
 
-Each tower shows one observation, its color identifies an island modulo four, and the flag marks the current child. Arcs show known parent links among the latest 35 records. Height is normalized against the metric range over the complete trace. The displayed maximum is a running maximum even for a cost metric. **Inspect** switches to any numeric child metric common to all records. The included [example](examples/openevolve.jsonl) uses synthetic data.
+Each tower shows one observation, its color identifies an island modulo four, and the bright green tower marks the current child. Arcs show known parent links among the latest 35 records. Height is normalized against the metric range over the complete trace. The displayed maximum is a running maximum even for a cost metric. **Inspect** switches to any numeric child metric common to all records. The included [example](examples/openevolve.jsonl) uses synthetic data.
 
 ```sh
 node bin/simulate.js --input examples/openevolve.jsonl --metric combined_score --out trace.json
@@ -182,5 +230,7 @@ For a 27.5-second tour of the three strategies, render the built-in office compa
 node bin/office-reel.js office.mp4
 node bin/office-reel.js office.png 20
 ```
+
+The map, the scenario cards and the first seconds of a visit use still pictures of the real scenes, stored in `web/previews`. Take them again after a visual change with `node bin/previews.js`, or name the places to renew, such as `node bin/previews.js mars moon`.
 
 [Engine design](docs/engine.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

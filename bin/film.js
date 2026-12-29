@@ -23,7 +23,7 @@ function render(p,secs,poster=false){
     return poster?canvas.toBuffer('image/png'):canvas.data();
   }
   const f=run.frames[Math.floor(index)];
-  drawFrame(canvas,run,index,{clock:index*4.5,center:run.spec.world==='office'?.54:.505,heightUnit:run.spec.world==='office'?798:735,directed:!poster});
+  drawFrame(canvas,run,index,{clock:index*4.5,center:.505,heightUnit:735,directed:!poster});
   if(poster)return canvas.toBuffer('image/png');
   const c=canvas.getContext('2d');
   c.save();c.scale(height/720,height/720);

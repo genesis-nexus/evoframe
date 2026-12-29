@@ -1,5 +1,6 @@
 import { hashText, packFor } from './scenario.js';
 import { activeScenes, classify } from './activities.js';
+import { disasters, isDisaster } from './disasters.js';
 
 // Primitives are capabilities, never script, filenames or free-form canvas calls.
 // The first two layers in a frame are facts and a camera-ready composition.
@@ -23,8 +24,11 @@ const known={
   outage:['wait','emergency','wide','beacons'], meeting:['gather','daylight','table','easel'], delivery:['work','cool','desks'],
   stress:['present','warm','table','easel'], freeze:['work','cool','wide'], shortage:['work','cool','desks','crates'],
   storm:['wait','cool','wide'], aid:['carry','warm','aisle','crates'], boom:['arrive','warm','aisle','bunting'],
+  ...Object.fromEntries(Object.keys(disasters).map(id=>[id,['drought','heatwave','wildfire'].includes(id)?['wait','warm','wide']:['wait','cool','wide']])),
   decision:['work','daylight','desks'], mentor:['gather','daylight','table'], hiring:['present','daylight','table','easel']
 };
+// A disaster leads the turn in which it strikes. After that, what people do comes first.
+const struck=106,ongoing=60;
 const priorities={bankruptcy:120,closure:115,outage:110,resignation:108,custom:100,celebration:98,conflict:97,
   meeting:95,expansion:82,aid:80,storm:80,stress:79,shortage:78,boom:72,freeze:46,departure:71,arrival:56};
 function plan(parts,source='rules'){
@@ -73,7 +77,7 @@ export function eventLog(spec,prev,frame){
   const events=[];
   function add(kind,name,origin,amount=0){
     const isDecision=origin==='agent'&&['delivery','hiring','meeting'].includes(kind);
-    const rank=isDecision?74:(priorities[kind]??(origin==='policy'?0:65))+(origin==='schedule'||origin==='agent'?10:0);
+    const rank=isDisaster(kind)?(amount?struck:ongoing):isDecision?74:(priorities[kind]??(origin==='policy'?0:65))+(origin==='schedule'||origin==='agent'?10:0);
     events.push({kind,name,origin,amount,rank});
   }
   const office=spec.world==='office',delta=state.people-prev.state.people;
@@ -86,7 +90,7 @@ export function eventLog(spec,prev,frame){
   for(const e of frame.events){
     const type=classify(e.name);
     const kind=type==='custom'||['bankruptcy','resignation'].includes(type)?e.effect:type;
-    if(!events.some(a=>a.kind===kind))add(kind,e.name,'condition');
+    if(!events.some(a=>a.kind===kind))add(kind,e.name,'condition',isDisaster(kind)?Number(e.at===t):0);
   }
   if(!state.people)add('closure',office?'Office closed':'Population lost','outcome');
   if(delta)add(delta>0?'arrival':'departure',k.people+' '+(delta>0?'+':'−')+Math.abs(delta),'outcome',delta);

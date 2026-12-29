@@ -11,6 +11,11 @@ import { clamp, packFor } from '../src/scenario.js';
 import { importRun } from '../src/trace.js';
 import { compileScenario, endpointURL, suggest } from '../src/model.js';
 import { drawFrame } from './scene.js';
+import { stillFor,stillURL } from './previews.js';
+import { mountAtlas,placeTitle,places } from './atlas.js';
+import { hazardPanel } from './hazards.js';
+import { trials } from '../src/demos.js';
+import { isDisaster } from '../src/disasters.js';
 import { icon, fillIcons } from './icons.js';
 
 const $=id=>document.getElementById(id);
@@ -27,6 +32,16 @@ let run, time=0, speed=1, playing=!reduced, beforePanel=false, zoom=1, dx=0,dy=0
 let dirty=true, lastUI='',lastPaint=-1, lastClock=0, dragging=false, toastTimer, settings=null;
 let filmMode=false, compiling=null, guide=null, autoplayAfterSeek=false;
 let generationSeconds=4.5, camera={scale:1};
+// Figures step down in sharpness and refresh rate when drawing runs long, and back up
+// when there is time to spare. A paused view is always drawn in full.
+const grades=[{cap:190,hold:0},{cap:150,hold:.07},{cap:120,hold:.07},{cap:96,hold:.07}];
+let grade=1,cost=10,sinceGrade=0,budget=20;
+function regulate(ms){
+  cost+=(ms-cost)*.12;
+  if(++sinceGrade<24)return;
+  const next=clamp(grade+(cost>15?1:cost<6?-1:0),0,grades.length-1);
+  if(next!==grade){grade=next;sinceGrade=0;}
+}
 fillIcons(document);
 function notify(message,timeout=4700){
   clearTimeout(toastTimer);$('toast').hidden=!message;$('toast').textContent=message;
@@ -48,19 +63,20 @@ function size(){
 function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760,low=h<=570;
   const center=filmMode?.51:low?.495:compact?.493:.464;
-  const heightUnit=filmMode?698:low?826:compact?827:h<780?955:904;
-  const widthUnit=filmMode?986:compact?1000:w/h<1.45?1120:1150;
+  // A landscape fills the screen. Phones held upright see a narrower part of it.
+  const heightUnit=filmMode?690:low?700:compact?760:800,widthUnit=filmMode?986:compact?620:1060;
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,zoom,panX:dx,panY:dy});
-    dirty=false;return;
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live:playing&&grades[grade],budget,zoom,panX:dx,panY:dy});
+    dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
-    center:office?(filmMode?.535:compact?.533:.51):center,
-    heightUnit:office?(filmMode?745:compact?920:1000):heightUnit,widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,reduced,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing});
-  dirty=false;
+    center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
+    heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
+  // A city sharpens over several frames.
+  dirty=!!camera.pending;
 }
 function current(){return run.frames[Math.min(Math.floor(time),run.frames.length-1)];}
 function endTime(){return guide?run.spec.steps:run.frames.length-1;}
@@ -73,12 +89,13 @@ function progress(){
 function update(){
   const f=current(),directing=waitingForScene(f.t)||waitingForScene(f.t+1)&&time-f.t>=.998,key=[f.t,playing,directing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide].join('/');
   progress();if(lastUI===key)return;lastUI=key;
+  if(run.spec.surprises)timeline();
   const s=run.spec,k=packFor(s),count=run.frames.length;
   const status=compiling?'Planning':directing?'Directing':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
   $('status').textContent=status;
   $('unit').textContent=run.trace?'Iteration '+f.entry.iteration:(run.spec.environment&&k.unit==='Season'?'Round':k.unit)+' '+pad(f.t);
   const metrics=run.trace?[[run.metric,fmt(f.state.people),'chart'],['Maximum',fmt(f.state.stock),'plus'],['Island',f.state.health,'grid']]:
-    [[k.people,fmt(Math.round(f.state.people)),'users'],[k.stock,Math.round(f.state.stock)+'%',({office:'cash',orbit:'air',wild:'leaf'})[s.world]||'wheat'],[k.health,Math.round(f.state.health)+'%',s.world==='office'?'heart':'shield']];
+    [[k.people,fmt(Math.round(f.state.people)),'users'],[k.stock,Math.round(f.state.stock)+'%',({office:'cash',orbit:'air',wild:'leaf',city:'bolt',metro:'train',dystopia:'bolt',alien:'glow'})[s.world]||'wheat'],[k.health,Math.round(f.state.health)+'%',s.world==='office'?'heart':'shield']];
   $('metrics').innerHTML=metrics.map(([name,x,id])=>'<div class="stat">'+icon(id)+'<div><strong>'+esc(x)+'</strong><small>'+esc(name.slice(0,17))+'</small></div></div>').join('');
   if(run.lanes)laneLabels(run,f.t);
   let story=run.lanes?compareStory(run,time):sceneCaption(run,f);
@@ -102,15 +119,17 @@ function update(){
   $('seek').setAttribute('aria-valuetext',$('gen').textContent+' '+$('total').textContent);
 }
 function timeline(){
+  // What a team decided to do joins the calendar. Several events in a turn share one mark.
   const n=endTime(),events=[...(run.spec.events||[]),...(run.spec.activities||[])];
-  for(const lane of run.lanes||[run])for(const frame of lane.frames){
-    if(frame.journal?.some(e=>e.origin==='agent'))events.push({at:frame.t});
-  }
+  for(const lane of run.lanes||[run])for(const frame of lane.frames)if(frame.journal?.some(e=>e.origin==='agent'))events.push({at:frame.t});
   const ticks=[];
   for(let i=1;i<=n;i++){
     if(n<=60&&i<n)ticks.push('<span style="left:'+i/n*100+'%"></span>');
   }
-  for(const at of new Set(events.map(e=>e.at)))if(at<=n)ticks.push('<span class="event" style="left:'+at/n*100+'%"></span>');
+  // A surprise joins the timeline when it strikes.
+  const met=(run.frames||[]).slice(0,Math.floor(time)+1).flatMap(f=>f.events.filter(e=>e.surprise&&e.at===f.t));
+  const marks=new Map();for(const e of [...events,...met])if(e.at<=n)marks.set(e.at,marks.get(e.at)||isDisaster(e.effect));
+  for(const [at,danger] of marks)ticks.push('<span class="event'+(danger?' danger':'')+'" style="left:'+at/n*100+'%"></span>');
   $('ticks').innerHTML=ticks.join('');$('seek').max=n;$('seek').disabled=!n;
 }
 function showRun(next,{model=null,remember=true,play=!reduced,saved=false}={}){
@@ -118,8 +137,7 @@ function showRun(next,{model=null,remember=true,play=!reduced,saved=false}={}){
   run=next;time=0;playing=play;lastUI='';dirty=true;generationSeconds=run.trace?1.6:4.5;
   if(model)guide={settings:model,limit:Math.min(model.budget,run.spec.steps),waiting:false};
   prepareDirection(run,saved,()=>{dirty=true;lastUI='';update();});
-  $('scenes').hidden=!!run.trace;
-  resetCamera();mountStudio(run,resetCamera);size();
+  resetCamera();mountStudio(run,resetCamera);size();$('hazards').disabled=!!run.trace;$('scenes').hidden=!!run.trace;
   $('title').textContent=run.spec.title;
   $('compare').title=run.trace?'Open a scenario to compare strategies':run.lanes?'Edit comparison or return to single view':'Compare strategies or models';
   $('title').classList.toggle('longtitle',run.spec.title.length>17);
@@ -150,6 +168,7 @@ async function requestStrategy(){
 }
 function tick(now){
   const dt=Math.min(.15,(now-(lastClock||now))/1000);lastClock=now;
+  if(atlas.isOpen())return requestAnimationFrame(tick);
   if(playing&&!document.hidden&&!compiling){
     if(guide)requestStrategy();
     const turn=Math.floor(time);
@@ -162,7 +181,10 @@ function tick(now){
     dirty=true;
   }
   if(dirty&&(now-lastPaint>1000/40||!playing)){
-    lastPaint=now;update();draw();
+    lastPaint=now;update();
+    // Slow frames leave more time for sharpening, so a busy city still finishes.
+    budget=playing?clamp(dt*450,8,45):30;const start=performance.now();draw();
+    if(playing&&!camera?.pending)regulate(performance.now()-start);
   }
   requestAnimationFrame(tick);
 }
@@ -178,8 +200,10 @@ function jump(t,pause=true){
   dirty=true;update();
 }
 function step(delta){jump(Math.max(0,Math.min(Math.floor(time)+delta,run.frames.length-1))+.55);}
+// The camera stays over land that is drawn, so a closer view may wander further.
+function reach(){const w=canvas.width/camera.scale/2,h=canvas.height/camera.scale/2;return {x:Math.max(0,820-w)*zoom,y:Math.max(0,560-h)*zoom};}
 function resetCamera(){dx=0;dy=0;zoom=1;dirty=true;}
-function scaleBy(n){zoom=clamp(zoom*n,.82,2.85);dirty=true;}
+function scaleBy(n){zoom=clamp(zoom*n,1,3.4);dirty=true;}
 function cinema(){
   filmMode=!filmMode;$('stage').classList.toggle('movie',filmMode);dirty=true;
 }
@@ -202,8 +226,9 @@ function scenarios(){
     '<button id="threeBosses"><strong>One office, three bosses</strong><small>Colombo · 3 strategies</small></button>'+
     '<button id="fourSeasons"><strong>Four seasons at Tidehaven</strong><small>Kyoto · 2 strategies</small></button></div>'+
     '<p>Play a scenario above or customize a scenario below.</p><div class="cards">'+
-    library.map(({id,spec})=>'<button class="card" id="card-'+id+'"><canvas width="450" height="250"></canvas><span>'+esc(spec.title)+'</span></button>').join('')+
-    '<button class="card" id="sample"><canvas width="450" height="250"></canvas><span>OpenEvolve demo</span></button></div><p id="exampleText">The local engine reads starting population, goals, duration and events such as “a storm every 5 seasons”. It maps each prompt to one of these five worlds.</p>'+
+    library.map(({id,spec})=>'<button class="card" id="card-'+id+'"><img alt="" src="'+stillURL(stillFor(spec.world,spec.environment?.planet))+'"><span>'+esc(spec.title)+'</span></button>').join('')+
+    '<button class="card" id="sample"><img alt="" src="'+stillURL('evolution')+'"><span>OpenEvolve demo</span></button></div><p id="exampleText">The local engine reads starting population, goals, duration and events such as “a storm every 5 seasons”. It maps each prompt to one of these worlds.</p><h3>Natural disasters</h3><div class="cards">'+
+    trials.map(p=>'<button class="card" data-trial="'+p.id+'"><img alt="" src="'+stillURL(p.id)+'"><span>'+esc(p.title)+'</span></button>').join('')+'</div>'+
     '<div class="actions"><button class="secondary" id="loadTrace">'+icon('load')+'Open run or OpenEvolve trace</button></div>');
   $('afterHours').onclick=playTour;
   for(const [id,launch] of [['threeBosses',officeComparison],['fourSeasons',islandComparison]]){
@@ -214,11 +239,10 @@ function scenarios(){
   }
   for(const {id,spec} of library){
     const el=$('card-'+id);
-    drawFrame(el.querySelector('canvas'),simulate(spec),3.5,{clock:2,center:.51,heightUnit:665,widthUnit:1024});
     el.onclick=()=>{closePanel();usePrompt(spec.prompt);};
     el.onmouseenter=el.onfocus=()=>$('exampleText').textContent=spec.prompt;
   }
-  drawFrame($('sample').querySelector('canvas'),sample,19,{clock:2,center:.53,heightUnit:665,widthUnit:1024});
+  for(const {id,prompt} of trials){const el=content.querySelector('[data-trial='+id+']');el.onclick=()=>{closePanel();usePrompt(prompt);};el.onmouseenter=el.onfocus=()=>$('exampleText').textContent=prompt;}
   $('sample').onmouseenter=$('sample').onfocus=()=>$('exampleText').textContent='Play a synthetic OpenEvolve trace. Each tower records a proposal and each arc links it to its parent.';
   $('sample').onclick=()=>{closePanel(false);showRun(sample,{play:true});notify('Example trace · Synthetic scores from two islands');};
   $('loadTrace').onclick=()=>$('file').click();
@@ -306,8 +330,9 @@ function inspect(which=0){
     html+='<small>Population uses its own scale. The other lines run from 0 to 100%.</small>'+
       '<h3>'+esc(k.title===s.title?k.title:s.world)+' · '+s.goal+' objective</h3><p>Seed '+s.seed+' · Pressure '+s.pressure+'× · '+s.steps+' generations</p>'+
       (s.world==='city'?'<p>Districts · '+s.design.zones.join(', ')+'</p><p>Policy multipliers · '+s.design.rates.join(' / ')+'</p>':s.world==='office'?'<p>Work backlog '+fmt(f.state.backlog)+' units</p>':'');
+    const struck=[...s.events,...target.frames.slice(0,f.t+1).flatMap(x=>x.events.filter(e=>e.surprise&&e.at===x.t))];
     if(s.activities?.length)html+='<p>'+s.activities.map(a=>esc(a.name)+' at '+a.at).join(' · ')+'</p>';
-    if(s.events.length)html+='<small>'+s.events.map(e=>esc(e.name)+' at '+e.at+(e.duration>1?'–'+Math.min(s.steps,e.at+e.duration-1):'')).join(' · ')+'</small>';
+    if(struck.length)html+='<small>'+struck.map(e=>esc(e.name)+' at '+e.at+(e.duration>1?'–'+Math.min(s.steps,e.at+e.duration-1):'')).join(' · ')+'</small>';
     if(f.t>0){
       const win=f.candidates[0];
       html+='<h3>Selected strategy · '+win.kind+'</h3><p>Policy '+win.id+' scored '+win.score+'. '+(win.parents.length?'Parent policies '+win.parents.join(' and ')+'.':'A new proposal entered the population.')+'</p>'+
@@ -345,7 +370,7 @@ async function launch(e){
       compiling=new AbortController();update();
       $('run').innerHTML=icon('x')+'<span>Cancel</span>';$('run').setAttribute('aria-label','Cancel model request');
       $('prompt').disabled=true;
-      for(const id of ['compare','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat'])$(id).disabled=true;
+      for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat'])$(id).disabled=true;
       spec=await compileScenario(text,settings,compiling.signal);
       compiling=null;
     }else spec=parsePrompt(text);
@@ -357,8 +382,8 @@ async function launch(e){
   }catch(err){playing=wasPlaying;notify(err.message,8000);}
   finally{
     compiling=null;
-    for(const id of ['compare','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat','prompt'])$(id).disabled=false;
-    $('compare').disabled=!!run.trace;
+    for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat','prompt'])$(id).disabled=false;
+    $('compare').disabled=$('hazards').disabled=!!run.trace;
     $('run').innerHTML=icon('play')+'<span>Simulate</span>';$('run').setAttribute('aria-label','Simulate');update();
   }
 }
@@ -384,12 +409,15 @@ $('close').onclick=()=>closePanel();
 panel.onclose=()=>{if(!panel.open)content.innerHTML='';};
 panel.oncancel=e=>{e.preventDefault();closePanel();};
 panel.onclick=e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePanel();}};
-const studio={currentRun:()=>run,settings:()=>settings,open:openPanel,close:closePanel,show:showRun,resize:resizeInput,notify};
+// Puts a changed run in the place of the old one and goes on from the same moment.
+function replaceRun(next,at){const view=[zoom,dx,dy],office=currentOffice()<0;showRun(next,{play:true});if(office)[zoom,dx,dy]=view;time=clamp(at,0,run.frames.length-.001);if(panel.open){beforePanel=true;playing=false;}lastUI='';dirty=true;timeline();update();}
+const studio={currentRun:()=>run,time:()=>time,replace:replaceRun,compare:spec=>comparisonPanel(studio,spec),settings:()=>settings,open:openPanel,close:closePanel,show:showRun,resize:resizeInput,notify};
 $('chat').onclick=()=>{
   if(compiling)return;
   try{cancelGuide(true);chatPanel(studio);}catch(e){notify(e.message);}
 };
 $('compare').onclick=()=>comparisonPanel(studio);
+$('hazards').onclick=()=>{if(compiling||run.trace)return;cancelGuide(true);hazardPanel(studio);};
 for(const id of ['planet','place','clock'])$(id).onclick=()=>environmentPanel(studio,id);
 function watchScene(index,lane){
   if(run.lanes&&run.spec.world==='office'&&lane!==currentOffice()){
@@ -419,8 +447,8 @@ $('seek').onpointerup=()=>{playing=autoplayAfterSeek;dirty=true;};
 $('seek').onpointermove=e=>{
   const r=$('seek').getBoundingClientRect();
   const n=clamp((e.clientX-r.left)/r.width,0,1),t=Math.round(n*endTime());
-  const branch=run.lanes?.[currentOffice()]||run;
-  const event=branch.frames[t]?.journal?.find(e=>['schedule','agent','condition'].includes(e.origin))||run.spec.events?.find(e=>e.at===t);
+  const branch=run.lanes?.[currentOffice()]||run,met=t<=time;
+  const event=branch.frames[t]?.journal?.find(e=>e.origin==='schedule'||met&&['agent','condition'].includes(e.origin))||run.spec.events?.find(e=>e.at===t);
   $('tip').textContent=(run.trace?'Record '+(t+1):(run.spec.world==='office'?'Week ':'Gen ')+t)+(event?' · '+event.name:'');
   $('tip').style.left=n*100+'%';$('tip').hidden=false;
 };
@@ -439,11 +467,14 @@ canvas.onpointermove=e=>{
   if(!scene.clientWidth||!camera.scale)return;
   const px=scene.width/scene.clientWidth/camera.scale*zoom;
   if(Math.hypot(e.clientX-dragging.x,e.clientY-dragging.y)<4)return;
-  dx=clamp(dragging.dx+(e.clientX-dragging.x)*px,-400*zoom,400*zoom);
-  dy=clamp(dragging.dy+(e.clientY-dragging.y)*px,-220*zoom,220*zoom);dirty=true;
+  dx=clamp(dragging.dx+(e.clientX-dragging.x)*px,-reach().x,reach().x);
+  dy=clamp(dragging.dy+(e.clientY-dragging.y)*px,-reach().y,reach().y);dirty=true;
 };
 window.addEventListener('keydown',e=>{
   if(panel.open||e.target.matches('textarea,input,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='m'||e.key==='M'){if(atlas.isOpen())atlas.close();else openMap();return;}
+  if(atlas.isOpen())return;
+  if((e.key==='d'||e.key==='D')&&!filmMode){$('hazards').click();return;}
   if(e.key===' '){if(e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible'))return;e.preventDefault();playPause();}
   if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);
   if(e.key==='f'||e.key==='F'||(e.key==='Escape'&&filmMode))cinema();
@@ -454,6 +485,32 @@ $('split').onpointerdown=e=>{if(e.target.closest('button'))return;$('split').set
 $('split').onpointerup=canvas.onpointerup;$('split').onpointercancel=canvas.onpointercancel;
 $('split').onpointermove=canvas.onpointermove;
 window.addEventListener('resize',size);
+// The world map. A place keeps its run while the visitor is away.
+const journal=new Map();let resume=false;
+function whereabouts(){
+  if(run.trace)return null;
+  const same=places.filter(p=>p.world===run.spec.world);
+  return (same.find(p=>p.environment.planet===run.spec.environment?.planet)||same.length===1&&same[0]||{}).id||null;
+}
+const atlas=mountAtlas({
+  current:whereabouts,
+  view:()=>run.lanes||!camera||camera.waiting?null:canvas,
+  journal:id=>id===whereabouts()?{run,time}:journal.get(id),
+  travel(p){
+    const from=whereabouts();if(from)journal.set(from,{run,time});
+    const kept=journal.get(p.id);releasePlace();$('prompt').value='';resizeInput();
+    if(kept){showRun(kept.run,{remember:false,play:true});time=kept.time;lastUI='';dirty=true;update();}
+    else showRun(simulate(located(parsePrompt(packs[p.world].demo),p.environment)),{play:true});
+    resume=playing;notify((kept?'Back in ':'Welcome to ')+placeTitle(p),2600);
+  },
+  closed(){$('stage').classList.remove('mapped');playing=resume;lastUI='';dirty=true;update();$('openMap').focus({preventScroll:true});}
+});
+function openMap(){
+  if(atlas.isOpen()||compiling||panel.open)return;
+  if(filmMode)cinema();
+  cancelGuide(true);resume=playing;playing=false;update();$('stage').classList.add('mapped');atlas.show();
+}
+$('openMap').onclick=openMap;
 new ResizeObserver(()=>{dirty=true;}).observe($('split'));
 size();
 const replay=$('savedRun');

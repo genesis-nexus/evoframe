@@ -33,7 +33,7 @@ test('Every site supports four phases, wraparound, clock rollover and an explici
     }
     count++;
   }
-  assert.equal(count,13);
+  assert.equal(count,19);
 });
 test('Named climates, monsoons, polar light and southern seasons differ',()=>{
   const e=(location,season,hour=12)=>atTime(normalizePlace({location,season,hour}),0);

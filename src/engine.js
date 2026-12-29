@@ -1,24 +1,43 @@
 import { incidentEffects } from './activities.js';
 import { stageFrame, recordDirections } from './director.js';
 import { atTime } from './environment.js';
+import { damage, disasters, draw, headline, isDisaster, over } from './disasters.js';
 import { packs, packFor, clamp, parsePrompt, policy, decision, randomFrom, validateSpec } from './scenario.js';
 export { packs, parsePrompt, validateSpec };
 export const VERSION='evoframe/1';
+// Runs with disasters or scheduled activities need a player that knows their rules.
+export const hasDisasters=s=>!!s.surprises||s.events.some(e=>isDisaster(e.effect));
+export const extended=s=>hasDisasters(s)||!!s.activities?.length;
+export const formatOf=s=>extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
 const round=x=>Math.round(x*100)/100;
 const effort=g=>g.map(x=>Math.sqrt(x*3));
 const weights={balanced:[.38,.30,.32],growth:[.68,.16,.16],resilience:[.21,.19,.60],reserves:[.2,.6,.2]};
 
+// Surprise disasters come from their own seeded stream, one draw per generation. They keep
+// apart from scheduled ones and from each other, and are the same for every strategy.
+const drawn=new WeakMap();
+export function surprises(s){
+  if(!s.surprises)return [];
+  if(drawn.has(s))return drawn.get(s);
+  const out=[],busy=t=>[...s.events.filter(e=>isDisaster(e.effect)),...out].some(e=>e.at-1<=t&&t<=e.at+e.duration);
+  for(let t=2;t<=s.steps;t++){
+    const e=draw(randomFrom(s.seed^Math.imul(t,0x5bd1e995)),s.environment?atTime(s.environment,t):{},s.surprises);
+    if(e&&!busy(t))out.push({at:t,...e,duration:Math.min(e.duration,s.steps-t+1),surprise:true});
+  }
+  drawn.set(s,out);return out;
+}
 // Candidates see identical exogenous shocks. The evaluator never consults a language model.
 export function conditions(s,t){
   let rng=randomFrom(s.seed^Math.imul(65537,t));
-  const events=s.events.filter(e=>e.at<=t&&t<e.at+e.duration);
+  const events=[...s.events,...surprises(s)].filter(e=>e.at<=t&&t<e.at+e.duration);
   let fx={storm:0,shortage:0,aid:0,stress:0,boom:0,freeze:0};
-  for(let e of events)fx[e.effect]=Math.min(3,fx[e.effect]+e.force);
+  for(let e of events)if(!isDisaster(e.effect))fx[e.effect]=Math.min(3,fx[e.effect]+e.force);
+  const hazards=events.filter(e=>isDisaster(e.effect)).map(e=>({id:e.effect,force:e.force*(t>e.at?disasters[e.effect].after??1:1)}));
   const shift=s.environment?atTime(s.environment,t).shift:0;
   const climate=round((rng()-.5)*9 + Math.sin(t*1.25)*2+shift);
   const incidents=incidentEffects(s,t);
   if(incidents.outage)fx.shortage=Math.max(1,fx.shortage);
-  return {...fx,...incidents,events,climate,rounding:rng()};
+  return {...fx,...incidents,events,climate,rounding:rng(),...(hazards.length?{hazards}:{})};
 }
 export function project(s,b,genes,c) {
   const [supply,care,grow]=effort(genes);
@@ -51,6 +70,26 @@ export function project(s,b,genes,c) {
       health=19*care-11*p-5*grow-2*load;
       growth=.075*grow-.021-.075*strain;
       break;
+    case 'metro': {
+      // Crowded trains wear people down, so short transit also costs livability.
+      const crowding=Math.max(0,46-b.stock)*.16;
+      food=24*supply-12.5*load*p-7*grow-4*strain;
+      health=18*care-7*p-6*grow-4*load-crowding;
+      growth=.088*grow-.027-.06*strain;
+      break;
+    }
+    case 'dystopia':
+      // Reactors keep the lights on and thicken the smog.
+      food=25*supply-11.5*load*p-7*grow-5*strain;
+      health=19*care-10.5*p-4.5*supply-3*grow-2.5*load;
+      growth=.074*grow-.026-.075*strain;
+      break;
+    case 'alien':
+      // The grove gives more light when it is at ease. Heavy harvests unsettle it.
+      food=22*supply*(.62+.0055*b.health)-12*load*p-6*grow;
+      health=17*care-6*p-5.5*supply-3.5*grow-3*load;
+      growth=.09*grow-.025-.075*strain;
+      break;
     case 'wild':
       food=15*care+9*supply-13*load*p-6*grow-3*strain;
       health=17*care-7*load*p-7*supply-3*grow;
@@ -64,16 +103,21 @@ export function project(s,b,genes,c) {
   const shield=clamp(b.health/160+care*.2,0,.85);
   food+=c.climate-21*c.shortage-16*c.storm*(1-shield)+20*c.aid-5*c.boom;
   health+=.5*c.climate-27*c.storm*(1-shield)-11*c.stress+5*c.aid;
+  // Strong walls and good health help against wind, water and quakes. Stores help against
+  // drought, heat and cold.
+  const toll=c.hazards?damage(s.world,c.hazards,{shelter:shield/.85,stores:clamp(b.stock/125+supply*.2,0,.85)/.85}):null;
+  if(toll){food-=toll.stock;health-=toll.health;}
   const stock=c.bankrupt?0:round(clamp(b.stock+food));
   const vitality=round(clamp(b.health+health-Math.max(0,30-stock)*.39));
   growth+=.12*c.boom-.052*c.storm*(1-shield)-.022*c.stress-Math.max(0,38-stock)*.004-Math.max(0,40-vitality)*.003;
+  if(toll)growth-=toll.people;
   if(c.freeze) growth=Math.min(0,growth);
   // Common seeded stochastic rounding prevents populations of one from becoming immortal.
   const projected=clamp(Math.floor(b.people*(1+growth)+c.rounding),0,1e7);
   const people=b.people===0||c.bankrupt?0:c.resignation?Math.min(b.people-1,projected):projected;
   const change=(people-b.people)/Math.max(1,b.people);
   const next={people,stock,health:vitality,backlog:b.backlog,build:round(clamp(b.build+(c.expand?2:0)+
-    (c.freeze?.23:.58*grow)*Math.min(1,stock/42,vitality/46)-c.storm*.5*(1-shield),0,25))};
+    (c.freeze?.23:.58*grow)*Math.min(1,stock/42,vitality/46)-c.storm*.5*(1-shield)-(toll?.build??0),0,25))};
   // Score realized changes on comparable scales, with a nonlinear penalty for collapsing stocks.
   const [a,d,e]=weights[s.goal];
   const score=round(50+a*change*280+d*(stock-b.stock)+e*(vitality-b.health)
@@ -85,8 +129,15 @@ function describe(s,last,winner,c,t){
   const b=winner.state,k=packFor(s),delta=b.people-last.people;
   const activity=k.actions[winner.genes.indexOf(Math.max(...winner.genes))];
   const change=delta===0?'holds at '+b.people:(delta>0?'grows to ':'falls to ')+b.people;
-  const label={island:'The village',office:'The team',wild:'The herd',orbit:'The crew',city:'The population'}[s.world];
+  const label={island:'The village',office:'The team',wild:'The herd',orbit:'The crew',city:'The population',metro:'The city',dystopia:'The district',alien:'The colony'}[s.world];
   if(!b.people)return 'The population has fallen to zero. The run ends here.';
+  const who={wild:'deer',orbit:'crew members',office:'employees'}[s.world]??k.people.toLowerCase();
+  const struck=c.events.find(e=>e.at===t&&isDisaster(e.effect)),going=c.events.find(e=>isDisaster(e.effect));
+  if(struck||going){
+    const one=who==='deer'?who:who.replace(/s$/,''),n=-delta;
+    const cost=n>0?n+' '+(n===1?one:who)+' '+(s.world==='office'?(n===1?'leaves':'leave'):(n===1?'is':'are')+' lost')+' and '+k.stock.toLowerCase():k.stock,level=(Math.round(b.stock)===Math.round(last.stock)?' holds at ':b.stock>last.stock?' rises to ':' falls to ')+Math.round(b.stock)+'%.';
+    return (struck?headline(struck,s.world):'The '+going.name[0].toLowerCase()+going.name.slice(1)+(/s$/.test(going.name)?' go on':' goes on'))+'. '+cost+level;
+  }
   const start=c.events.find(e=>e.at===t);
   if(start){
     const trend=Math.round(b.stock)===Math.round(last.stock)?'holds at':b.stock>last.stock?'rises to':'falls to';
@@ -94,10 +145,13 @@ function describe(s,last,winner,c,t){
     if(s.world==='island'&&start.effect==='aid')return 'A relief ship arrives. Food '+trend+' '+Math.round(b.stock)+'%.';
     return start.name+' · '+k.stock+' '+trend+' '+Math.round(b.stock)+'%. '+label+' favors '+activity.toLowerCase()+'.';
   }
+  const past=t<s.steps&&[...s.events,...surprises(s)].find(e=>isDisaster(e.effect)&&e.at+e.duration===t);
+  if(past)return over(past)+'. '+label+' starts to '+(s.world==='wild'?'recover':'rebuild')+' with '+b.people+' '+(b.people===1?who.replace(/s$/,''):who)+'.';
   if(t===s.steps)return label+' ends at '+b.people+' with '+Math.round(b.health)+'% '+k.health.toLowerCase()+'.';
   if(c.freeze)return 'Growth is frozen. '+k.health+' stands at '+Math.round(b.health)+'%.';
   if(Math.floor(b.build/2)>Math.floor(last.build/2)){
-    const names={city:'A new block opens',office:'Another workstation opens',island:'A new cottage opens',wild:'A new grove takes root',orbit:'A new habitat comes online'};
+    const names={city:'A new block opens',office:'Another workstation opens',island:'A new cottage opens',wild:'A new grove takes root',orbit:'A new habitat comes online',
+      metro:'A new tower opens',dystopia:'Another megablock goes up',alien:'A new pod takes root'};
     if(s.world==='island'&&delta<0)return 'A cottage opens, but the village loses '+(-delta)+' '+(delta===-1?'resident.':'residents.');
     return names[s.world]+'. '+label+' '+change+'.';
   }
@@ -111,7 +165,7 @@ function describe(s,last,winner,c,t){
 export function begin(input) {
   const s=validateSpec(input),k=packFor(s);
   const subject={wild:'deer',orbit:'crew members',office:'employees'}[s.world]??k.people.toLowerCase();
-  return {format:s.activities?.length?'evoframe/3':s.environment?'evoframe/2':VERSION,spec:s,frames:[{t:0,state:{people:s.people,stock:s.stock,health:s.health,build:0,backlog:0},
+  return {format:formatOf(s),spec:s,frames:[{t:0,state:{people:s.people,stock:s.stock,health:s.health,build:0,backlog:0},
     story:s.people+' '+subject+' start with '+k.stock.toLowerCase()+' at '+Math.round(s.stock)+'%.',
     events:[],candidates:[],archive:{},climate:0}]};
 }

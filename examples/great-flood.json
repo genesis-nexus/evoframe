@@ -1,0 +1,54 @@
+{
+  "format": "evoframe/comparison-2",
+  "spec": {
+    "world": "metro",
+    "environment": {
+      "planet": "earth",
+      "location": "tokyo",
+      "hour": 9,
+      "season": 0,
+      "length": 4
+    },
+    "title": "The great flood",
+    "prompt": "“The great flood”: a megacity of 900 commuters on Tokyo Bay. High winds in month 3. An extreme flood in month 6 for 4 months. An earthquake in month 16. Keep the trains reliable.",
+    "steps": 24,
+    "seed": 3516092700,
+    "goal": "resilience",
+    "people": 900,
+    "stock": 63,
+    "health": 66,
+    "pressure": 1,
+    "events": [
+      {
+        "at": 3,
+        "effect": "wind",
+        "name": "High winds",
+        "duration": 2,
+        "force": 1
+      },
+      {
+        "at": 6,
+        "effect": "flood",
+        "name": "Flood",
+        "duration": 4,
+        "force": 1.45
+      },
+      {
+        "at": 16,
+        "effect": "earthquake",
+        "name": "Earthquake",
+        "duration": 2,
+        "force": 1
+      }
+    ],
+    "policies": []
+  },
+  "lanes": [
+    {
+      "controller": "growth"
+    },
+    {
+      "controller": "resilience"
+    }
+  ]
+}

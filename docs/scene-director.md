@@ -32,13 +32,13 @@ flowchart TD
 
 The evaluator owns all numerical changes. It tests twelve allocations per turn in evolutionary mode. A direct comparison lane applies its controller’s decision. A submitted proposal can lose, in which case its proposed activity stays in **Inspect** evidence and never becomes a performed action. Held weights keep the allocation without repeating the activity.
 
-The journal distinguishes scheduled activities, world conditions, measured outcomes, agent actions and policy emphasis. Population changes, new construction, morale falling below 30 and clearing a substantial backlog at high morale can generate scenes without an explicit label. The director ranks concurrent events and selects one lead shot per turn. A closure or power failure takes precedence over a celebration. The other facts remain available in **Events this turn** and the JSONL audit.
+The journal distinguishes scheduled activities, world conditions, measured outcomes, agent actions and policy emphasis. A natural disaster leads the turn in which it strikes. In later turns, what people do comes first. Population changes, new construction, morale falling below 30 and clearing a substantial backlog at high morale can generate scenes without an explicit label. The director ranks concurrent events and selects one lead shot per turn. A closure or power failure takes precedence over a celebration. The other facts remain available in **Events this turn** and the JSONL audit.
 
-The office represents teams with a small cast. Individuals have no personal memories. Desks, body language, lighting, temporary props, crowd formation and camera framing express group behavior. In the other four worlds existing passers-by, crew or wildlife change formation and selected effects appear over the landscape. The office has the most detailed choreography. OpenEvolve traces keep their lineage renderer.
+The office represents teams with a small cast. Individuals have no personal memories. Desks, body language, lighting, temporary props, crowd formation and camera framing express group behavior. In the other worlds a group of up to eight gathers on open ground near the front of the view, with ropes of flags or lanterns, props and, for a celebration, fireworks. In the forest the deer form the group. Weather and other conditions never call a group together. The office has the most detailed choreography. On a narrow screen the view of the studio drifts to the scene until someone pans or zooms. OpenEvolve traces keep their lineage renderer.
 
 ## Scheduling an incident
 
-Describe a known event with a time, use `Week 4: Seed swap` or quote a name with `Scene “Lantern vigil” in week 6`. A recognized event without a time defaults to one third of the run, rounded up. Use `from week 3 through week 5` for a span or `every 3 weeks` for repeats. The offline parser recognizes phrases and simple timing. For exact scheduling use `spec.activities`, with at most 120 rows containing an integer `at`, a name of 1–80 characters and an optional `duration` of 1–120 turns. The default duration is one.
+Describe a known event with a time, use `Week 4: Seed swap` or quote a name with `Scene “Lantern vigil” in week 6`. A recognized event without a time defaults to one third of the run, rounded up. A label that names weather or a shock the evaluator knows, such as `Week 4: flood`, stays an event of that kind. Use `from week 3 through week 5` for a span or `every 3 weeks` for repeats. The offline parser recognizes phrases and simple timing. For exact scheduling use `spec.activities`, with at most 120 rows containing an integer `at`, a name of 1–80 characters and an optional `duration` of 1–120 turns. The default duration is one.
 
 The following office rules are illustrative assumptions. They apply only to scheduled incidents. Actual net changes also include the tested policy, climate and other conditions. Duplicate active incidents of a kind share one effect.
 
@@ -47,7 +47,7 @@ The following office rules are illustrative assumptions. They apply only to sche
 | Office party | −4 cash points and +8 morale points per active turn | Table moves, team gathers, cheering, bunting, candles and confetti |
 | Team conflict | −12 morale points per active turn | Coworkers face each other, gesture and separate |
 | Resignation | At least one fewer employee at the start of the incident | Box, walk to exit, empty chair |
-| Office expansion | −8 cash points and +2 construction units once | Scaffolding, moving boxes, extra workstation and expanded tower |
+| Office expansion | −8 cash points and +2 construction units once | Scaffolding, moving boxes and a ninth desk |
 | Power outage | Shortage intensity at least 1 and +8 backlog per active turn | Monitors go dark and emergency lamps glow |
 | Bankruptcy | Staff and cash fall to zero, ending the run | Office empties, desks are packed and the lights go out |
 
@@ -99,13 +99,13 @@ Each run shares one queue and a cache keyed by world and event name. The default
 
 ## What is recorded
 
-New simulations with scheduled activities use `evoframe/3` or `evoframe/comparison-2`. Older formats remain readable. Each directed save has a versioned `direction` object with format `evoframe/direction-1`. One row per lane and completed turn after turn zero stores the journal, move, light, focus, props, source, animation seed and optional fallback reason. The importer recomputes state, validates the event list and turn fingerprint, and checks every instruction against the vocabulary. The fingerprint detects accidental mismatches. It is not an authenticity signature.
+New simulations with scheduled activities use `evoframe/3` or `evoframe/comparison-2`, like runs with natural disasters. Older formats remain readable. Each directed save has a versioned `direction` object with format `evoframe/direction-1`. One row per lane and completed turn after turn zero stores the journal, move, light, focus, props, source, animation seed and optional fallback reason. The importer recomputes state, validates the event list and turn fingerprint, and checks every instruction against the vocabulary. The fingerprint detects accidental mismatches. It is not an authenticity signature.
 
 Replaying or seeking makes no model calls. A fresh inference run can vary. Identical recorded instructions and times are repeatable within the same renderer. Different canvas implementations, fonts or versions can rasterize differently. Before sharing, review the recorded scenario, model names, activities and decisions.
 
 ## Extend the vocabulary
 
 1. Add an intent or phrase in `src/activities.js`. Use `src/director.js` for event priority, example matching and whitelisted primitives. Privileged closure and outage instructions are reserved for validated rules.
-2. Paint props and movement in `web/scene-assets.js`, poses in `web/people.js` and depth-sorted furniture in `web/workplace.js`. Use the recorded seed and playback phase. Keep random draws separate from the evaluator.
+2. Model props and place people in `web/scene-assets.js`. `officeSet`, `officeWalls` and `officeAir` stage the studio, `groupPose` and `outdoors` the other worlds. Poses belong in `web/motion.js`. Use the recorded seed and playback phase. Keep random draws separate from the evaluator.
 3. Test a winning decision, a rejected proposal, concurrent conditions, an invalid model response and the saved replay. Version changes that alter old simulations or invalidate old directions.
 4. Run `npm run check`. The UI test runs when Chrome or Chromium is installed. With the optional canvas package run `node bin/check-scenes.js` for pixel comparisons and then `node bin/film.js examples/after-hours.json scenes.mp4 30 24 1440 810` to render the film.

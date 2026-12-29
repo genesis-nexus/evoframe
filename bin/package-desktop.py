@@ -23,7 +23,7 @@ manifest = {
     ]
 }
 paths = ["bin/mcp.js", "bin/assistant.js", "LICENSE", "package.json", "dist/index.html"]
-paths += ["src/"+s+".js" for s in ["engine","scenario","comparison","environment","model","companion","activities","director"]]
+paths += ["src/"+s+".js" for s in ["engine","scenario","comparison","environment","model","companion","activities","director","disasters"]]
 out = root / "dist" / ("Evoframe-"+version+".mcpb")
 with ZipFile(out, "w", ZIP_DEFLATED) as z:
     z.writestr("manifest.json",json.dumps(manifest, indent=2))
