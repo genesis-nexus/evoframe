@@ -1,0 +1,82 @@
+// Stands in for the brushes of the canvas player. The scene code in web/ decides who is
+// where and what everyone does, and calls these functions to draw it. Here they write that
+// down instead, in floor units, so that the graphics card can draw the same moment. The
+// build swaps this module in for scene.js, workplace.js and scene-assets.js only.
+import { paces } from '../web/stage.js';
+import { mix,schemes } from '../web/district.js';
+import { panorama } from '../web/architect.js';
+export { paces,mix,schemes };
+
+// A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
+// million, so small shifts on the screen survive next to it.
+const BIG=1e6,FAR=2000;
+let marks=[],take=null;
+export const place=(city,a,b,z=0)=>{const k=marks.push([a,b,z])*BIG;return [k,k];};
+// The floor point, and how far to the right and up on the screen something moved from it.
+function point(x,y){
+  const i=Math.round(x/BIG),m=marks[i-1],right=x-i*BIG,up=i*BIG-y;
+  return m&&Math.abs(right)<FAR&&Math.abs(up)<FAR?[m[0],m[1],m[2],right,up]:null;
+}
+const points=list=>list.map(p=>point(p[0],p[1])).filter(Boolean);
+const spots=new Map();
+
+// ---- Brushes ---------------------------------------------------------------
+export function brushes(){
+  const stack=[],state={alpha:1,add:false,dash:null,fill:'',text:null};
+  const ctx=new Proxy({
+    canvas:{width:1600,height:1000},
+    save(){stack.push({...state});},restore(){Object.assign(state,stack.pop()||{});},
+    getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),setLineDash(d){state.dash=d;},
+    // Lettering names the point where it starts and the points one unit along and up.
+    transform(a,b,c,d,e){const at=k=>marks[Math.round(k/BIG)-1];state.text=[at(e),at(e+a),at(e+Math.abs(c)),c<0];},
+    fillText(text){if(state.text)take.labels.push({text,basis:state.text,color:state.fill});},
+    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})
+  },{get:(o,k)=>k in o?o[k]:k==='globalAlpha'?state.alpha:k==='globalCompositeOperation'?(state.add?'lighter':'source-over'):()=>{},
+    set:(o,k,v)=>{if(k==='globalAlpha')state.alpha=v;else if(k==='globalCompositeOperation')state.add=v==='lighter';else if(k==='fillStyle')state.fill=v;return true;}});
+  const mark=(kind,pts,color,more)=>{if(pts.length)take.marks.push({kind,pts,color,alpha:state.alpha,add:state.add,...more});};
+  return {live:null,ctx,pal:{},state,lamp(){},path(){},rect(){},grad:()=>'',at(){},person(){},shade(){},specks(){},
+    poly(pts,color){const p=points(pts);if(p.length===pts.length)mark('poly',p,color);},
+    line(pts,color,w=1){const p=points(pts);if(p.length>1)mark('line',p,color,{w,dash:state.dash});},
+    oval(x,y,w,h,color){mark('oval',points([[x,y]]),color,{w,h});},
+    glow(x,y,w,h,color){mark('glow',points([[x,y]]),color,{w,h,add:true});}};
+}
+export const beam=(b,pts,color,size=1.4,power=1)=>{const p=points(pts);if(p.length>1)take.marks.push({kind:'beam',pts:p,color,w:size,alpha:power*b.state.alpha});};
+export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({insignia:lane,basis:b.state.text,color});};
+
+// ---- The place -------------------------------------------------------------
+export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
+const plans=new Map();
+export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
+export function raise(b,v,id,{name,args}){
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args[0],season:args[1],...plans.get(name)(...args)});}
+  const city=spots.get(id);Object.assign(take,{v,city});return city;
+}
+export function compose(b,v,city,{growth=()=>1,after}){
+  const queue=[];
+  return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
+    for(const draw of queue)draw();
+    for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
+  }};
+}
+export const bloom=()=>{},glitter=bloom,heavens=bloom,openWater=()=>[],firmament=bloom,skyFor=bloom;
+// Headings are measured from the first floor axis toward the far side of the second.
+export function stage(b,v,city,c,{show},ground=()=>0){
+  const facing=(da,db)=>Math.atan2(-db,da),put=(name,draw,a,b,z,more)=>take.props.push({name,draw,a,b,z,...more});
+  return city.actors={facing,zoom:()=>1,sight:()=>[.49,0],props:{},wet:()=>false,person(){},walk(){},
+    thing:(name,draw,a,q,{angle=0,z,size=1,lift=0}={})=>show(a,q,()=>put(name,draw,a,q,(z??ground(a,q))+lift,{angle,size,alpha:b.state.alpha})),
+    print:(name,draw,x,y,k,{angle=0}={})=>{const p=point(x,y);if(p)put(name,draw,p[0],p[1],p[2]+p[4],{angle,size:k,right:p[3],alpha:b.state.alpha});}};
+}
+// ---- People ----------------------------------------------------------------
+export function coworker(b,x,y,id,t,more={}){const p=point(x,y);if(p)take.people.push({a:p[0],b:p[1],z:p[2],id,t,alpha:b.state.alpha,...more});}
+export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.chairs.push({a:p[0],b:p[1],z:p[2],heading,swivel});}
+
+// ---- Everything that this view leaves out ----------------------------------
+export const fury=()=>undefined,tower=bloom,evolution=bloom,sunport=bloom,wilds=bloom,tidehaven=bloom,colony=bloom,glowwood=bloom,metro=bloom,dystopia=bloom;
+export const hazeOf=()=>null,softStill=()=>null,stillArea={},stillFor=()=>null;
+
+// Runs the scene code for one moment and returns what it staged.
+export function record(draw){
+  marks=[];take={people:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
+  const done=take;take=null;return done;
+}
+export { panorama };
