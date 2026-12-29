@@ -99,7 +99,7 @@ Each run shares one queue and a cache keyed by world and event name. The default
 
 ## What is recorded
 
-New simulations with scheduled activities use `evoframe/3` or `evoframe/comparison-2`, like runs with natural disasters. Older formats remain readable. Each directed save has a versioned `direction` object with format `evoframe/direction-1`. One row per lane and completed turn after turn zero stores the journal, move, light, focus, props, source, animation seed and optional fallback reason. The importer recomputes state, validates the event list and turn fingerprint, and checks every instruction against the vocabulary. The fingerprint detects accidental mismatches. It is not an authenticity signature.
+New simulations with scheduled activities use `evoframe/3` or `evoframe/comparison-2`, like runs with natural disasters. Older formats remain readable. Each directed save has a versioned `direction` object with format `evoframe/direction-2`. Recordings with `evoframe/direction-1` open and save again by the event rules of that version. One row per lane and completed turn after turn zero stores the journal, move, light, focus, props, source, animation seed and optional fallback reason. The importer recomputes state, validates the event list and turn fingerprint, and checks every instruction against the vocabulary. The fingerprint detects accidental mismatches. It is not an authenticity signature.
 
 Replaying or seeking makes no model calls. A fresh inference run can vary. Identical recorded instructions and times are repeatable within the same renderer. Different canvas implementations, fonts or versions can rasterize differently. Before sharing, review the recorded scenario, model names, activities and decisions.
 
@@ -107,5 +107,5 @@ Replaying or seeking makes no model calls. A fresh inference run can vary. Ident
 
 1. Add an intent or phrase in `src/activities.js`. Use `src/director.js` for event priority, example matching and whitelisted primitives. Privileged closure and outage instructions are reserved for validated rules.
 2. Model props and place people in `web/scene-assets.js`. `officeSet`, `officeWalls` and `officeAir` stage the studio, `groupPose` and `outdoors` the other worlds. Poses belong in `web/motion.js`. Use the recorded seed and playback phase. Keep random draws separate from the evaluator.
-3. Test a winning decision, a rejected proposal, concurrent conditions, an invalid model response and the saved replay. Version changes that alter old simulations or invalidate old directions.
+3. Test a winning decision, a rejected proposal, concurrent conditions, an invalid model response and the saved replay. Version changes that alter old simulations or invalidate old directions. A new rule for events or their order needs a new format in `src/director.js` and a saved run of the old one in `test/recordings`.
 4. Run `npm run check`. The UI test runs when Chrome or Chromium is installed. With the optional canvas package run `node bin/check-scenes.js` for pixel comparisons and then `node bin/film.js examples/after-hours.json scenes.mp4 30 24 1440 810` to render the film.
