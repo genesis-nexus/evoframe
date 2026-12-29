@@ -58,7 +58,7 @@ test('the evaluator can reject a model proposal and still retain the evidence',(
 });
 test('termination and bounds prevent invalid or infinite runs',()=>{
   assert.throws(()=>validateSpec({world:'constructor'}));assert.throws(()=>validateSpec({world:['island']}));
-  assert.throws(()=>validateSpec({world:'office',steps:121}));
+  assert.throws(()=>validateSpec({world:'office',steps:2001}));assert.equal(validateSpec({world:'office',steps:121}).steps,121);
   assert.throws(()=>validateSpec({world:'wild',events:[{at:3,name:'a',effect:'javascript'}]}));
   assert.throws(()=>policy([0,0,0]));assert.throws(()=>policy([1,NaN,3]));
   assert.throws(()=>validateSpec({world:'city',design:{zones:['unexpected']}}));
