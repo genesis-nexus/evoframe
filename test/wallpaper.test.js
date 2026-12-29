@@ -42,3 +42,18 @@ test('the player hides its controls and loops in wallpaper mode',()=>{
   assert.match(app,/window\.evoframeWallpaper=\{/);
   assert.match(style,/\.wallpaper:not\(\.captions\) \.director\{display:none\}/);
 });
+
+test('the wallpaper keeps one camera and draws at full sharpness',async()=>{
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  // No cinema camera, no following and no breathing or shaking view.
+  assert.doesNotMatch(app,/if\(wallpaper\)\{\s*filmMode=true/);
+  assert.match(app,/follow:!wallpaper&&/);
+  assert.match(app,/steady:wallpaper/);
+  assert.match(app,/wallpaper\?8300000:3000000/);
+  const { drawFrame }=await import('../web/scene.js');
+  const run=simulate(located(parsePrompt(packs.wild.demo)));
+  const canvas=()=>{const calls=[];const ctx=new Proxy({getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),canvas:{width:1600,height:1000}},{get:(o,k)=>k in o?o[k]:(...a)=>{calls.push([k,a]);return new Proxy({},{get:()=>()=>{}});},set:()=>true});return {width:1600,height:1000,getContext:()=>ctx,calls};};
+  const views=[1.2,5.5,11.8].map(t=>{const c=canvas();try{drawFrame(c,run,t,{steady:true,clock:t*4.5});}catch{}return JSON.stringify(c.calls.find(([k])=>k==='setTransform')?.[1]);});
+  assert.ok(views[0]);
+  assert.equal(new Set(views).size,1);
+});

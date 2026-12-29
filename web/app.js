@@ -35,6 +35,8 @@ let generationSeconds=4.5, camera={scale:1};
 // Wallpaper mode plays a run full screen with no controls, again and again, for a desktop
 // background. It needs no network and no model, like any saved run.
 const wallpaper=document.body.dataset.mode==='wallpaper'||/^#wallpaper\b/.test(location.hash);
+// It keeps one high camera, like the player's opening view, and draws every figure sharp.
+const sharp={cap:260,hold:0};
 let restingUntil=0;
 // Figures step down in sharpness and refresh rate when drawing runs long, and back up
 // when there is time to spare. A paused view is always drawn in full.
@@ -61,7 +63,8 @@ function setPlaceholder(){
 }
 function size(){
   setPlaceholder();
-  const d=Math.min(2,devicePixelRatio||1,Math.sqrt(3000000/(innerWidth*innerHeight)));
+  // A wallpaper draws at the screen's own sharpness, up to about 4K worth of pixels.
+  const d=Math.min(2,devicePixelRatio||1,Math.sqrt((wallpaper?8300000:3000000)/(innerWidth*innerHeight)));
   canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d);dirty=true;
 }
 function draw(){
@@ -71,14 +74,14 @@ function draw(){
   const heightUnit=filmMode?690:low?700:compact?760:800,widthUnit=filmMode?986:compact?620:1060;
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live:playing&&grades[grade],budget,zoom,panX:dx,panY:dy});
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live:playing&&(wallpaper?sharp:grades[grade]),budget,zoom,panX:dx,panY:dy,steady:wallpaper});
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:!wallpaper&&compact&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&(wallpaper?sharp:grades[grade]),budget,steady:wallpaper});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
 }
@@ -535,7 +538,7 @@ if(replay){
   $('activeModel').textContent='Offline replay';
 }
 if(wallpaper){
-  filmMode=true;playing=true;
+  playing=true;
   $('stage').classList.add('movie','wallpaper');
   $('stage').classList.toggle('captions',/captions/.test(location.hash));
   // A host app pauses the wallpaper while the screen sleeps or is locked.

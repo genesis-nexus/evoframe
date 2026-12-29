@@ -86,7 +86,7 @@ export function drawLanes(run,time,settings){
   const grid=$('split');
   let camera;
   const mobile=innerWidth<=760&&innerHeight>570;
-  const d=Math.min(2,devicePixelRatio||1,Math.sqrt(2120000/(grid.clientHeight*grid.clientWidth||1)));
+  const d=Math.min(2,devicePixelRatio||1,Math.sqrt((settings.steady?8300000:2120000)/(grid.clientHeight*grid.clientWidth||1)));
   run.lanes.forEach((l,i)=>{
     const el=grid.children[i],canvas=el.querySelector('canvas');
     if(el.hidden)return;
