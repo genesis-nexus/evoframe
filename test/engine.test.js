@@ -44,6 +44,10 @@ test('periodic and delayed environmental effects are explicit',()=>{
   assert.deepEqual(dry.frames.slice(0,3),wet.frames.slice(0,3));
   assert.ok(dry.frames[3].state.stock<wet.frames[3].state.stock);
 });
+test('a prompt may call its people explorers or pioneers',()=>{
+  assert.equal(parsePrompt('30 explorers on Oria for 16 cycles.').people,30);
+  assert.equal(parsePrompt('12 pioneers on Mars for 9 sols.').people,12);
+});
 test('replay is stable after rounding initial and guided strategies',()=>{
   for(let n=0;n<100;n++){
     const g=[n,39,31];assert.deepEqual(policy(policy(g)),policy(g));

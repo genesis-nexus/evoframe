@@ -137,7 +137,9 @@ export function drawFrame(canvas,run,time,settings={}) {
   // While a place is being drawn, a still picture of it holds the view and then fades.
   if(v.blank||v.veil){
     const image=softStill(stillFor(world,env?.planet,isTower)),area=stillArea;
-    if(image){ctx.save();ctx.globalAlpha=v.blank?1:v.veil;ctx.imageSmoothingQuality='high';if(v.blank){const s=Math.max(2*w/area.w,2*h/area.h)*1.35;ctx.drawImage(image,-area.w*s/2,-area.h*s/2,area.w*s,area.h*s);b.rect(-w,-h,2*w,2*h,'#0a182866');}
+    if(image){ctx.save();ctx.globalAlpha=v.blank?1:v.veil;ctx.imageSmoothingQuality='high';if(v.blank){
+      // Its sky and its ground go on to the edges of a tall or a wide view.
+      const {width:x,height:y}=image,e=Math.ceil(y*.02),r=Math.round(y*.1);ctx.drawImage(image,0,r,x,e,-w,-h,2*w,h+1);ctx.drawImage(image,0,y-r-e,x,e,-w,0,2*w,h);}
       ctx.drawImage(image,area.x,area.y,area.w,area.h);if(night>.05){ctx.globalAlpha*=night*.62;b.rect(-w,-h,2*w,2*h,'#070d24');}ctx.restore();}
     else if(v.blank)b.rect(-w,-h,2*w,2*h,b.grad(0,-h,0,h,'#17304a','#0a1524'));
   }

@@ -122,7 +122,7 @@ const title=(effect,words)=>{
 export function parsePrompt(text,options={}) {
   const prompt=words(text,1500), q=prompt.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\b/g,m=>numbers[m]);
   const world=options.world||inferWorld(q), k=packs[world];
-  const pop=q.match(/\b(\d+)\s*(?:[- ]person\b|humans?|people|residents?|citizens?|robots?|traders?|commuters?|patients?|drivers?|settlers?|villagers?|workers?|farmers?|crew|employees?|engineers?|deer|creatures?|colonists?|astronauts?|islanders?|agents?|rabbits?|survivors?|staff|developers?|animals?)/);
+  const pop=q.match(/\b(\d+)\s*(?:[- ]person\b|humans?|people|residents?|citizens?|robots?|traders?|commuters?|patients?|drivers?|settlers?|villagers?|workers?|farmers?|crew|employees?|engineers?|deer|creatures?|colonists?|astronauts?|explorers?|pioneers?|islanders?|agents?|rabbits?|survivors?|staff|developers?|animals?)/);
   // “In month 6 for 4 months” tells how long an event lasts, not how long the run is.
   const span=q.replace(/((?:week|season|gen(?:eration)?|sol|day|month|year|round|cycle)\s*\d+),? (?:for|over) \d+ \w+/g,'$1');
   const steps=clamp(Number(options.steps||span.match(/(?:for|over|across|simulate|run) (\d+) (?:weeks?|seasons?|generations?|sols?|days?|months?|years?|rounds?|cycles?)/)?.[1]||span.replace(/\bevery \d+ generations?\b/g,'').match(/\b(\d+) generations?\b/)?.[1]||24),2,120);
