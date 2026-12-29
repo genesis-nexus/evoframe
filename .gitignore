@@ -6,3 +6,4 @@ dist/
 *.log
 runs/
 .DS_Store
+*-cache.json
