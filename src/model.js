@@ -1,5 +1,6 @@
 import { atTime } from './environment.js';
 import { hashText, validateSpec, policy } from './scenario.js';
+import { disasters } from './disasters.js';
 
 export function endpointURL(base) {
   const url=new URL(base);
@@ -12,12 +13,12 @@ export function endpointURL(base) {
 }
 const schema = `Turn the scenario into a small evolutionary simulation. Return ONLY a valid JSON object.
 Use this exact shape:
-{"world":"island","title":"Short original title","steps":24,"people":30,"stock":65,"health":65,"pressure":1,"goal":"balanced","events":[{"at":5,"effect":"storm","name":"Hurricane","force":1,"duration":1}],"policies":[[40,35,25],[30,50,20]]}
-Pick the closest world: island (village, food, resilience), office (staff, cash, morale), orbit (crew, oxygen, hull integrity) wild (deer, forage, habitat) or city (a programmable district map for other scenarios).
+{"world":"island","title":"Short original title","steps":24,"people":30,"stock":65,"health":65,"pressure":1,"goal":"balanced","events":[{"at":5,"effect":"hurricane","name":"Hurricane","force":1,"duration":2}],"policies":[[40,35,25],[30,50,20]]}
+Pick the closest world: island (village, food, resilience), office (staff, cash, morale), orbit (crew, oxygen, hull integrity), wild (deer, forage, habitat), metro (dense present-day megacity: commuters, transit, livability), dystopia (bleak future city: citizens, energy, hope), alien (settlers on an alien planet: biolight, harmony) or city (a programmable district map for other scenarios).
 For city only, also set "design":{"people":"Robots","stock":"Charge","health":"Uptime","unit":"Month","actions":["Charging","Repair","Assembly"],"rates":[1,1,1],"zones":["housing","solar","tower","factory","lab","park","clinic","depot","solar"]}.
 Rename the three stocks and actions to match the experiment. Choose 3 rates in [0.7,1.3] multiplying production, protection, expansion respectively. Choose exactly 9 zones in row-major order from housing, solar, tower, factory, lab, park, clinic, depot. Repeats allowed. Match the user's description.
 Steps 2..120, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
-Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress or boom. Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. Do not include predictions, secrets or executable text.`;
+Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress, boom, or a natural disaster: ${Object.keys(disasters).join(', ')}. A disaster usually lasts 1 to 5 generations. If disasters may strike at random, also set "surprises":"rare" or "often". Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. Do not include predictions, secrets or executable text.`;
 // Identical requests to the same endpoint and model reuse the first successful reply
 // for the rest of the session, so replaying or restarting a run costs no new calls.
 // Only the raw reply text is kept, in memory. API keys are never part of the cache.
@@ -75,8 +76,8 @@ export async function compileScenario(prompt,settings,signal){
 export async function suggest(run,settings,signal){
   const {spec,frames}=run, last=frames.at(-1);
   const body=JSON.stringify({scenario:spec.prompt,world:spec.world,design:spec.design,goal:spec.goal,state:last.state,
-    environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),
+    environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),surprises:spec.surprises,
     lastWinner:last.candidates[0]?.genes});
-  const instruction='Propose one strategy. Return only {"weights":[40,35,25]} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. The simulated world evaluates it independently.';
+  const instruction='Propose one strategy. Return only {"weights":[40,35,25]} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. Protection and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold. The simulated world evaluates it independently.';
   return request(settings,instruction,body,signal,reply=>policy(reply.weights));
 }

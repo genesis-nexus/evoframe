@@ -1,6 +1,6 @@
 import { clamp } from '../src/scenario.js';
 import { cast,dress } from './cast.js';
-import { reset,paint,redraw,occluder,daylight,detail,PER_METRE } from './raster.js';
+import { aim,reset,paint,redraw,occluder,daylight,detail,PER_METRE } from './raster.js';
 import { skeleton,figure,chairMesh } from './body.js';
 import { STRIDE,stand,walk,wave,talkStanding,sit,deskPose,meetingPose,expression,blend } from './motion.js';
 
@@ -43,17 +43,17 @@ function slot(b,t,key,still=false,name){
   return s;
 }
 // An empty chair. `block` lists scenery that may stand in front of it.
-export function chair(b,x,y,heading,{swivel=0,block=[],light=daylight}={}){
-  b.at(x,y,1,()=>{
+export function chair(b,x,y,heading,{swivel=0,block=[],light=daylight,size=1,sight}={}){
+  b.at(x,y,size,()=>{
     const store=slot(b,0,b.live&&['chair',heading,swivel,block.join(),light.key[0].toFixed(2)].join('|'),true);
     if(hidden(b)){if(store)store.key=null;return;}
     if(store?.fresh)return redraw(b.ctx,store);
     if(store)store.cap=b.live?.cap;
-    reset();block.forEach(occluder);chairMesh(levelOf(b),swivel,0,heading);paint(b.ctx,light,store||undefined);
+    if(sight)aim(...sight);reset();block.forEach(occluder);chairMesh(levelOf(b),swivel,0,heading);paint(b.ctx,light,store||undefined);if(sight)aim();
   });
 }
 export function coworker(b,x,y,index,t,options={}){
-  const {size=1,mood=73,coat,hat=false,outfit,heading=0,seat=false,block=[],light=daylight,prop,shadow,action,carry,moment,share}=options;
+  const {size=1,mood=73,coat,hat=false,outfit,heading=0,seat=false,block=[],light=daylight,prop,shadow,action,carry,moment,share,sight}=options;
   const id=((index%cast.length)+cast.length)%cast.length;
   b.at(x,y,size,()=>{
     const store=slot(b,t,(b.live||share)&&[id,size,mood.toFixed(1),coat,hat,outfit,action,carry,moment?.name,prop?.kind,block.join(),light.key[0].toFixed(2)].join('|'),false,share);
@@ -67,17 +67,19 @@ export function coworker(b,x,y,index,t,options={}){
     }
     // Eyes and mouth grow a little when a face covers only a few pixels.
     kit.mood.scale=level===0?1.45:level===1?1.22:1;
-    reset();block.forEach(occluder);
+    if(sight)aim(...sight);reset();block.forEach(occluder);
     if(seat)chairMesh(level,pose.swivel||0,pose.recline||0,heading);
     const sk=skeleton(pose,kit.look,heading),held=prop||(carry?{kind:carry,hand:carry==='laptop'?0:1}:null);
     if(held?.kind==='mug'&&pose.tilt)held.up=[-.55*pose.tilt,0,1];
     figure(kit,sk,level,{hat,prop:held});
-    paint(b.ctx,shadow===undefined?light:{...light,shadow},store||undefined);
+    paint(b.ctx,shadow===undefined?light:{...light,shadow},store||undefined);if(sight)aim();
   });
 }
 // People in the open worlds. The direction is 1 for left and -1 for right, unless
 // the caller supplies a heading. A size of 1 stands about 17 drawing units tall.
 export const STATURE=.226;
+// Gait cycles over a distance in drawing units, for a figure drawn at this size.
+export const strides=(distance,size)=>distance/(size*PER_METRE*STRIDE);
 export function passerby(b,x,y,s,t,coat,hat,dir=1,index=10,more={}){
   const id=((index*5+3)%cast.length+cast.length)%cast.length,heading=more.heading??(dir>0?Math.PI+.35:-.35);
   coworker(b,x,y,id,t,{action:'walk',phase:t*.9,outfit:'village',coat,hat,size:s*STATURE,heading,light:b.sun||daylight,...more});

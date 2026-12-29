@@ -12,8 +12,8 @@ function rowsFrom(source) {
 }
 export function importRun(source,metric) {
   const data=rowsFrom(source);
-  if(data?.format==='evoframe/comparison-1')return compare(data.spec,data.lanes);
-  if(data?.format===VERSION||data?.format==='evoframe/2')return simulate(data.spec,data.proposals);
+  if(['evoframe/comparison-1','evoframe/comparison-2'].includes(data?.format))return compare(data.spec,data.lanes);
+  if([VERSION,'evoframe/2','evoframe/3'].includes(data?.format))return simulate(data.spec,data.proposals);
   const rows=Array.isArray(data)?data:data?.format==='evoframe/trace-1'?data.trace:data?.traces||(data?.child_id?[data]:null);
   if(!Array.isArray(rows)||!rows.length||rows.length>10000)throw Error('Expected 1–10,000 OpenEvolve traces.');
   // Whitelist only lineage and finite numeric observations. Never keep prompts, code or artifacts.

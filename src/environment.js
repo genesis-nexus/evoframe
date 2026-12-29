@@ -1,3 +1,4 @@
+import { localize } from './disasters.js';
 // A stylized time-lapse calendar, not an astronomical or meteorological forecast.
 // The fourth tuple value is the locality's offset in the four-part annual cycle.
 export const planets={
@@ -7,7 +8,8 @@ export const planets={
     kyoto:['Kyoto','Japan','blossom',0],
     tromso:['Tromsø','Norway','polar',0],
     queenstown:['Queenstown','New Zealand','temperate',2],
-    atacama:['Atacama','Chile','arid',2]}},
+    atacama:['Atacama','Chile','arid',2],
+    tokyo:['Tokyo Bay','Japan','temperate',0]}},
   mars:{name:'Mars',hours:4,cost:2.4,sites:{
     gale:['Gale Crater','Equatorial basin','rust',0],
     valles:['Valles Marineris','Canyon','arid',2],
@@ -17,8 +19,17 @@ export const planets={
     aphrodite:['Aphrodite Terra','High winds','sulfur',0]}},
   moon:{name:'Moon',hours:2,cost:3.5,sites:{
     tranquility:['Sea of Tranquility','Lunar plain','lunar',0],
-    shackleton:['Shackleton Crater','Polar outpost','ice',0]}}
+    shackleton:['Shackleton Crater','Polar outpost','ice',0]}},
+  oria:{name:'Oria',hours:3,cost:.8,sites:{
+    glassfen:['Glass Fen','Glowing wetland','glow',0],
+    twinmesa:['Twin Sun Mesa','High plateau','glow',1],
+    umbra:['Umbra Shelf','Frozen night side','ice',0]}},
+  future:{name:'Earth 2149',hours:4,cost:1.1,sites:{
+    ashport:['Ashport','Drowned coast','smog',0],
+    domenine:['Dome Nine','Dead interior','arid',2]}}
 };
+// Where a world plays when its brief names no place.
+const home={orbit:['mars'],alien:['oria'],dystopia:['future'],metro:['earth','tokyo']};
 const regions={
   temperate:[['Spring','Summer','Autumn','Winter'],[2,3,0,-5]],
   blossom:[['Spring','Summer','Autumn','Winter'],[3,1,1,-3]],
@@ -29,7 +40,9 @@ const regions={
   ice:[['Thaw','Sunlit ice','Refreeze','Deep frost'],[-1,0,-4,-6]],
   cloud:[['Clear skies','Solar high','High winds','Cloudfall'],[1,0,-2,-4]],
   sulfur:[['Haze','Solar high','Turbulence','Acid mist'],[0,-2,-4,-5]],
-  lunar:[['First quarter','Full Earth','Last quarter','New Earth'],[-2,1,-2,-4]]
+  lunar:[['First quarter','Full Earth','Last quarter','New Earth'],[-2,1,-2,-4]],
+  glow:[['First light','Twin noon','Spore drift','Long dusk'],[2,0,-2,-3]],
+  smog:[['Grey spring','Heat dome','Acid season','Black winter'],[1,-2,-3,-3]]
 };
 export function normalizePlace(raw={}){
   const planet=raw.planet??'earth';
@@ -44,8 +57,8 @@ export function normalizePlace(raw={}){
 export function seasonNames(p){return regions[planets[p.planet].sites[p.location][2]][0];}
 export function placeFromPrompt(spec){
   const text=String(spec?.prompt??'').toLowerCase();
-  let planet=spec?.world==='orbit'?'mars':'earth',location;
-  for(const [key,p] of Object.entries(planets))if(new RegExp('\\b'+p.name+'\\b','i').test(text))planet=key;
+  let [planet,location]=home[spec?.world]||['earth'];
+  for(const [key,p] of Object.entries(planets))if(new RegExp('\\b'+p.name+'\\b','i').test(text)&&planet!==key){planet=key;location=undefined;}
   for(const [name,p] of Object.entries(planets))for(const [id,[label]] of Object.entries(p.sites)){
     if(text.includes(label.toLowerCase())||id!=='gale'&&new RegExp('\\b'+id+'\\b').test(text)){planet=name;location=id;}
   }
@@ -72,7 +85,7 @@ export function atTime(place,time){
   const night=Math.min(1,Math.max(0,(.28-light)*1.86));
   const dusk=Math.max(0,1-Math.abs(light)/.56);
   const snow=region==='ice'||region==='polar'&&season!==1||(['blossom','temperate'].includes(region)&&season===3);
-  const rain=region==='tropical'&&(season===1||season===3);
+  const rain=region==='tropical'&&(season===1||season===3)||region==='smog'&&season===2;
   const dust=(region==='rust'||region==='arid'||region==='sulfur')&&season===2;
   const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
   const phase=night>.73?'Night':dusk>.15?(hour<12?'Dawn':'Dusk'):'Day';
@@ -80,5 +93,6 @@ export function atTime(place,time){
   return {...place,name,area,region,season,seasonName:names[season],hour,night,dusk,snow,rain,dust,clock,phase,shift};
 }
 export function located(spec,place){
-  return {...spec,environment:normalizePlace(place??spec.environment??placeFromPrompt(spec))};
+  const environment=normalizePlace(place??spec.environment??placeFromPrompt(spec));
+  return {...spec,...(spec?.events?{events:spec.events.map(e=>localize(e,environment.planet))}:{}),environment};
 }

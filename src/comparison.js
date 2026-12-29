@@ -1,5 +1,5 @@
 import { packFor, policy, validateSpec } from './scenario.js';
-import { advance, begin, simulate } from './engine.js';
+import { advance, begin, conditions, hasDisasters, simulate } from './engine.js';
 import { located } from './environment.js';
 import { suggest } from './model.js';
 
@@ -44,7 +44,7 @@ export function compare(input,items=[{controller:'growth'},{controller:'resilien
   const lanes=items.map(v=>lane(spec,v));
   // A collapsed branch stays visible at zero while the other branches continue.
   const longest=lanes.reduce((a,b)=>a.frames.length>=b.frames.length?a:b);
-  return {format:'evoframe/comparison-1',spec,lanes,frames:longest.frames};
+  return {format:hasDisasters(spec)?'evoframe/comparison-2':'evoframe/comparison-1',spec,lanes,frames:longest.frames};
 }
 export function laneFrame(lane,t){
   return lane.frames[Math.min(Math.floor(t),lane.frames.length-1)];
@@ -54,7 +54,7 @@ export function compareStory(result,t) {
   const f=lanes.map(l=>laneFrame(l,t));
   const unit=({office:'employees',orbit:'crew members',wild:'deer'})[spec.world]||k.people.toLowerCase();
   if(t<1)return 'Same starting conditions · '+spec.people+' '+unit+' · '+Math.round(spec.stock)+'% '+k.stock.toLowerCase();
-  const event=spec.events.find(e=>e.at===Math.floor(t));
+  const now=Math.floor(t),event=(spec.surprises?conditions(spec,now).events:spec.events).find(e=>e.at===now);
   const sorted=f.map(({state},i)=>({i,...state})).sort((a,b)=>b.people-a.people);
   const a=sorted[0],b=sorted.at(-1);
   const delta=a.people-b.people;

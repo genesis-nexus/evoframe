@@ -54,7 +54,17 @@ All candidates see the same climate, event intensities and draw for stochastic p
 
 Losses below 34 supply points and 36 health points carry additional penalties of 0.85 and 0.8 per point respectively. Each backlog unit costs 0.12. Expansion earns up to 1.4. Extinction costs 100. Scores are rounded to two decimals. A stable sort resolves equal scores by proposal order. These are explicit design choices for an illustrative model. None is a measured economic or ecological parameter.
 
-The six scheduled effects are shortage, storm, aid, freeze, stress and boom. A freeze caps positive population changes. A storm damages resources and health, reduced by prior resilience and current protection. The start generation is inclusive and duration defaults to one. Overlapping intensities of the same type are capped at three.
+Three worlds add a rule of their own. In the megacity, transit below 46 points crowds the trains and costs livability. In the future city, reactors supply energy and also thicken the smog, which costs hope. On the alien world, the light harvest grows with harmony, and heavy harvests lower it.
+
+The six general effects are shortage, storm, aid, freeze, stress and boom. A freeze caps positive population changes. A storm damages resources and health, reduced by prior resilience and current protection. The start generation is inclusive and duration defaults to one. Overlapping intensities of the same type are capped at three.
+
+## Natural disasters
+
+`src/disasters.js` lists ten more effects with their cost per generation: supply points, health points, the share of the population and building progress. `damage` multiplies each cost by the event's force, by the exposure of the world and by `1 - helps × readiness`. Readiness runs from 0 to 1. For floods, wind, fire, quakes and meteors it is the same shield that softens a storm. For drought, heat and cold it is `clamp(stock / 125 + 0.2 × production effort, 0, 0.85) / 0.85`. A wildfire counts 1.35 times while a drought or heatwave is active. After its first generation an earthquake keeps 0.35 of its force.
+
+`localize` runs when a scenario gets its place. It renames a disaster for the planet or replaces it with one that can happen there. `spec.surprises` is `rare` or `often`. `surprises(spec)` then draws at most one disaster per generation from its own seeded stream, with weights for the region and season, and keeps it apart from other disasters. `conditions` merges scheduled events and surprises, so every candidate and every lane faces the same ones.
+
+Recipes with a disaster or with surprises use `evoframe/3` and `evoframe/comparison-2`. Older players reject them instead of replaying them with other rules. Recipes without them keep their format and their results.
 
 ## Extension points
 
@@ -62,9 +72,18 @@ The six scheduled effects are shortage, storm, aid, freeze, stress and boom. A f
 - `src/environment.js` defines site presets, local time and seasonal offsets. `web/atmosphere.js` translates them into light, precipitation and palette.
 - `src/comparison.js` supplies the matched experiments. `web/studio.js` handles the picker and comparison views. `bin/split-film.js` renders an offline film with the same data.
 - `src/engine.js` evaluates candidates and stores the lineage, counterfactual states and selected state. The archived policy IDs link back to candidate rows.
-- `web/scene.js` chooses a shot and interpolates world state. `web/art.js`, `web/valley.js` and `web/worlds.js` contain the projection, geometry and moving actors. The renderer only reads run data.
+- `web/scene.js` chooses a shot, interpolates world state and hands the frame to one place. The renderer only reads run data.
+- `web/architect.js` models, lights and shades everything that stands still: sun shadows from two shadow maps, sky light from a map of heights, reflections, fog, and lamps for rooms. It keeps separate pictures for daylight, moonlight and lamps. A camera is either parallel or a panorama with an eye, a horizon and a direction.
+- `web/bakery.js` turns the plan of a place into pictures, object by object. A place registers its layout with `plan(name, make)`. `make` receives plain data and returns the ground, the objects with their floor areas, the camera and the light.
+- `web/crew.js` runs the same plans in a worker. The built player starts the worker from its own script, up to the mark that `bin/inline.js` sets before the page's own module. Without a worker the page does this work in small steps within a time budget. Films and tests pass no budget and always get finished pictures in the page's thread.
+- `web/cityscape.js` keeps the pictures of up to four places, sorts them with everything that moves, and shows the last season until the next one is ready.
+- `web/climate.js` maps every site and season to light, sky, fog and ground colors. `web/landscape.js` builds ground, water, woods and skies from them. `web/outskirts.js` and `web/harbor.js` continue a town to the horizon. `web/stage.js` moves people and vehicles, and draws people from the angle at which the camera sees them.
+- `web/tidehaven.js`, `web/wilds.js`, `web/colony.js`, `web/glowwood.js`, `web/metro.js`, `web/sunport.js`, `web/dystopia.js`, `web/workplace.js`, `web/tower.js` and `web/evolution.js` each hold one place.
+- `web/fury.js` draws the moving side of a disaster: funnel, rain, lightning, snow, fire, tremors, impacts and the marks they leave. Scenes call its hooks through `v.fury`. The still side belongs to `climateOf(pal, env)`. An `env.hazard` changes light, air, colors and water, and gives the look a key of its own, so a flooded or dried-out place is baked like another season. `picture()` cuts objects off at the height of flood water and shows the water on the ground. The player prepares the next look in the worker up to three generations ahead and fades between looks.
+- `web/hazards.js` is the panel. It computes the run again with the changed events and adds a sentence for each to the brief.
+- `web/atlas.js` holds the places of the world map, paints its globes and plays the journeys. A new place needs an entry in `places` with a position for wide and for tall screens, and a still picture from `bin/previews.js`.
 - `src/trace.js` imports recorded experiments. It requires a finite metric shared across child observations and ignores untrusted source code. The importer keeps the first 100 finite metrics per observation.
-- `bin/inline.js` bundles the app's small acyclic module graph. It supports named imports from local modules and named exports. Preserve that convention or replace it with a standard build tool before introducing more complex module syntax.
+- `bin/inline.js` bundles the app's small acyclic module graph. It supports named imports from local modules and named exports, one name per line. Preserve that convention or replace it with a standard build tool before introducing more complex module syntax.
 
 For a custom district experiment, copy [city.json](../examples/city.json). Change the three metric names, action names, unit and rates under `spec.design`. Rates from 0.7 to 1.3 multiply production, protection and expansion effectiveness. Place nine zones in row-major order using housing, tower, clinic, factory, lab, solar, depot or park. Zones set appearance. Policy rates, starting state and shocks determine outcomes. A fundamentally different set of causal rules needs a new evaluator.
 
