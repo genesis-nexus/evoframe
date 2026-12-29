@@ -7,6 +7,8 @@ import { randomFrom } from './scenario.js';
 export const ROSTER_VERSION = 'evoframe/roster-1';
 export const DESK_COUNT = 12;
 const NAMES = ['Amaya','Bimal','Chathuri','Dinuk','Eshani','Farhan','Gayani','Hasitha','Ishara','Janith','Kavindi','Lahiru','Malsha','Nuwan','Oshadi','Pradeep'];
+// Later hires take names nobody on the roster has used yet, so a name never returns.
+const HIRE_NAMES = ['Qadir','Rashmi','Sahan','Tharushi','Udara','Vihanga','Wasana','Yohan','Zainab','Achala','Buddhika','Chamodi'];
 const ROLES = ['Backend engineer','Frontend engineer','QA engineer','Designer','Data engineer','DevOps engineer','Product analyst','Mobile engineer'];
 
 function freeze(x) {
@@ -56,6 +58,18 @@ export function depart(roster, id, {week = roster.week, reason = 'resigned'} = {
   return freeze({...roster, week,
     people: roster.people.map(p => p.id === id ? {...p, active: false, desk: null, left: week} : p),
     events: [...roster.events, event]});
+}
+
+// A hire takes the lowest free desk and a new stable ID. IDs and names are never reused.
+export function hire(roster, {week = roster.week, role} = {}) {
+  if (!Number.isSafeInteger(week) || week < roster.week) throw Error('A hire cannot happen before week ' + roster.week + '.');
+  const desk = freeDesks(roster).find(d => d !== 'D01');
+  if (!desk) throw Error('Every desk is taken.');
+  const n = Math.max(0, ...roster.people.filter(p => p.id.startsWith('E')).map(p => +p.id.slice(1))) + 1;
+  const used = new Set(roster.people.map(p => p.name));
+  const name = [...NAMES, ...HIRE_NAMES].find(x => !used.has(x)) ?? 'Hire ' + n;
+  const id = 'E' + n, who = {id, name, role: role ?? ROLES[(n - 1) % ROLES.length], manager: 'M1', desk, active: true, joined: week, left: null};
+  return freeze({...roster, week, people: [...roster.people, who], events: [...roster.events, {type: 'hire', id, week, desk}]});
 }
 
 // Throws when a snapshot breaks the roster's invariants.

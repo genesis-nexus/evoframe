@@ -61,6 +61,6 @@ test('invalid departures fail explicitly', () => {
 
 test('the roster stays opt-in: no player, engine or recipe code reads it', () => {
   for (const dir of ['src', 'web', 'bin', 'lab'])
-    for (const f of readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'roster.js'))
-      assert.ok(!readFileSync(dir + '/' + f, 'utf8').includes('roster.js'), dir + '/' + f + ' imports the roster');
+    for (const f of readdirSync(dir).filter(f => f.endsWith('.js') && !f.startsWith('roster')))
+      assert.ok(!readFileSync(dir + '/' + f, 'utf8').match(/roster(-timeline)?\.js/), dir + '/' + f + ' imports the roster');
 });
