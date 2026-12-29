@@ -19,6 +19,8 @@
       <div class="sep"></div>
       <button id="browse" class="flat" title="Scenarios" aria-label="Scenarios"><i data-icon="grid"></i><span>Scenarios</span><i data-icon="chevron"></i></button>
       <button id="compare" class="flat" title="Compare strategies or models" aria-label="Compare"><i data-icon="split"></i><span>Compare</span></button>
+      <button id="hazards" class="flat" title="Natural disasters (D)" aria-label="Natural disasters"><i data-icon="hazard"></i><span>Disasters</span></button>
+      <button id="openMap" class="flat" title="World map (M)" aria-label="World map"><i data-icon="map"></i><span>Map</span></button>
     </div>
     <div class="group right">
       <button id="connection" class="glass long" aria-label="Model settings" title="Model settings"><i data-icon="cpu"></i><span id="activeModel">Local engine</span><i data-icon="chevron"></i></button>
@@ -69,6 +71,14 @@
   </section>
   <button id="moviePlay" class="glass circle" aria-label="Play movie"></button>
   <button id="exit" class="glass circle" aria-label="Exit cinema mode" title="Exit cinema mode"><i data-icon="collapse"></i></button>
+  <section id="atlas" aria-label="World map" hidden>
+    <canvas aria-hidden="true"></canvas>
+    <div class="labels"></div>
+    <div class="mapHead"><h2>World map</h2><p>Choose a place to travel there</p></div>
+    <button class="closeMap glass circle mapTools" type="button" aria-label="Close map" title="Close map (Esc)"><i data-icon="x"></i></button>
+    <div class="mapTools mapZoom glass"><button class="closer" type="button" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button><button class="farther" type="button" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button></div>
+    <span class="unseen" role="status"></span>
+  </section>
   <div id="toast" role="status" hidden></div>
   <input type="file" id="file" accept=".json,.jsonl,.ndjson" hidden>
   <dialog id="panel" aria-labelledby="dialogTitle">
@@ -77,6 +87,7 @@
   </dialog>
 </main>
 <!--EVOFRAME_REPLAY-->
-<script type="module">/*APP_SCRIPT*/</script>
+<script type="application/json" id="previews">/*APP_PREVIEWS*/</script>
+<script type="module" id="engine">/*APP_SCRIPT*/</script>
 </body>
 </html>

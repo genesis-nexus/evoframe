@@ -4,7 +4,11 @@
 export const PER_METRE=50;
 // Meshes and shading simplify as figures shrink. Scale is in pixels per metre.
 export const detail=scale=>scale<34?0:scale<142?1:2;
-const SIN=.49,COS=Math.sqrt(1-SIN*SIN),SS=2;
+const SS=2,RISE=Math.sqrt(1-.49*.49);
+let SIN=.49,COS=RISE,right=[Math.SQRT1_2,-Math.SQRT1_2],front=[Math.SQRT1_2,Math.SQRT1_2];
+// Turns the camera for the figures that follow. `sin` is the sine of its pitch and `yaw`
+// the direction of the eye around the scene. Without arguments it returns to the map view.
+export function aim(sin=.49,yaw=Math.PI/4){SIN=sin;COS=Math.sqrt(1-sin*sin);const c=Math.cos(yaw),s=Math.sin(yaw);right=[c,-s];front=[s,c];}
 
 // Colors are lit in linear light. A square root is close to the display curve.
 export function linear(hex,k=1){
@@ -98,10 +102,10 @@ export function stamp(part,at,frame,size=1,flip=1){
 // oversized normal keeps them out of the figure's own bounds.
 export function occluder([a0,a1,b0,b1,z0,z1]){
   room(8,12);
-  const k=1/PER_METRE,base=nv;
+  const k=Math.SQRT2/PER_METRE,base=nv;
   for(const z of [z0,z1])for(const [a,b] of [[a0,b0],[a1,b0],[a1,b1],[a0,b1]]){
     const i=nv++*3;
-    P[i]=(a-b)*k;P[i+1]=-(a+b)*k;P[i+2]=z/(PER_METRE*COS);N[i+2]=2;
+    P[i]=(a*right[0]+b*right[1])*k;P[i+1]=-(a*front[0]+b*front[1])*k;P[i+2]=z/(PER_METRE*RISE);N[i+2]=2;
   }
   for(const [a,b,c,d] of [[4,5,6,7],[3,2,6,7],[1,2,6,5]])for(const t of [[a,b,c],[a,c,d]]){
     for(let j=0;j<3;j++)I[nt*3+j]=base+t[j];

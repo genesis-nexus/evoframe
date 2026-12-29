@@ -9,13 +9,11 @@ import { atTime } from '../src/environment.js';
 import { clamp } from '../src/scenario.js';
 import { drawFrame } from '../web/scene.js';
 import { brushes } from '../web/art.js';
-import { palette } from '../web/atmosphere.js';
-import { district,insignia,schemes } from '../web/district.js';
-import { tower } from '../web/tower.js';
+import { insignia,schemes } from '../web/district.js';
 
 const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas');
 const [dest='office.mp4',when='0']=process.argv.slice(2);
-const w=1600,h=900,screen=createCanvas(w,h),c=screen.getContext('2d');
+const w=1600,h=900,screen=createCanvas(w,h),facade=createCanvas(464,594),c=screen.getContext('2d');
 const source=officeComparison(),fps=24;
 const white='#f0f6ff',muted='#b2cadc',ink='#030c19';
 const cuts=[0,4.75,9.5,13.5,17.75,22,27.5];
@@ -31,7 +29,7 @@ function view(j,t,clock){
   const old=run.frames[Math.max(0,frame.t-1)].state;
   const amount=smooth(clamp((t-frame.t)*2.2,0,1));
   const state={...frame.state,people:old.people+(frame.state.people-old.people)*amount};
-  return {run,frame,t:clock,state,env,night:env.night,pal:palette(env),lane:j,seed:run.spec.seed,start:run.spec.people};
+  return {run,frame,t:clock,state,env,night:env.night,lane:j,seed:run.spec.seed,start:run.spec.people};
 }
 function header(b,index,clock){
   b.rect(0,0,w,95,b.grad(0,0,0,95,'#020b17ef','#020b1700'));
@@ -45,14 +43,11 @@ function header(b,index,clock){
   b.line([[76,73],[x,73]],'#c5e6ff',1.65);b.glow(x,73,29,21,'#4098ff');b.oval(x,73,5,5,'#edfcff');
 }
 function exterior(b,index,clock,opening){
-  const frame=view(0,index,clock);
-  c.save();c.translate(800,485);c.scale(.94,.94);
-  district(b,frame,860,575,true);c.restore();
   for(let i=0;i<3;i++){
     const v=view(i,index,clock),color=schemes[i][0];
     const x=324+i*476;
-    c.save();c.translate(x,474);c.scale(.761,.761);
-    tower(b,v,370,390,false);c.restore();
+    drawFrame(facade,v.run,index,{lane:i,officeView:'tower',clock,center:.6,static:true});
+    c.drawImage(facade,x-232,96,464,594);
     insignia(b,x-105,724,.83,i);
     text(v.run.name.toUpperCase(),x+21,732,21,color,'center','mono');
     text(v.frame.state.people,x,807,72,color);
@@ -64,7 +59,7 @@ function exterior(b,index,clock,opening){
 }
 function interior(b,index,clock,lane,x,y,zoom,headline){
   const v=view(lane,index,clock);
-  drawFrame(screen,v.run,index,{lane,clock,center:.55,widthUnit:960,heightUnit:724,zoom,panX:x,panY:y});
+  drawFrame(screen,v.run,index,{lane,clock,center:.5,widthUnit:960,heightUnit:724,zoom,panX:x,panY:y});
   const key=schemes[lane][0];
   b.rect(0,0,w,190,b.grad(0,0,0,190,'#020a18fe','#020a18c1','#020a1800'));
   b.rect(0,634,w,266,b.grad(0,634,0,900,'#030c1900','#030c19cb','#030c19'));

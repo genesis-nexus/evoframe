@@ -186,6 +186,8 @@ export function dress(index,coat,outfit){
   if(outfit==='village')Object.assign(look,{top:look.top==='tee'||index%3===0?'shirt':'tunic',legs:['#5a4636','#46505a','#6a5a44','#3d4a44'][index%4],shoes:'#4a3226',extras:[],under:'#efe3cb'});
   if(outfit==='street')look.extras=(look.extras||[]).filter(e=>e==='glasses');
   if(outfit==='suit')Object.assign(look,{top:'suit',accent:look.color,color:'#dfe3ea',legs:'#d3d8e0',shoes:'#59636f',extras:['helmet'],gloves:true});
+  if(outfit==='guard')Object.assign(look,{top:'tunic',color:'#262b36',legs:'#191c24',shoes:'#0f1116',extras:['helmet'],gloves:true,helmet:'#2a303c',visor:'#ff4a3d'});
+  if(outfit==='worn')Object.assign(look,{top:look.top==='blazer'||look.top==='tee'?'hoodie':look.top,legs:['#2f3138','#3a3530','#2b3036'][index%3],shoes:'#262322',extras:(look.extras||[]).filter(e=>e==='glasses')});
   const mood={lid:1,look:[0,0],smile:0,open:0,frown:0,brow:0,scale:1};
   const cloth=(c,paint,more)=>material(c,1,{paint,...more});
   const m={
@@ -208,7 +210,7 @@ export function dress(index,coat,outfit){
     frame:material('#23262f',0,{gloss:.8}),
     gold:material('#e2b45a',0,{gloss:1}),phones:material('#2b313d',0,{gloss:.6}),pad:material('#68788a',0,{gloss:.3}),
     lanyard:cloth('#e36a45',null),badge:material('#f4f3ec',0,{gloss:.3}),
-    helmet:material('#eef1f5',0,{gloss:.8}),visor:material('#d98a35',0,{gloss:2.4,paint:(a,b,c,tone)=>lerp(tone,[.05,.07,.16],step(.04,-.06,b))}),
+    helmet:material(look.helmet||'#eef1f5',0,{gloss:.8}),visor:material(look.visor||'#d98a35',0,{gloss:2.4,paint:(a,b,c,tone)=>lerp(tone,[.05,.07,.16],step(.04,-.06,b))}),
     pack:cloth('#aeb8c4',weave(16,.12)),
     straw:cloth('#d9b066',(a,b,c,tone)=>dim(tone,.9+.24*Math.sin(b*420)*.5+.3*grain(a*30,b*60)),{two:true}),band:cloth('#8a4030',null)
   };

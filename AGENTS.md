@@ -1,6 +1,6 @@
 # Working on Evoframe
 
-Evoframe is a local-first simulation engine with a live isometric player. Preserve the ability to run an example and replay it offline from a fresh checkout.
+Evoframe is a local-first simulation engine with a live 3D player. Preserve the ability to run an example and replay it offline from a fresh checkout.
 
 ## Start a change
 
@@ -16,10 +16,15 @@ Evoframe is a local-first simulation engine with a live isometric player. Preser
 | --- | --- | --- |
 | Parse prompts, validate specs, set the calendar | `src/scenario.js`, `src/environment.js` | `test/engine.test.js`, `test/comparison.test.js` |
 | Compute state and compare strategies | `src/engine.js`, `src/comparison.js`, `src/demos.js` | Fixed-seed runs and `examples/three-bosses.json` |
+| Change natural disasters | `src/disasters.js` holds costs, odds and names, `web/climate.js` the look of each, `web/fury.js` what moves, `web/hazards.js` the panel | `test/disasters.test.js`, `node bin/check-scenes.js disasters`, then the start and end of one in the built player |
 | Load recipes and OpenEvolve traces | `src/trace.js` | `test/import.test.js` and saved examples |
-| Render an office | `web/scene.js`, `web/district.js`, `web/tower.js`, `web/workplace.js`, `web/people.js` | `test/office-view.test.js` and the built office player |
+| Render an office | `web/workplace.js` is the floor, `web/tower.js` the building, `web/harbor.js` the town around both, `web/furniture.js` the pieces | `test/office-view.test.js` and the built office player |
 | Draw or animate people | `web/people.js` places them, `web/cast.js` holds looks and habits, `web/motion.js` poses, `web/body.js` the skeleton and meshes, `web/raster.js` the lighting | `test/people.test.js`, then a close-up in the built office player |
-| Edit playback controls or other worlds | `web/app.js`, `web/studio.js`, `web/style.css`, `web/valley.js`, `web/worlds.js` | Desktop and narrow-screen playback |
+| Edit playback controls | `web/app.js`, `web/studio.js`, `web/style.css` | Desktop and narrow-screen playback |
+| Change a landscape | `web/tidehaven.js`, `web/wilds.js`, `web/colony.js`, `web/glowwood.js` lay it out, `web/climate.js` holds the light, colors and sky of every site and season, `web/landscape.js` the ground, water and trees, `web/habitat.js` the domes and vehicles, `web/stage.js` moves people and things | `test/worlds.test.js`, then day, night, two seasons, and high and low states in the built player |
+| Change a city | `web/metro.js`, `web/sunport.js`, `web/dystopia.js` lay it out, `web/outskirts.js` continues it to the horizon, `web/blocks.js` and `web/ruins.js` hold the parts | The same checks |
+| Change light, pictures or drawing order | `web/architect.js` models, lights and shades, `web/bakery.js` turns a plan into pictures, `web/crew.js` runs that in a worker, `web/cityscape.js` keeps the pictures and orders the frame | `test/worlds.test.js`, `bin/check-scenes.js`, and frame times in the built player |
+| Change the world map or the stills | `web/atlas.js`, `web/previews.js`, `bin/previews.js` | `test/worlds.test.js`, then a journey there and back on a wide and a narrow screen |
 | Work on a model or assistant | `src/model.js`, `src/companion.js`, `bin/mcp.js`, `web/chat.js` | `test/model.test.js` and `test/companion.test.js` |
 | Explore constrained local decisions | `lab/quarter.js`, `lab/signals.js`, `lab/run.js`, `lab/player.js` | `test/decision.test.js` and [the experiment guide](lab/README.md) |
 | Build and export | `bin/inline.js`, `bin/build.js`, `lab/build.js`, `bin/film.js` | Rebuild from source and open the generated file offline |
@@ -29,5 +34,5 @@ Evoframe is a local-first simulation engine with a live isometric player. Preser
 - Separate simulation state from animation time. Rendering, zooming and scrubbing must leave the recorded decisions untouched. The current office depicts a team in aggregate.
 - Keep seeded comparisons matched. Test any change to outcome logic against the [recording formats](docs/engine.md). Version changes that would reinterpret existing recordings.
 - Keep model output bounded and declarative. Use mocks or saved local scores in tests. Keep credentials, private prompts, generated runs and `dist/` out of Git. Avoid any implicit switch to a paid provider.
-- Edit source modules. The HTML bundler supports named imports and named exports. Test the resulting player when changing a browser module.
+- Edit source modules. The HTML bundler supports named imports without `as`, on one line, and named exports with one name per line. A scene registers its layout with `plan()`, so the same code also runs in a worker: pass it plain data and keep the document out of it. Test the resulting player when changing a browser module.
 - For visual changes compare the same week, lane and screen size before and after. Try week 16 in `dist/office.html`, enter an office and return to all three. For the optional native rendering checks, see [Render a film](README.md#render-a-film).
