@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { officeComparison } from '../src/demos.js';
 import { occupiedBays } from '../web/tower.js';
 import { officeActivity } from '../web/workplace.js';
+import { assemble } from '../web/bakery.js';
+import { climateOf } from '../web/climate.js';
 
 test('Tower lights reflect occupancy, with a common starting scale and a finite capacity',()=>{
   assert.equal(occupiedBays(0,40),0);
@@ -35,4 +37,9 @@ test('Pressure and mentoring change the visible grouping without changing the he
   assert.ok(meeting.members>normal.members);
   assert.equal(deadline.members,meeting.members);
   assert.equal(deadline.stressed,true);
+});
+test('Pieces that are drawn over never join the flat backdrop, so the board and the desks keep their contents',()=>{
+  const {objects}=assemble({name:'workplace',args:[climateOf({},null),'green']}),busy=objects.filter(o=>o.shell||o.table||o.printer||o.station!==undefined);
+  assert.equal(busy.length,12);
+  assert.ok(busy.every(o=>o.live));
 });
