@@ -94,7 +94,8 @@ export function eventLog(spec,prev,frame){
   }
   if(!state.people)add('closure',office?'Office closed':'Population lost','outcome');
   if(delta)add(delta>0?'arrival':'departure',k.people+' '+(delta>0?'+':'−')+Math.abs(delta),'outcome',delta);
-  if(Math.floor(state.build/2)>Math.floor(prev.state.build/2))
+  // A team that shrinks has no use for one more desk.
+  if(delta>=0&&Math.floor(state.build/2)>Math.floor(prev.state.build/2))
     add('expansion',office?'Another workstation opens':'Expansion','outcome');
   if(office&&state.health<30&&prev.state.health>=30)add('conflict','Morale falls below 30%','outcome');
   if(office&&state.backlog===0&&prev.state.backlog>=10&&state.health>=75)
