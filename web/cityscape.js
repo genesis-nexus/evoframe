@@ -111,7 +111,8 @@ const latest=new Map();
 export function prop(b,name,draw,angle=0,turns=48,{cam=parallel,size=1,light=small}={}){
   const scale=step(Math.abs(b.ctx.getTransform().a)*size),i=((Math.round(angle/(Math.PI*2)*turns)%turns)+turns)%turns,key=[b.kit,name,i,scale].join('|');
   if(!props.has(key)){
-    const own=b.kit+'|'+name;if(b.wait&&b.spent>9){b.late=true;return latest.get(own)||null;}
+    // The steps of one piece, such as wall#1 and wall#2, stand in for each other.
+    const own=b.kit+'|'+name.split('#')[0];if(b.wait&&b.spent>9){b.late=true;return latest.get(own)||null;}
     const from=clock();if(props.size>900){props.clear();latest.clear();}
     const shots=[true,false].map(sunny=>{const m=model();draw(m);const [part,lit]=alone(turned(m,i/turns*Math.PI*2),sunny),g=picture(part,lit,scale,light,null,cam);let r;do r=g.next();while(!r.done);return develop(b.ctx,r.value);});
     props.set(key,shots);latest.set(own,shots);b.spent+=clock()-from;
@@ -153,7 +154,8 @@ export function compose(b,v,city,{night,power=1,growth=()=>1,keep=()=>1,after,em
   // Whatever stands behind everything that moves is drawn once, onto one plate.
   const plain=o=>!o.grow&&!o.live&&!v.fury?.moves(o)&&o.sector===undefined&&(!o.soft||keep(o)<=.02||keep(o)>=1);
   const flatten=()=>{
-    if(v.budget===undefined||v.pending)return 0;
+    // A view too small for sharp pictures has no frame to put a plate in.
+    if(v.budget===undefined||v.pending||!city.frame)return 0;
     const first=Math.min(...moving.map(m=>m[0]),1e9);let n=0;while(n<objects.length&&objects[n].rank<first&&plain(objects[n]))n++;
     if(n<6)return 0;
     const flags=objects.slice(0,n).map(o=>o.soft&&keep(o)<=.02?0:1),old=city.plate;

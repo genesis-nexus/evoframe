@@ -101,7 +101,7 @@ test('stdio interoperates with a negotiated MCP session and recovers from malfor
     {method:'tools/call',params:{name:'evoframe_export',arguments:{scenario,choices:[]}}},
     {method:'tools/call',params:{name:'network'}},{method:'ping'}]);
   assert.equal(r[0].result.protocolVersion,'2025-11-25');
-  assert.equal(r[1].result.tools.length,2);
+  assert.equal(r[1].result.tools.length,4);
   assert.equal(r[2].error.code,-32700);
   assert.equal(r[3].error.code,-32600);
   assert.equal(JSON.parse(r[4].result.content[0].text).state.turn,20);

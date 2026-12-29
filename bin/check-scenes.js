@@ -97,4 +97,18 @@ for(const world of Object.keys(packs).filter(w=>w!=='office')){
     assert.ok(paint(r,time).equals(paint(back,time)),world+' choreography drifted');pairs++;
   }
 }
+// Every kind of action leaves its own picture.
+const deeds={office:['Interview candidates','Pair on code reviews','Hold one-to-one check-ins','Triage the backlog','Ship the release','Rest and recover','Share a team lunch','Repair the servers','Water the plants','Shelter drill'],
+  other:['Raise the storm walls','Build new homes','Repair the lines','Run the generators','Open the clinic','Tend the crops','Feed the families','Carry grain to the store','Patrol the ridge','Huddle together','Rest until dawn']};
+for(const world of ['office','island','dystopia','orbit','wild']){
+  const seen=[];
+  for(const name of world==='office'?deeds.office:deeds.other){
+    await rest();
+    const spec={...located(parsePrompt(packs[world].demo)),steps:2,events:[],activities:[{at:1,name}]},r=simulate(spec),back=importRun(JSON.stringify(recipe(r,true))),a=paint(r,1.55);
+    assert.ok(a.equals(paint(back,1.55)),world+' / '+name+' changed on replay');
+    // Animals have no tools, so some of their actions look alike.
+    if(world!=='wild')assert.ok(!seen.some(b=>b.equals(a)),world+' / '+name+' looks like another action');
+    seen.push(a);pairs++;
+  }
+}
 console.log('Verified '+pairs+' directed frames after save, reload and seeking.');

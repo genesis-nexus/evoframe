@@ -1,20 +1,28 @@
 import { hashText, packFor } from './scenario.js';
 import { activeScenes, classify } from './activities.js';
+import { intentOf } from './intents.js';
 import { disasters, isDisaster } from './disasters.js';
 
 // Primitives are capabilities, never script, filenames or free-form canvas calls.
 // The first two layers in a frame are facts and a camera-ready composition.
-export const sceneFormat='evoframe/direction-1';
+export const sceneFormat='evoframe/direction-2';
+// Recordings keep the event rules that they were saved with. The first version also
+// opened a workstation in a turn when the team shrank.
+const firstFormat='evoframe/direction-1',sceneFormats=[firstFormat,sceneFormat];
 export const moves={
   gather:'Stand in a circle and listen', cheer:'Raise arms and celebrate', present:'Show a prototype or give a talk',
-  debate:'Face each other, gesture and step apart', carry:'Move a parcel or equipment', work:'Keep working at stations'
+  debate:'Face each other, gesture and step apart', carry:'Move a parcel or equipment', work:'Keep working at stations',
+  meet:'Sit down or stand in twos and talk', pair:'Help one another at a workstation', sort:'Move cards across a task board', share:'Eat and drink around a table',
+  rest:'Sit on the floor and relax', repair:'Hammer, build and mend', tend:'Bend down and look after plants', patrol:'Walk a round with lanterns', shelter:'Huddle close together'
 };
 export const lighting={daylight:'Normal local light',warm:'Soft amber lanterns',cool:'Cool blue demonstration',rose:'Pink and violet festival lighting'};
 export const objects={
   bunting:'Hanging flags and coloured bulbs', balloons:'A bunch of balloons', cake:'Layered cake with candles',
-  crates:'Delivery boxes', easel:'Presentation board', plants:'Potted plants', confetti:'Falling streamers', lanterns:'Floating lanterns'
+  crates:'Delivery boxes', easel:'Presentation board', plants:'Potted plants', confetti:'Falling streamers', lanterns:'Floating lanterns',
+  cards:'Task board with colored cards', vacancies:'Board with open roles', screen:'Large screen with a progress bar', meal:'Pots, bowls and bread', rug:'Rug with cushions and tea',
+  tools:'Workbench, ladder and timber', wall:'Stone wall that rises', frame:'House frame that goes up', tent:'Open tent with beds', baskets:'Baskets of fresh produce', engine:'Generator with a control panel'
 };
-export const focusAreas={wide:'Wide room view',table:'Meeting table',aisle:'Central aisle',desks:'Workstations'};
+export const focusAreas={wide:'Wide room view',table:'Meeting table',aisle:'Central aisle',desks:'Workstations',front:'Open floor in front'};
 const controlled=['close','leave','arrive','build','wait'];
 const known={
   bankruptcy:['close','dark','wide','crates'], closure:['close','dark','wide','crates'],
@@ -57,9 +65,19 @@ const examples=[
   ['sprint review audit deadline crunch project testing code debugging repairs focus production',
     ['work','cool','desks','easel']]
 ];
+// Everyday work, by what the words of an action ask for.
+const chores={
+  hire:['meet','daylight','table','vacancies'], pair:['pair','daylight','desks'], listen:['meet','warm','aisle','plants'], sort:['sort','cool','table','cards'],
+  ship:['work','cool','desks','screen'], rest:['rest','warm','front','rug','lanterns'], eat:['share','warm','front','meal'], carry:['carry','daylight','aisle','crates'],
+  tend:['tend','daylight','aisle','plants','baskets'], repair:['repair','daylight','front','tools'], hide:['shelter','cool','front'], teach:['present','cool','table','easel','plants'],
+  gather:['gather','warm','table','plants'], heal:['meet','daylight','wide','tent'], wall:['repair','daylight','wide','wall'], build:['repair','daylight','wide','frame'],
+  power:['repair','cool','wide','engine'], walk:['patrol','cool','wide']
+};
 const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
 const localData=examples.map(([words,parts])=>({words:tokens(words),parts}));
-export function localPlan(label){
+export function localPlan(label,world='office'){
+  const intent=intentOf(label,world);
+  if(intent)return plan(chores[intent],'examples');
   const query=tokens(label);
   let best=0,chosen;
   for(const {words,parts} of localData){
@@ -72,7 +90,7 @@ export function localPlan(label){
   const variant=hashText(label);
   return plan(['gather',['warm','cool','daylight'][variant%3],'table',variant%2?'lanterns':'plants'],'fallback');
 }
-export function eventLog(spec,prev,frame){
+export function eventLog(spec,prev,frame,format=sceneFormat){
   const {t,state,candidates}=frame,winner=candidates[0],k=packFor(spec);
   const events=[];
   function add(kind,name,origin,amount=0){
@@ -95,7 +113,7 @@ export function eventLog(spec,prev,frame){
   if(!state.people)add('closure',office?'Office closed':'Population lost','outcome');
   if(delta)add(delta>0?'arrival':'departure',k.people+' '+(delta>0?'+':'−')+Math.abs(delta),'outcome',delta);
   // A team that shrinks has no use for one more desk.
-  if(delta>=0&&Math.floor(state.build/2)>Math.floor(prev.state.build/2))
+  if((delta>=0||format===firstFormat)&&Math.floor(state.build/2)>Math.floor(prev.state.build/2))
     add('expansion',office?'Another workstation opens':'Expansion','outcome');
   if(office&&state.health<30&&prev.state.health>=30)add('conflict','Morale falls below 30%','outcome');
   if(office&&state.backlog===0&&prev.state.backlog>=10&&state.health>=75)
@@ -109,11 +127,11 @@ export function eventLog(spec,prev,frame){
   add(office?['decision','mentor','hiring'][i]:'decision',k.actions[i],'policy');
   return events.sort((a,b)=>b.rank-a.rank).map(({rank,...e},i)=>Object.freeze({id:t+'.'+i,...e}));
 }
-export function stageFrame(spec,prev,frame){
-  const events=eventLog(spec,prev,frame),lead=events[0];
+export function stageFrame(spec,prev,frame,format){
+  const events=eventLog(spec,prev,frame,format),lead=events[0];
   const seed=hashText(JSON.stringify([spec.seed,spec.world,frame.t,frame.state,frame.candidates[0].genes,events]));
   const parts=known[lead.kind];
-  const design=parts?plan(parts):localPlan(lead.name);
+  const design=parts?plan(parts):localPlan(lead.name,spec.world);
   frame.journal=Object.freeze(events);
   frame.scene=freezePlan({...design,seed});
 }
@@ -159,7 +177,7 @@ function checkRecord(record,frame){
 }
 export function recordDirections(run){
   const partial=!run.lanes&&run.frames.at(-1).state.people>0&&run.frames.length<=run.spec.steps;
-  return {format:sceneFormat,...(partial?{partial:true}:{}),
+  return {format:run.recorded||sceneFormat,...(partial?{partial:true}:{}),
     lanes:(run.lanes||[run]).map(r=>r.frames.slice(1).map(f=>({...f.scene,journal:f.journal})))};
 }
 function checkedScene(row,frame){
@@ -175,14 +193,15 @@ export function restoreDirections(run,data){
   if(data===undefined)return run;
   const lanes=run.lanes||[run];
   if(!plain(data,['format','lanes','partial'])||
-    (Object.hasOwn(data,'partial')&&(data.partial!==true||run.lanes))||data.format!==sceneFormat||!Array.isArray(data.lanes)||data.lanes.length!==lanes.length)
+    (Object.hasOwn(data,'partial')&&(data.partial!==true||run.lanes))||!sceneFormats.includes(data.format)||!Array.isArray(data.lanes)||data.lanes.length!==lanes.length)
     throw Error('Unsupported scene recording.');
+  if(data.format!==sceneFormat)for(const {frames} of lanes)frames.slice(1).forEach((f,i)=>stageFrame(run.spec,frames[i],f,data.format));
   const checked=data.lanes.map((rows,i)=>{
     if(!Array.isArray(rows)||rows.length>lanes[i].frames.length-1||(!data.partial&&rows.length!==lanes[i].frames.length-1))throw Error('Invalid recorded turn count.');
     return rows.map((rec,t)=>checkedScene(rec,lanes[i].frames[t+1]));
   });
   // Preserve the choice of recording format on a load/save round trip.
-  Object.defineProperty(run,'recorded',{value:true,configurable:true});
+  Object.defineProperty(run,'recorded',{value:data.format,configurable:true});
   checked.forEach((rows,i)=>rows.forEach((plan,t)=>{lanes[i].frames[t+1].scene=plan;}));
   return run;
 }

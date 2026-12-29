@@ -1,6 +1,8 @@
 import { activityName, promptScenes, schedule } from './activities.js';
 import { normalizePlace } from './environment.js';
 import { disasters,surpriseLevels } from './disasters.js';
+import { MAX_STEPS,MAX_EVENTS,LONG_RUN,lengthen } from './eras.js';
+export { MAX_STEPS,MAX_EVENTS,LONG_RUN };
 // World packs share the same three stocks and policy genes, but use different transition functions.
 export const packs = {
   island: {title:'Tidehaven', stock:'Food', people:'Villagers', health:'Resilience', unit:'Season', start:32, supply:74, health0:65,
@@ -86,21 +88,23 @@ export function packFor(s){
 }
 export function validateSpec(raw) {
   if(!raw||typeof raw.world!=='string'||!Object.hasOwn(packs,raw.world)) throw Error('Choose one of these worlds: '+Object.keys(packs).join(', ')+'.');
-  let world=raw.world, k=packs[world], n=Math.round(finite(raw.steps??24,2,120,'generations'));
+  let world=raw.world, k=packs[world], n=Math.round(finite(raw.steps??24,2,MAX_STEPS,'generations'));
   if(!goals.includes(raw.goal??'balanced')) throw Error('Invalid objective.');
-  if(!Array.isArray(raw.events??[])||(raw.events||[]).length>120) throw Error('Invalid event list.');
+  if(!Array.isArray(raw.events??[])||(raw.events||[]).length>MAX_EVENTS) throw Error('Invalid event list.');
   const events=(raw.events||[]).map(e=>{
     if(!e||!effects.includes(e.effect)) throw Error('Unknown event effect.');
     return {at:Math.round(finite(e.at,1,n,'event time')),effect:e.effect,name:words(e.name,48),
-      duration:Math.round(finite(e.duration??1,1,120,'duration')),force:finite(e.force??1,0.1,2,'intensity')};
+      duration:Math.round(finite(e.duration??1,1,MAX_STEPS,'duration')),force:finite(e.force??1,0.1,2,'intensity')};
   }).sort((a,b)=>a.at-b.at);
   if(raw.surprises&&!Object.hasOwn(surpriseLevels,raw.surprises))throw Error('Surprise disasters are rare or often.');
   if(!Array.isArray(raw.policies??[])||(raw.policies||[]).length>6)throw Error('Expected up to six initial strategies.');
+  if(raw.horizon!==undefined&&raw.horizon!==0&&!(Number.isInteger(raw.horizon)&&raw.horizon>=1&&raw.horizon<=24))throw Error('A planning horizon is 1 to 24 generations.');
   return {world,...(raw.environment?{environment:normalizePlace(raw.environment)}:{}),...(world==='city'?{design:cityDesign(raw.design)}:{}),title:words(raw.title??k.title,46),prompt:words(raw.prompt??k.demo,1500),
     steps:n,seed:Math.round(finite(raw.seed??1,0,4294967295,'seed')),goal:raw.goal??'balanced',
     people:Math.round(finite(raw.people??k.start,1,1000000,'population')),stock:finite(raw.stock??k.supply,0,100),
     health:finite(raw.health??k.health0,0,100),pressure:finite(raw.pressure??1,0.4,2,'pressure'),
-    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),policies:(raw.policies??[]).map(policy)};
+    ...(raw.capacity!==undefined?{capacity:finite(raw.capacity,2,1000,'capacity')}:{}),
+    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),...(raw.horizon?{horizon:raw.horizon}:{}),policies:(raw.policies??[]).map(policy)};
 }
 const numbers={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,twenty:20};
 function inferWorld(q){
@@ -125,7 +129,9 @@ export function parsePrompt(text,options={}) {
   const pop=q.match(/\b(\d+)\s*(?:[- ]person\b|humans?|people|residents?|citizens?|robots?|traders?|commuters?|patients?|drivers?|settlers?|villagers?|workers?|farmers?|crew|employees?|engineers?|deer|creatures?|colonists?|astronauts?|explorers?|pioneers?|islanders?|agents?|rabbits?|survivors?|staff|developers?|animals?)/);
   // “In month 6 for 4 months” tells how long an event lasts, not how long the run is.
   const span=q.replace(/((?:week|season|gen(?:eration)?|sol|day|month|year|round|cycle)\s*\d+),? (?:for|over) \d+ \w+/g,'$1');
-  const steps=clamp(Number(options.steps||span.match(/(?:for|over|across|simulate|run) (\d+) (?:weeks?|seasons?|generations?|sols?|days?|months?|years?|rounds?|cycles?)/)?.[1]||span.replace(/\bevery \d+ generations?\b/g,'').match(/\b(\d+) generations?\b/)?.[1]||24),2,120);
+  const steps=clamp(Number(options.steps||span.match(/(?:for|over|across|simulate|run) (\d+) (?:weeks?|seasons?|generations?|sols?|days?|months?|years?|rounds?|cycles?)/)?.[1]||span.replace(/\bevery \d+ generations?\b/g,'').match(/\b(\d+) generations?\b/)?.[1]||hours(span)||24),2,MAX_STEPS);
+  // Recurring events in a short run keep the old limits, so earlier prompts parse the same way.
+  const most=steps>LONG_RUN?MAX_EVENTS:120,longest=Math.max(120,steps);
   const events=[];
   const patterns=[
     ['flood',/tsunami|storm surge|tidal wave|flash floods?|floods?\b|flooding/],
@@ -167,15 +173,15 @@ export function parsePrompt(text,options={}) {
         const nth=said.match(/every (\d+)(?:st|rd|th|nd)?/),named=clock(said);
         const at=Number(named||Math.ceil(steps*(effect==='aid'?.68:.33)));
         const end=Number(said.match(/(?:to|through|-)\s*(?:week|season|gen(?:eration)?|sol|day|month|year|round|cycle)?\s*(\d+)/)?.[1]||0);
-        const duration=clamp(end?end-at+1:Number(said.match(/for (\d+) (?:weeks?|months?|seasons?|sols?|days?|years?|rounds?|cycles?)/)?.[1]||(effect==='freeze'?steps:wide?.lasts??1)),1,120);
+        const duration=clamp(end?end-at+1:Number(said.match(/for (\d+) (?:weeks?|months?|seasons?|sols?|days?|years?|rounds?|cycles?)/)?.[1]||(effect==='freeze'?steps:wide?.lasts??1)),1,longest);
         const event={effect,name:title(effect,hit[0]),force:/harsh|severe|massive|extreme|devastat|catastroph/.test(clause)?1.45:/\b(?:mild|minor|small|weak)\b/.test(clause)?.6:1,duration};
         if(wide&&!named){untimed.push(event);continue;}
-        for(let t=Math.max(1,at);t<=steps&&events.length<120;t+=Number(nth?.[1])||steps)events.push({at:t,...event});
+        for(let t=Math.max(1,at);t<=steps&&events.length<most;t+=Number(nth?.[1])||steps)events.push({at:t,...event});
       }
     }
   }
   // Disasters without any time spread over the run.
-  untimed.forEach((e,i)=>{if(events.length<120)events.push({at:Math.max(1,Math.round(steps*(i+1)/(untimed.length+1))),...e});});
+  untimed.forEach((e,i)=>{if(events.length<most)events.push({at:Math.max(1,Math.round(steps*(i+1)/(untimed.length+1))),...e});});
   const goal=/morale|reliable|reliability|resilien|protect|safety|habitat|surviv/.test(q)?'resilience':
     /save|wealth|reserve|profit|oxygen|food security/.test(q)?'reserves':/expand|growth|grow|populat|double/.test(q)?'growth':'balanced';
   let design;
@@ -191,8 +197,13 @@ export function parsePrompt(text,options={}) {
     (_,unit,n)=>unit+' '+numbers[n.toLowerCase()]);
   // “Week 5: tornado” is weather, which the evaluator already knows.
   const activities=promptScenes(named,steps,label=>patterns.some(([,re])=>re.test(label.toLowerCase())));
-  return validateSpec({world,prompt,design,...(activities.length?{activities}:{}),title:prompt.replace(quoted,'').match(/["“]([^"”]{2,44})["”]/)?.[1]||k.title,
+  return validateSpec(lengthen({world,prompt,design,...(activities.length?{activities}:{}),title:prompt.replace(quoted,'').match(/["“]([^"”]{2,44})["”]/)?.[1]||k.title,
     seed:options.seed??hashText(prompt),goal,events,...(wild?{surprises:/frequent|often|constant|prone/.test(q)?'often':'rare'}:{}),steps,people:pop?clamp(+pop[1],1,1e6):k.start,
     stock:/limited|scarce|hungry|low (?:oxygen|food|cash|forage)/.test(q)?47:/abundant|plenty|rich/.test(q)?93:k.supply,
-    health:/fragile|unhappy|low morale/.test(q)?36:k.health0,pressure:/hostile|scarce|limited|struggl|harsh/.test(q)?1.2:/peaceful|abundan|gentle/.test(q)?.8:1});
+    health:/fragile|unhappy|low morale/.test(q)?36:k.health0,pressure:/hostile|scarce|limited|struggl|harsh/.test(q)?1.2:/peaceful|abundan|gentle/.test(q)?.8:1}));
+}
+// “A 2-hour run” asks for playback time. Normal speed shows 800 generations an hour.
+function hours(text){
+  const n=text.match(/\b(\d+(?:\.\d+)?)[- ]hours? (?:long )?(?:run|experiment|simulation)\b|\b(?:run|play|last)s? (?:for )?(\d+(?:\.\d+)?) hours?\b/);
+  return n?Math.round(Number(n[1]??n[2])*800):0;
 }

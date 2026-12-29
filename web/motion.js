@@ -94,6 +94,7 @@ function hold(pose,kind,bounce=0){
   if(kind==='mug')pose.hands[1]=grip([.27,-.17,1.12+z],[.75,.55,.25],[-.2,1,0],.95,{out:.35});
   if(kind==='laptop')pose.hands[0]=grip([.13,.265,.985+z],[.6,-.05,-.75],[.1,-1,.1],.55,{out:-.1});
   if(kind==='phone'){pose.hands[1]=grip([.27,-.09,1.2+z],[.45,.25,.85],[-.75,.15,.5],.45,{out:.2});pose.neck=[pose.neck[0]*.4-.08,.3,0];}
+  if(kind==='lamp')pose.hands[1]=grip([.3,-.2,1.02+z],[.85,.1,.35],[0,.95,.1],1.1,{out:.3});
   if(kind==='tool')pose.hands[1]=grip([.17,-.17,1.2+z],[.35,.45,.8],[.1,.9,-.35],1.05,{out:.2});
   return pose;
 }
@@ -146,6 +147,56 @@ export function argue(t,id,{mood=45,active=1}={}){
   p.hands=[0,1].map(i=>blend(wait[i],speech[i],active));p.spine=[.05*Math.sin(u*2),.05+.12*active+.05*jab,.02];p.neck=[.05*drift(u,id),-.04+.07*jab-.04*(1-active),(1-active)*.1*Math.sin(u*.9)];
   p.talk=active;p.mood={smile:-.75,frown:.95,brow:-.35,lid:.9};p.k=1;return p;
 }
+// ---- Work and rest on foot ------------------------------------------------
+// What people do in a scene. Each act repeats on its own beat, so a group never moves as one.
+const lean=(p,k,down=0)=>{p.spine=[p.spine[0],p.spine[1]+k,p.spine[2]];p.neck=[p.neck[0]*.4,p.neck[1]-k*.35+down,p.neck[2]];return p;};
+export const chores={
+  // A card moves from one side of a board to the other.
+  reach(t,id,mood){
+    const p=stand(t,id,mood),u=(t*.31+id*.37)%1,x=track(u,[[0,.2],[.18,.2],[.5,-.3],[.66,-.3],[1,.2]]),near=track(u,[[0,0],[.1,1],[.6,1],[.74,0],[1,0]]);
+    p.hands=[p.hands[0],blend(grip([.26,-.16,1.16],[.8,.2,.5],palm.down,.5,{out:.3}),grip([.44,x-.04,1.46+.05*Math.sin(u*TAU)],[.8,x*.5,.6],[.6,0,-.8],.3,{out:.35}),near)];
+    p.spine=[x*.4*near,.03+.05*near,0];p.neck=[x*.5*near,-.12*near,0];return p;
+  },
+  // A long swing up, a short one down.
+  hammer(t,id,mood){
+    const p=stand(t,id,mood),u=(t*.95+id*.31)%1,k=track(u,[[0,0],[.52,1],[.7,0],[1,0]]),jolt=track(u,[[0,0],[.69,0],[.72,1],[.86,0]]);
+    p.hands=[grip([.42,.1,.86],[.9,-.3,-.2],palm.down,.8,{out:.35}),blend(grip([.44,-.08,.92],[.86,.1,-.3],palm.in(-1),1.2,{out:.4}),grip([.1,-.26,1.56],[-.2,.1,1],palm.in(-1),1.2,{out:.75}),k)];
+    lean(p,.42-.2*k+.03*jolt,.16);p.root=[p.root[0]-.05,p.root[1],p.root[2]-.05];p.feet=[{...p.feet[0],at:[.17,.12,.08]},{...p.feet[1],at:[-.2,-.14,.08],yaw:-.3}];return p;
+  },
+  // Bent low over a bed, with both hands in the soil.
+  stoop(t,id,mood){
+    const p=stand(t,id,mood),u=(t*.24+id*.41)%1,up=track(u,[[0,0],[.6,0],[.72,1],[.86,1],[1,0]]),work=(1-up)*Math.sin(t*3.1+id);
+    const low={...p,root:[-.2,0,.62],hips:[0,.42,0],spine:[0,.86,.03*work],neck:[0,-.2,0],feet:[{at:[.12,.13,.08],yaw:.12,pitch:0,toe:0,out:.5},{at:[-.3,-.13,.1],yaw:-.12,pitch:.62,toe:.62,out:.5}],
+      hands:[grip([.5+.04*work,.12,.2],[.4,-.1,-.9],palm.in(1),.7,{out:.3}),grip([.52-.05*work,-.11,.16+.03*work],[.4,.1,-.9],palm.in(-1),.8,{out:.3})]};
+    p.hands=[grip([.3,.14,1.0],[.85,-.4,.1],[0,-.8,.6],.5,{out:.4}),grip([.3,-.14,1.02],[.85,.4,.1],[0,.8,.6],.5,{out:.4})];lean(p,.14,.2);return blend(low,p,up);
+  },
+  // Food from a bowl, or a sip from a cup, between two words with the neighbor.
+  dine(t,id,mood){
+    const p=stand(t,id,mood),u=(t*.19+id*.43)%1,k=track(u,[[0,0],[.12,1],[.26,1],[.38,0],[1,0]]);
+    p.hands=[grip([.27,.1,1.06],[.6,-.7,.1],[0,-.2,1],.55,{out:.4}),blend(grip([.28,-.12,1.12],[.75,.55,.25],[-.2,1,0],.95,{out:.35}),touch([.26,-.05,1.4],[.15,-.05,-.13],[.35,.75,.45],[-.6,.75,0],.95,{out:.45,fore:.3}),k)];
+    p.neck=[.35*drift(t*.4,id)*(1-k),.04-.14*k,.05*drift(t*.5,id+2)];p.tilt=k;p.talk=.5*(1-k)*smooth(drift(t*.3,id+5)*2);p.mood={smile:.6};p.k=.7;return p;
+  },
+  // Cross-legged on the floor, or with the knees up and a look at the sky.
+  lounge(t,id,mood){
+    const p=stand(t,id,mood),air=Math.sin(t*1.2+id),knees=id%3===1,ease=drift(t*.24,id);
+    p.root=[0,0,.13];p.hips=[0,-.12,0];p.spine=[.06*ease,knees?-.02:.16+.02*air,.03*ease];p.neck=[.3*drift(t*.3,id+1),knees?-.18:.02,.08*ease];
+    p.feet=knees?[1,-1].map(k=>({at:[.46,k*.13,.08],yaw:k*.12,pitch:0,toe:0,out:.15})):[1,-1].map(k=>({at:[.25+.05*k,-k*.13,.07],yaw:k*1.15,pitch:.5,toe:0,out:3}));
+    p.hands=knees?[grip([-.24,.24,.06],[-.7,.4,-.4],palm.down,.1,{out:.8,fore:-1}),grip([-.24,-.24,.06],[-.7,-.4,-.4],palm.down,.1,{out:.8,fore:-1})]:[grip([.24,.2,.3],[.8,-.1,-.4],palm.down,.4,{out:.5}),grip([.25,-.1,.42+.02*air],[.7,.6,.2],[-.2,1,0],.95,{out:.5})];
+    p.slump=.2;p.mood={smile:.5,lid:.8};p.k=.8;return p;
+  },
+  // Close together, small and with folded arms.
+  huddle(t,id,mood){
+    const p=stand(t,id,mood),chill=.006*Math.sin(t*17+id);
+    p.hands=[grip([.2,-.1+chill,1.02],[.1,-1,.08],[-.95,0,.1],.5,{out:.4}),grip([.24,.09+chill,.98],[.05,1,.05],[-.95,0,.1],.5,{out:.45})];
+    p.root=[p.root[0]-.06,p.root[1],.8];p.hips=[p.hips[0],.12,0];lean(p,.3,.12);p.feet=[{...p.feet[0],at:[.1,.1,.08]},{...p.feet[1],at:[-.06,-.1,.08]}];p.slump=.8;return p;
+  },
+  // Looks over a shoulder at a screen and points something out.
+  guide(t,id,mood){
+    const p=stand(t,id,mood),show=smooth(drift(t*.5,id+3)*2+.6);
+    p.hands=[grip([.16,.2,.94],[.5,-.2,-.8],palm.in(1),.5,{out:.6}),blend(grip([.26,-.16,1.04],[.8,.3,.2],[0,.7,.7],.4,{out:.4}),grip([.52,-.06+.03*Math.sin(t*1.7),1.16],[1,.05,-.05],[0,.6,-.8],.3,{out:.3}),show)];
+    lean(p,.3,.04);p.talk=.7*show;p.k=.6;p.mood={smile:.4};return p;
+  }
+};
 // ---- Seated ---------------------------------------------------------------
 export function sit(t,id,mood=70){
   const who=cast[id%cast.length],low=clamp((62-mood)/62,0,1),u=t*who.tempo+id*3.1,air=Math.sin(u*1.6);

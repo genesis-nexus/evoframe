@@ -8,7 +8,10 @@ export const VERSION='evoframe/1';
 // Runs with disasters or scheduled activities need a player that knows their rules.
 export const hasDisasters=s=>!!s.surprises||s.events.some(e=>isDisaster(e.effect));
 export const extended=s=>hasDisasters(s)||!!s.activities?.length;
-export const formatOf=s=>extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
+// A ceiling on population came with long runs. Older players would ignore it, so it has a format of its own.
+// A planning horizon changes which candidate wins, so its recordings need a player that knows it. A long run
+// with a horizon uses the later format, because every player that reads it knows both.
+export const formatOf=s=>s.horizon?'evoframe/5':s.capacity?'evoframe/4':extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
 const round=x=>Math.round(x*100)/100;
 const effort=g=>g.map(x=>Math.sqrt(x*3));
 const weights={balanced:[.38,.30,.32],growth:[.68,.16,.16],resilience:[.21,.19,.60],reserves:[.2,.6,.2]};
@@ -39,6 +42,31 @@ export function conditions(s,t){
   if(incidents.outage)fx.shortage=Math.max(1,fx.shortage);
   return {...fx,...incidents,events,climate,rounding:rng(),...(hazards.length?{hazards}:{})};
 }
+// What a planner can know ahead of generation t: scheduled events, the season and the hour.
+// It leaves out the seeded weather noise, surprise disasters and the rounding draw, so a
+// candidate's outlook never depends on a random draw that has not happened yet.
+export function expected(s,t){
+  const events=s.events.filter(e=>e.at<=t&&t<e.at+e.duration);
+  let fx={storm:0,shortage:0,aid:0,stress:0,boom:0,freeze:0};
+  for(let e of events)if(!isDisaster(e.effect))fx[e.effect]=Math.min(3,fx[e.effect]+e.force);
+  const hazards=events.filter(e=>isDisaster(e.effect)).map(e=>({id:e.effect,force:e.force*(t>e.at?disasters[e.effect].after??1:1)}));
+  const shift=s.environment?atTime(s.environment,t).shift:0;
+  const incidents=incidentEffects(s,t);
+  if(incidents.outage)fx.shortage=Math.max(1,fx.shortage);
+  return {...fx,...incidents,events,climate:round(Math.sin(t*1.25)*2+shift),rounding:.5,...(hazards.length?{hazards}:{})};
+}
+// The score of one generation rewards only its immediate change. Health and reserves pay off
+// later, through strain, shelter and growth, so a one-step score undervalues them. With a
+// horizon, each candidate is also credited with the scores its split would earn if held for
+// the next generations under expected conditions. Only the real step changes the world.
+function outlook(s,t,v){
+  let state=v.state,sum=v.score;
+  for(let k=1;k<=s.horizon&&t+k<=s.steps&&state.people;k++){
+    const r=project(s,state,v.genes,expected(s,t+k));
+    state=r.state;sum+=r.score;
+  }
+  return round(sum);
+}
 export function project(s,b,genes,c) {
   const [supply,care,grow]=effort(genes);
   const density=b.people/s.people, load=Math.min(2,density**.55);
@@ -54,7 +82,10 @@ export function project(s,b,genes,c) {
       break;
     }
     case 'office': {
-      const backlog=Math.max(0, b.backlog+15*p+c.stress*12-c.climate-16*supply*(1.24-strain*.7)*load);
+      // In a long run, work arrives in step with the size of the team, so a smaller team can still
+      // catch up instead of drowning in a backlog that never stops growing.
+      const inflow=s.capacity?Math.min(1.5,Math.max(.3,load)):1;
+      const backlog=Math.max(0, b.backlog+(15*p+c.stress*12)*inflow-c.climate-16*supply*(1.24-strain*.7)*load);
       food=29*supply*(1.25-strain*.65)-18*load-6*grow-2*p;
       health=16*care-6*p-7*genes[0]*3-3*grow-Math.min(11,backlog/6);
       growth=.083*grow-.038-.08*strain;
@@ -111,6 +142,8 @@ export function project(s,b,genes,c) {
   const vitality=round(clamp(b.health+health-Math.max(0,30-stock)*.39));
   growth+=.12*c.boom-.052*c.storm*(1-shield)-.022*c.stress-Math.max(0,38-stock)*.004-Math.max(0,40-vitality)*.003;
   if(toll)growth-=toll.people;
+  // Near the ceiling a long run grows more slowly and stops at it.
+  if(s.capacity&&growth>0)growth*=Math.max(0,1-b.people/(s.people*s.capacity));
   if(c.freeze) growth=Math.min(0,growth);
   // Common seeded stochastic rounding prevents populations of one from becoming immortal.
   const projected=clamp(Math.floor(b.people*(1+growth)+c.rounding),0,1e7);
@@ -202,7 +235,10 @@ export function advance(run,proposal=null,direct=null) {
       else evaluate(parent.genes.map(x=>Math.max(.015,x+(rng()-.5)*.38)),'mutation',[parent.id]);
     }
   }
-  candidates.sort((a,b)=>b.score-a.score);
+  if(s.horizon&&!direct){
+    for(const v of candidates)v.outlook=outlook(s,t,v);
+    candidates.sort((a,b)=>b.outlook-a.outlook);
+  }else candidates.sort((a,b)=>b.score-a.score);
   for(const v of candidates){
     const bin=niche(v.genes);
     if(!archive[bin]||archive[bin].score<v.score)archive[bin]={id:v.id,genes:v.genes,score:v.score};
