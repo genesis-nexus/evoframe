@@ -104,7 +104,7 @@ export function drawLanes(run,time,settings){
     const middle=office?(gutter+space*.555)/hh:mobile?.535:.573;
     const cam=drawFrame(canvas,l,time,{...settings,lane:i,officeView:view,
       widthUnit:office?953:mobile?1020:1050,heightUnit:scaleH,center:middle,
-      directed:false,static:settings.static});
+      rise:settings.zoom!==1||settings.panX||settings.panY?0:78,directed:false,static:settings.static});
     if(camera)camera.pending||=cam.pending;else camera=cam;
   });
   return camera;

@@ -111,7 +111,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   // A narrow screen shows part of the studio, so its view drifts to where the scene plays.
   const [fx]=settings.follow&&v.cue&&world==='office'&&!isTower?glide(i=>follow(i>0&&run.frames[i]?.scene),time,v.cue):[0],room=Math.max(0,560-W/scale/2);
   // Controls cover the front of the floor, so the view sinks when people meet there.
-  const [fy]=settings.rise&&v.cue&&world==='office'&&!isTower?glide(i=>[i>0&&run.frames[i]?.scene?.focus==='front'?136:0],time,v.cue):[0];
+  const [fy]=settings.rise&&v.cue&&world==='office'&&!isTower?glide(i=>[i>0&&run.frames[i]?.scene?.focus==='front'?settings.rise:0],time,v.cue):[0];
   const z=scale*lens*(1+.018*drift*Math.sin(.21*t));
   const [jx,jy]=v.fury?.shake||[0,0];
   const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;

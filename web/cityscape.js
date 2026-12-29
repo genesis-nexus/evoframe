@@ -136,7 +136,8 @@ export function compose(b,v,city,{night,power=1,growth=()=>1,keep=()=>1,after,em
   // Whatever stands behind everything that moves is drawn once, onto one plate.
   const plain=o=>!o.grow&&!o.live&&!v.fury?.moves(o)&&o.sector===undefined&&(!o.soft||keep(o)<=.02||keep(o)>=1);
   const flatten=()=>{
-    if(v.budget===undefined||v.pending)return 0;
+    // A view too small for sharp pictures has no frame to put a plate in.
+    if(v.budget===undefined||v.pending||!city.frame)return 0;
     const first=Math.min(...moving.map(m=>m[0]),1e9);let n=0;while(n<objects.length&&objects[n].rank<first&&plain(objects[n]))n++;
     if(n<6)return 0;
     const flags=objects.slice(0,n).map(o=>o.soft&&keep(o)<=.02?0:1),old=city.plate;

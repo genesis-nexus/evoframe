@@ -73,8 +73,7 @@ export function coworker(b,x,y,index,t,options={}){
     kit.mood.scale=level===0?1.45:level===1?1.22:1;
     if(sight)aim(...sight);reset();block.forEach(occluder);
     if(seat)chairMesh(level,pose.swivel||0,pose.recline||0,heading);
-    const sk=skeleton(pose,kit.look,heading),held=prop||(carry?{kind:carry,hand:carry==='laptop'?0:1}:null);
-    if(held?.kind==='mug'&&pose.tilt)held.up=[-.55*pose.tilt,0,1];
+    const sk=skeleton(pose,kit.look,heading),thing=prop||(carry?{kind:carry,hand:carry==='laptop'?0:1}:null),held=thing?.kind==='mug'&&pose.tilt?{...thing,up:[-.55*pose.tilt,0,1]}:thing;
     figure(kit,sk,level,{hat,prop:held});
     paint(b.ctx,shadow===undefined?light:{...light,shadow},store||undefined);if(sight)aim();
   });

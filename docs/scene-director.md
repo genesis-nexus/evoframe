@@ -34,7 +34,32 @@ The evaluator owns all numerical changes. It tests twelve allocations per turn i
 
 The journal distinguishes scheduled activities, world conditions, measured outcomes, agent actions and policy emphasis. A natural disaster leads the turn in which it strikes. In later turns, what people do comes first. Population changes, new construction, morale falling below 30 and clearing a substantial backlog at high morale can generate scenes without an explicit label. The director ranks concurrent events and selects one lead shot per turn. A closure or power failure takes precedence over a celebration. The other facts remain available in **Events this turn** and the JSONL audit.
 
-The office represents teams with a small cast. Individuals have no personal memories. Desks, body language, lighting, temporary props, crowd formation and camera framing express group behavior. In the other worlds a group of up to eight gathers on open ground near the front of the view, with ropes of flags or lanterns, props and, for a celebration, fireworks. In the forest the deer form the group. Weather and other conditions never call a group together. The office has the most detailed choreography. On a narrow screen the view of the studio drifts to the scene until someone pans or zooms. OpenEvolve traces keep their lineage renderer.
+The office represents teams with a small cast. Individuals have no personal memories. Desks, body language, lighting, temporary props, crowd formation and camera framing express group behavior. In the other worlds a group of up to eight gathers on open ground near the front of the view, with ropes of flags or lanterns, props and, for a celebration, fireworks. In the forest the deer form the group. Weather and other conditions never call a group together. The office has the most detailed choreography. On a narrow screen the view of the studio drifts to the scene until someone pans or zooms. On every screen it sinks a little when people meet on the open floor in front. OpenEvolve traces keep their lineage renderer.
+
+## What an action looks like
+
+![Twelve actions: triage, interviews, pairing, a team lunch, rest and repairs in the office, and walls, homes, a clinic, a shared meal, planting and a huddle in other worlds](actions.jpg)
+
+People and models write actions in their own words. The verb that leads the phrase counts most, and one loose hint is not enough. “Protect the deadline” names nothing that can be shown, so it falls back to a gathering.
+
+| What the words ask for | In the office | In the other worlds |
+| --- | --- | --- |
+| Hire, interview, fill a role | Two at the table, two waiting, a board of open roles | |
+| Pair, mentor, hand over the pager | Colleagues point at a screen over a shoulder | Pairs work together |
+| Check in, listen, support | Pairs talk apart from the others | Pairs talk |
+| Triage, plan, cut scope | Cards move across a task board | The same board |
+| Ship, test, clear | Work at the desks beside a progress screen | |
+| Rest, pause, recover | A rug, cushions and tea | The same rug |
+| Share a meal, feed, ration | A long table with pots and bread | The same table |
+| Repair, reinforce, restore | A workbench, ladder and timber | The same bench |
+| Build, raise walls | | A house frame or a stone wall that rises through the turn |
+| Run a reactor, pump or heater | | A generator with a control panel |
+| Heal, nurse, open a clinic | | An open tent with beds |
+| Tend, plant, harvest | Potted plants | Beds of seedlings and full baskets |
+| Patrol, inspect, lead | | A round with lanterns, or a herd on the move |
+| Shelter, huddle, drill | A tight group | The same group |
+
+Deer graze, walk or huddle, because they have no tools. The picture never changes a number.
 
 ## Scheduling an incident
 
@@ -83,7 +108,7 @@ console.log(replay.lanes[0].frames[4].journal);
 
 | Mode | How a design is selected |
 | --- | --- |
-| Offline examples | Weighted word overlap picks one of nine local examples. No overlap uses a stable gathering with a simple palette and prop. |
+| Offline examples | The words of an action name what people do, such as repair, share a meal or rest. `src/intents.js` holds the lists. Other labels go to nine local examples by weighted word overlap. No overlap uses a stable gathering with a simple palette and prop. |
 | Laya | Checks `/api/tags` for an installed local Laya tag, then asks five choice questions through `/v1/systemone`. |
 | Local chat | Sends a constrained JSON request to `/v1/chat/completions` on the chosen loopback port. |
 
@@ -105,7 +130,7 @@ Replaying or seeking makes no model calls. A fresh inference run can vary. Ident
 
 ## Extend the vocabulary
 
-1. Add an intent or phrase in `src/activities.js`. Use `src/director.js` for event priority, example matching and whitelisted primitives. Privileged closure and outage instructions are reserved for validated rules.
+1. Add an incident in `src/activities.js`, or words for an everyday action in `src/intents.js`. Try them on phrases that you did not have in mind. Use `src/director.js` for event priority, example matching and whitelisted primitives. Privileged closure and outage instructions are reserved for validated rules.
 2. Model props and place people in `web/scene-assets.js`. `officeSet`, `officeWalls` and `officeAir` stage the studio, `groupPose` and `outdoors` the other worlds. Poses belong in `web/motion.js`. Use the recorded seed and playback phase. Keep random draws separate from the evaluator.
 3. Test a winning decision, a rejected proposal, concurrent conditions, an invalid model response and the saved replay. Version changes that alter old simulations or invalidate old directions. A new rule for events or their order needs a new format in `src/director.js` and a saved run of the old one in `test/recordings`.
 4. Run `npm run check`. The UI test runs when Chrome or Chromium is installed. With the optional canvas package run `node bin/check-scenes.js` for pixel comparisons and then `node bin/film.js examples/after-hours.json scenes.mp4 30 24 1440 810` to render the film.
