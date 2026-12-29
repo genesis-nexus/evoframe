@@ -120,6 +120,20 @@ test('Chat replies and assistant checkpoints preserve event labels through repla
   assert.throws(()=>compute({scenario:studio.prompt,choices,activities:['x']}));
 });
 
+test('In assist mode an action is staged once, and only when the search keeps its split',()=>{
+  const choices=[[30,50,20],[0,0,100]],activities=['Seed swap','Prototype exhibition'];
+  const {report,run}=compute({scenario:studio.prompt,rounds:2,seed:42,choices,activities,mode:'assist'});
+  const plain=compute({scenario:studio.prompt,rounds:2,seed:42,choices,mode:'assist'});
+  assert.deepEqual(run.frames.map(f=>f.state),plain.run.frames.map(f=>f.state));
+  assert.equal(report.proposals.offered,5);
+  for(const [i,t] of [1,3].entries()){
+    const f=run.frames[t],won=f.candidates[0].kind==='model';
+    assert.equal(f.journal.some(e=>e.name===activities[i]),won);
+  }
+  for(const t of [2,4,5])assert.ok(!run.frames[t].journal.some(e=>e.origin==='agent'));
+  assert.deepEqual(read(run),run);
+});
+
 test('A live strategy can attach an action. The next model checkpoint sees only the new request',async t=>{
   t.mock.method(globalThis,'fetch',async()=>chat({weights:[55,25,20],activity:'Book club'}));
   const r=await planComparison(studio,[{controller:'model',settings:{model:'test',base:'http://localhost/v1'},budget:2},{controller:'fixed'}],{request:suggest});
