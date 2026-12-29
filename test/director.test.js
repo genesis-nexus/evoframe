@@ -261,3 +261,15 @@ test('a team that loses people does not open another workstation',()=>{
     for(const {journal} of run.frames.slice(1))assert.ok(!(journal.some(e=>e.kind==='expansion')&&journal.some(e=>e.kind==='departure')));
   }
 });
+test('a recording from the first version of the director opens and saves unchanged',()=>{
+  // Saved before a shrinking team stopped opening workstations.
+  const saved=readFileSync(new URL('./recordings/direction-1.json',import.meta.url),'utf8').trim(),run=importRun(saved);
+  assert.deepEqual(run.frames[5].journal.map(e=>e.kind),['expansion','storm','departure','decision']);
+  assert.equal(run.frames[5].scene.move,'build');
+  assert.equal(JSON.stringify(recipe(run)),saved);
+  const today=JSON.parse(JSON.stringify(recipe(simulate(run.spec,JSON.parse(saved).proposals),true)));
+  assert.equal(today.direction.format,'evoframe/direction-2');
+  assert.ok(!today.direction.lanes[0][4].journal.some(e=>e.kind==='expansion'));
+  today.direction.format='evoframe/direction-1';
+  assert.throws(()=>importRun(JSON.stringify(today)),/recorded events/);
+});
