@@ -1,5 +1,6 @@
 import { clamp } from '../src/scenario.js';
 import { district,insignia,light,mix,schemes } from './district.js';
+import { coworker,stroll } from './people.js';
 
 // There are four illuminated bays on each level. A fraction softly fades a
 // workstation on or off as the common, interpolated population moves.
@@ -90,19 +91,12 @@ export function tower(b,v,w,h,backdrop=true){
         ctx.save();ctx.globalAlpha=f;
         glow(...p(X,22,floor+30),30,24,key+'af');
         for(let row=0;row<3;row++)led(X-7,X+4+row,24,floor+27+row*2,'#ffffff',.56);
-        const [u,vv]=p(x+4,44,floor);
-        const drop=clamp((50-state.health)*.087,0,5);
-        const y=vv+Math.sin(t*2+i+j*1.68)*.6+drop;
-        const suit=mix('#365877',pale,.49+.08*(j%3));
-        oval(u,y-21,6.5,7,suit);
-        line([[u,y-24],[u-5,y-19],[u-13,y-24+Math.sin(t*8+i)*1.1]],suit,4);
-        oval(u-3,y-31,4.9,5.9,(i+j)%2?'#d9a07a':'#ab7258');
-        oval(u-2,y-33,5,4.7,(i+j)%3?'#241f2b':'#66392d');
-        oval(u-5,y-35,2.2,1.2,key+'99');
+        // One figure stands in for the same desk on several floors.
+        const kind=(i*3+j*5+lane)%7,[u,vv]=p(x+6,44,floor);
+        coworker(b,u,vv-3,kind,t*.9+kind*4.7,{action:'desk',seat:true,share:'bay'+kind,heading:3.36,size:.53,mood:state.health,shadow:0});
         ctx.restore();
       }
-      box(x+4,46,floor,2,2,11,'#324655');
-      box(x+4,49,floor+9,7,2,13,'#51657d','#172b42');
+      if(f<.5){box(x+4,46,floor,2,2,11,'#324655');box(x+4,49,floor+9,7,2,13,'#51657d','#172b42');}
       if(f>.01){
         ctx.save();ctx.globalAlpha=f*power;
         glow(...p(x,40,floor+31),38,48,key+'65');
@@ -172,8 +166,8 @@ export function tower(b,v,w,h,backdrop=true){
     bushes(k*112,81,5,k);bushes(k*79,89,5,k);
     if(count>0){
       for(let j=0;j<2;j++){
-        const [x,y]=p(k*(22+j*45+Math.sin(t*.61+j)*19),99-j*6,7);
-        b.person(x,y,1.34,t*.92+j*2,j===1?key:'#f8e2c0',false,k*Math.cos(t*.61+j)>0?-1:1,4+j+k);
+        const {x,y,...gait}=stroll(p(k*(2+j*45),99-j*6,7),p(k*(46+j*45),99-j*6,7),t*.42+j*1.9+k,1.4);
+        b.person(x,y,1.4,t*.92+j*2,null,false,1,4+j+k,{...gait,outfit:'street',mood:state.health,carry:[null,'laptop','phone','mug'][(j*2+k+4+lane)%4]});
       }
     }
   }

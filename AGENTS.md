@@ -18,6 +18,7 @@ Evoframe is a local-first simulation engine with a live isometric player. Preser
 | Compute state and compare strategies | `src/engine.js`, `src/comparison.js`, `src/demos.js` | Fixed-seed runs and `examples/three-bosses.json` |
 | Load recipes and OpenEvolve traces | `src/trace.js` | `test/import.test.js` and saved examples |
 | Render an office | `web/scene.js`, `web/district.js`, `web/tower.js`, `web/workplace.js`, `web/people.js` | `test/office-view.test.js` and the built office player |
+| Draw or animate people | `web/people.js` places them, `web/cast.js` holds looks and habits, `web/motion.js` poses, `web/body.js` the skeleton and meshes, `web/raster.js` the lighting | `test/people.test.js`, then a close-up in the built office player |
 | Edit playback controls or other worlds | `web/app.js`, `web/studio.js`, `web/style.css`, `web/valley.js`, `web/worlds.js` | Desktop and narrow-screen playback |
 | Work on a model or assistant | `src/model.js`, `src/companion.js`, `bin/mcp.js`, `web/chat.js` | `test/model.test.js` and `test/companion.test.js` |
 | Explore constrained local decisions | `lab/quarter.js`, `lab/signals.js`, `lab/run.js`, `lab/player.js` | `test/decision.test.js` and [the experiment guide](lab/README.md) |

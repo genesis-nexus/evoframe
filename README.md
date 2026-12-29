@@ -24,7 +24,7 @@ For a first contribution, see the [source map and agent guide](AGENTS.md), [star
 Open **One office, three bosses** in your browser. The three towers start with the same 40 engineers. Pause at week 16, choose **Enter** on **Hiring first**, then use **All offices** to visit **Morale first** at the same point. Compare the empty chairs and work piles. Drag to pan and use the zoom buttons to look closer. **Floor view** and **Tower view** switch the perspective across the comparison.
 
 - The seven floors have 28 window bays. A team at its starting size lights 15 bays. The number scales with headcount until all 28 are lit. Read **Staff** for the exact number.
-- The floor shows up to 12 people representing a team. They type, walk and meet. Their grouping and posture reflect the strategy, pressure and team morale. The simulation tracks group outcomes. The figures have no individual decision state.
+- The floor shows up to 12 people representing a team. Each has a look and habits of their own. They type, sip coffee, take calls, stretch, present and walk the aisle. Their grouping, posture and expressions reflect the strategy, pressure and team morale. Low morale brings slumped shoulders and heads in hands, high morale brings chats and the odd cheer. The simulation tracks group outcomes. The figures have no individual decision state.
 - Paper stacks grow with the backlog. The whiteboard plots up to nine recent observations of morale in teal and backlog in orange. The backlog line tops out at 100. Use the displayed metrics for precise values.
 - Light and weather follow the local calendar. Changing the view leaves the decisions, time and random seed intact.
 
