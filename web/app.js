@@ -335,11 +335,11 @@ function inspect(which=0){
     if(struck.length)html+='<small>'+struck.map(e=>esc(e.name)+' at '+e.at+(e.duration>1?'–'+Math.min(s.steps,e.at+e.duration-1):'')).join(' · ')+'</small>';
     if(f.t>0){
       const win=f.candidates[0];
-      html+='<h3>Selected strategy · '+win.kind+'</h3><p>Policy '+win.id+' scored '+win.score+'. '+(win.parents.length?'Parent policies '+win.parents.join(' and ')+'.':'A new proposal entered the population.')+'</p>'+
+      html+='<h3>Selected strategy · '+win.kind+'</h3><p>Policy '+win.id+' scored '+win.score+(win.outlook!==undefined?' now and '+win.outlook+' over the next '+s.horizon+' generations':'')+'. '+(win.parents.length?'Parent policies '+win.parents.join(' and ')+'.':'A new proposal entered the population.')+'</p>'+
       '<div class="bars">'+win.genes.map((v,i)=>'<div style="width:'+100*v+'%;background:'+color[i]+'"></div>').join('')+'</div>'+
       '<div class="legend">'+k.actions.map((a,i)=>'<span style="border-color:'+color[i]+'">'+esc(a)+' '+Math.round(win.genes[i]*100)+'%</span>').join('')+'</div>'+
-      (f.candidates.length===1?'<p>This strategy directly sets the allocation. The evaluator reports its score. A held allocation repeats the latest model decision.</p>':'<p>All 12 strategies faced the same conditions. The score rewards progress toward the objective and penalizes low reserves and low '+esc(k.health.toLowerCase())+'.</p>')+
-      '<table><tr><th>ID</th><th>Origin</th><th>Parents</th><th>Score</th></tr>'+f.candidates.map((v,i)=>'<tr><td>'+v.id+'</td><td>'+v.kind+'</td><td>'+(v.parents.join(', ')||'—')+'</td><td>'+(i? v.score:'<b>'+v.score+'</b>')+'</td></tr>').join('')+'</table>';
+      (f.candidates.length===1?'<p>This strategy directly sets the allocation. The evaluator reports its score. A held allocation repeats the latest model decision.</p>':'<p>All 12 strategies faced the same conditions. The score rewards progress toward the objective and penalizes low reserves and low '+esc(k.health.toLowerCase())+'.'+(win.outlook!==undefined?' The outlook adds the scores each split would earn if held for the next '+s.horizon+' generations of scheduled events, without the weather or surprises, and picks the winner.':'')+'</p>')+
+      '<table><tr><th>ID</th><th>Origin</th><th>Parents</th><th>Score</th>'+(win.outlook!==undefined?'<th>Outlook</th>':'')+'</tr>'+f.candidates.map((v,i)=>'<tr><td>'+v.id+'</td><td>'+v.kind+'</td><td>'+(v.parents.join(', ')||'—')+'</td><td>'+(i||v.outlook!==undefined?v.score:'<b>'+v.score+'</b>')+'</td>'+(v.outlook!==undefined?'<td>'+(i?v.outlook:'<b>'+v.outlook+'</b>')+'</td>':'')+'</tr>').join('')+'</table>';
     }else html+='<p>The first strategies compete in generation 1.</p>';
     html+='<small>Illustrative rules and representative characters. These rules illustrate possible outcomes and have no predictive calibration.</small>';
   }

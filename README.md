@@ -218,6 +218,8 @@ npm run build
 
 Run `node bin/simulate.js --help` for all location IDs. The local season index runs from 0 to 3. Choose two or three of `growth`, `resilience`, `reserves`, `balanced` and `fixed`. The CLI supports a shared planning model with `--model`. For separately controlled model branches use the browser or `planComparison` in the JavaScript API.
 
+Add `--horizon 8` to let the search plan ahead. Each generation's score rewards only that generation's change, so on its own the search undervalues health and reserves, which pay off later. With a horizon, it also credits each candidate with the scores its split would earn over the next generations of scheduled events. Across the eight demo worlds and 20 seeds, the growth objective then ends at a median of 3.06 times its starting population on the island instead of 0.97. Recordings with a horizon use a newer format.
+
 A Flywheel workflow can execute these commands as a local task and retain the evidence and recipe as artifacts. No Flywheel installation or credentials are needed. The project borrows the separation between proposals and verification from [Flywheel](https://github.com/genesis-nexus/flywheel), and draws on population search and diversity archives in [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve). Both projects are independent. This package does not run generated code or require either runtime.
 
 ```js

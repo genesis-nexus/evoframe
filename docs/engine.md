@@ -45,6 +45,16 @@ A candidate allocates effort to production, protection and expansion. The engine
 
 Later populations include a retained winner, a sampled archive policy, a crossover of the two prior leaders, mutations from the four strongest candidates, and fresh exploration. A 4 × 4 × 4 grid bins the three weights. Each occupied cell retains the highest historical score in that bin. Historical conditions can differ, so a sampled policy must compete again under the current conditions. Only the selected outcome advances the world. This is a small policy search inspired by quality-diversity methods. OpenEvolve trace import follows a separate path that preserves observed scores.
 
+## Planning horizon
+
+`spec.horizon` is an optional whole number from 1 to 24. Without it, the search selects the candidate with the best score for the current generation, as before. With it, each candidate also gets an `outlook`: its score now plus the scores it would earn if its split were held for the next `horizon` generations. The search selects the best outlook. Only the selected candidate's real step changes the world, under the real conditions.
+
+The outlook uses `expected(spec, t)`: the scheduled events, activities and the site's seasonal and night shift, with no weather noise, no surprise disasters and a rounding draw of 0.5. A candidate's outlook never depends on a random draw that has not happened yet. A fixed or model branch that sets the decision directly has no outlook.
+
+The one-step score undervalues health and reserves because they pay off later, through strain, shelter and growth. With a horizon of 8, the growth objective's median final population across the eight demo worlds and 20 seeds rises from 0.97 to 3.06 times the start on the island and from 0.55 to 2.60 in the office. The objectives then differ in what they trade: growth ends level with resilience on population or above it, and reserves keeps the most supply at a smaller population. Resilience gains little because it already favors what pays off later. With random disasters, which the outlook cannot see, resilience still ends ahead on population. The outlook costs one evaluation per candidate and generation of the horizon.
+
+A spec with a horizon records as `evoframe/5`, and a comparison as `evoframe/comparison-4`, so older players reject it instead of replaying it with other rules. Specs without one keep their format and results.
+
 ## Evaluation
 
 All candidates see the same climate, event intensities and draw for stochastic population rounding. Each world has its own transition equations in `src/engine.js`. The base score is 50. Three weighted contributions reward the fractional change in population multiplied by 280, the change in supply points and the change in health points.

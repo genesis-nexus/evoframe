@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
+import { parsePrompt, simulate, begin, advance, recipe, validateSpec } from '../src/engine.js';
 import { compare, letters, controllers } from '../src/comparison.js';
 import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
@@ -13,7 +13,7 @@ const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   compare:{type:'string'},planet:{type:'string'},location:{type:'string'},hour:{type:'string'},
   season:{type:'string'},length:{type:'string'},
   input:{type:'string'},seed:{type:'string'},out:{type:'string'},audit:{type:'string'},
-  metric:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'},
+  metric:{type:'string'},horizon:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'},
   long:{type:'boolean'},claude:{type:'boolean'},budget:{type:'string'},gap:{type:'string'},hold:{type:'string'},stall:{type:'string'},checkpoint:{type:'string'}
 }});
 async function main(){
@@ -26,11 +26,12 @@ async function main(){
     console.log('  --budget 24 calls, --gap 40, --hold 20 and --stall 30 generations. --checkpoint FILE saves progress and resumes from it.');
     console.log('  Without --model or --claude, --long runs the search alone with no calls.');
     console.log('Compare two or three of growth, resilience, reserves, balanced, fixed. Season IDs follow the local order, starting at 0.');
+    console.log('Add --horizon 1..24 to let the search credit each strategy with what it would earn over that many more generations. 8 is a good start.');
     for(const [id,p] of Object.entries(planets))console.log(id+'   '+Object.keys(p.sites).join(', '));
     return;
   }
   let run;
-  const flags=['planet','location','hour','season','length','compare','director','director-model','director-port','director-budget'];
+  const flags=['planet','location','hour','season','length','compare','horizon','director','director-model','director-port','director-budget'];
   if(!opt.input&&opt.metric)throw Error('Use --metric with --input and an OpenEvolve trace.');
   const asks=opt.model||opt.claude;
   if(opt.model&&opt.claude)throw Error('Choose --model or --claude.');
@@ -69,6 +70,7 @@ async function main(){
     let spec=located(parsePrompt(prompt),environment);
     if(opt.model)spec=located(await compileScenario(prompt,settings),spec.environment);
     if(opt.seed!==undefined)spec.seed=Number(opt.seed);
+    spec=farther(spec);
     if(strategies)run=compare(spec,strategies);
     else if(budget){
       run=begin(spec);
@@ -101,6 +103,11 @@ async function main(){
   if(opt.out)writeFileSync(opt.out,data,{flag:'wx'});
   else process.stdout.write(data);
 }
+function farther(spec){
+  if(opt.horizon===undefined)return spec;
+  if(!/^\d+$/.test(opt.horizon))throw Error('Use an integer from 1 to 24 for --horizon.');
+  return validateSpec({...spec,horizon:Number(opt.horizon)});
+}
 // Replace a file in one step so an interrupted run never leaves half of it.
 function atomic(file,data){
   writeFileSync(file+'.tmp',JSON.stringify(data)+'\n');
@@ -116,6 +123,7 @@ async function long(memory){
   const saved=opt.checkpoint!==undefined&&existsSync(opt.checkpoint)?JSON.parse(readFileSync(opt.checkpoint,'utf8')):null;
   if(saved){
     if(saved.format!==ADVICE_VERSION||!Array.isArray(saved.advice))throw Error('Expected an Evoframe long-run checkpoint.');
+    if(opt.horizon!==undefined)throw Error('A checkpoint keeps the horizon it started with.');
     if(positionals.length&&positionals.join(' ').trim()!==saved.spec?.prompt)throw Error('This checkpoint belongs to another prompt. Leave the prompt out to resume it.');
     spec=saved.spec;advice=saved.advice;known=Array.isArray(saved.memory)?saved.memory:[];policy=advisorPolicy({...saved.policy,...Object.fromEntries(['budget','gap','hold','stall'].filter(k=>opt[k]!==undefined).map(k=>[k,number(k)]))});
     console.error('Resuming with '+advice.length+' saved decisions.');
@@ -124,6 +132,7 @@ async function long(memory){
     if(!prompt||prompt.length>1500)throw Error('Provide a 1–1500 character scenario or a checkpoint to resume.');
     spec=located(parsePrompt(prompt));
     if(opt.seed!==undefined)spec={...spec,seed:Number(opt.seed)};
+    spec=farther(spec);
     policy=advisorPolicy(Object.fromEntries(['budget','gap','hold','stall'].map(k=>[k,number(k)])));
   }
   if(!opt.model&&!opt.claude)policy={...policy,budget:0};
