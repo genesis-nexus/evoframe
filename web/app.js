@@ -1,7 +1,9 @@
 import { chatPanel } from './chat.js';
 import { compare, compareStory, laneFrame, letters } from '../src/comparison.js';
 import { atTime, located, planets } from '../src/environment.js';
-import { islandComparison, officeComparison } from '../src/demos.js';
+import { directorPanel, directTurn, prepareDirection, directionStatus, waitingForScene } from './direction.js';
+import { sceneCaption } from '../src/director.js';
+import { directorDemo, islandComparison, officeComparison } from '../src/demos.js';
 import { releasePlace, currentOffice, currentView, mountStudio, skyLabel, withPlace, drawLanes, laneLabels, environmentPanel, comparisonPanel } from './studio.js';
 import { sampleTrace } from '../src/sample.js';
 import { packs, parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
@@ -65,14 +67,14 @@ function draw(){
   const heightUnit=filmMode?690:low?700:compact?760:800,widthUnit=filmMode?986:compact?620:1060;
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,settled:!playing,live:playing&&grades[grade],budget,zoom,panX:dx,panY:dy});
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,reduced,settled:!playing,live:playing&&grades[grade],budget,zoom,panX:dx,panY:dy});
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
+    zoom,panX:dx,panY:dy,static:reduced,reduced,follow:compact&&zoom===1&&!dx&&!dy,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade],budget});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
 }
@@ -85,21 +87,21 @@ function progress(){
   $('seek').value=Math.min(time,n);
 }
 function update(){
-  const f=current(),key=[f.t,playing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide].join('/');
+  const f=current(),directing=waitingForScene(f.t)||waitingForScene(f.t+1)&&time-f.t>=.998,key=[f.t,playing,directing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide].join('/');
   progress();if(lastUI===key)return;lastUI=key;
   if(run.spec.surprises)timeline();
   const s=run.spec,k=packFor(s),count=run.frames.length;
-  const status=compiling?'Planning':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
+  const status=compiling?'Planning':directing?'Directing':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
   $('status').textContent=status;
   $('unit').textContent=run.trace?'Iteration '+f.entry.iteration:(run.spec.environment&&k.unit==='Season'?'Round':k.unit)+' '+pad(f.t);
   const metrics=run.trace?[[run.metric,fmt(f.state.people),'chart'],['Maximum',fmt(f.state.stock),'plus'],['Island',f.state.health,'grid']]:
     [[k.people,fmt(Math.round(f.state.people)),'users'],[k.stock,Math.round(f.state.stock)+'%',({office:'cash',orbit:'air',wild:'leaf',city:'bolt',metro:'train',dystopia:'bolt',alien:'glow'})[s.world]||'wheat'],[k.health,Math.round(f.state.health)+'%',s.world==='office'?'heart':'shield']];
   $('metrics').innerHTML=metrics.map(([name,x,id])=>'<div class="stat">'+icon(id)+'<div><strong>'+esc(x)+'</strong><small>'+esc(name.slice(0,17))+'</small></div></div>').join('');
   if(run.lanes)laneLabels(run,f.t);
-  let story=run.lanes?compareStory(run,time):f.story;
+  let story=run.lanes?compareStory(run,time):sceneCaption(run,f);
   if(run.lanes&&currentOffice()>=0){
     const branch=run.lanes[currentOffice()],snap=laneFrame(branch,time);
-    const event=snap.events.map(e=>e.name).join(' · ');
+    const event=snap.journal?.find(e=>['agent','schedule'].includes(e.origin))?.name||snap.events.map(e=>e.name).join(' · ');
     story=(event?event+' · ':'')+branch.name+' · '+snap.state.people+' staff · '+Math.round(snap.state.health)+'% morale · '+Math.round(snap.state.backlog)+' backlog';
   }
   if($('story').textContent!==story){
@@ -117,21 +119,25 @@ function update(){
   $('seek').setAttribute('aria-valuetext',$('gen').textContent+' '+$('total').textContent);
 }
 function timeline(){
-  const n=endTime(),events=run.spec.events||[];
+  // What a team decided to do joins the calendar. Several events in a turn share one mark.
+  const n=endTime(),events=[...(run.spec.events||[]),...(run.spec.activities||[])];
+  for(const lane of run.lanes||[run])for(const frame of lane.frames)if(frame.journal?.some(e=>e.origin==='agent'))events.push({at:frame.t});
   const ticks=[];
   for(let i=1;i<=n;i++){
     if(n<=60&&i<n)ticks.push('<span style="left:'+i/n*100+'%"></span>');
   }
   // A surprise joins the timeline when it strikes.
   const met=(run.frames||[]).slice(0,Math.floor(time)+1).flatMap(f=>f.events.filter(e=>e.surprise&&e.at===f.t));
-  for(let e of [...events,...met].filter(e=>e.at<=n))ticks.push('<span class="event'+(isDisaster(e.effect)?' danger':'')+'" style="left:'+e.at/n*100+'%"></span>');
+  const marks=new Map();for(const e of [...events,...met])if(e.at<=n)marks.set(e.at,marks.get(e.at)||isDisaster(e.effect));
+  for(const [at,danger] of marks)ticks.push('<span class="event'+(danger?' danger':'')+'" style="left:'+at/n*100+'%"></span>');
   $('ticks').innerHTML=ticks.join('');$('seek').max=n;$('seek').disabled=!n;
 }
-function showRun(next,{model=null,remember=true,play=!reduced}={}){
+function showRun(next,{model=null,remember=true,play=!reduced,saved=false}={}){
   cancelGuide();
   run=next;time=0;playing=play;lastUI='';dirty=true;generationSeconds=run.trace?1.6:4.5;
   if(model)guide={settings:model,limit:Math.min(model.budget,run.spec.steps),waiting:false};
-  resetCamera();mountStudio(run,resetCamera);size();$('hazards').disabled=!!run.trace;
+  prepareDirection(run,saved,()=>{dirty=true;lastUI='';update();});
+  resetCamera();mountStudio(run,resetCamera);size();$('hazards').disabled=!!run.trace;$('scenes').hidden=!!run.trace;
   $('title').textContent=run.spec.title;
   $('compare').title=run.trace?'Open a scenario to compare strategies':run.lanes?'Edit comparison or return to single view':'Compare strategies or models';
   $('title').classList.toggle('longtitle',run.spec.title.length>17);
@@ -141,7 +147,7 @@ function showRun(next,{model=null,remember=true,play=!reduced}={}){
 function cancelGuide(finish=false){
   if(!guide)return;
   guide.ctrl?.abort();guide=null;
-  if(finish){while(advance(run)){}timeline();lastUI='';update();}
+  if(finish){let added;while((added=advance(run)))directTurn(run,added);timeline();lastUI='';update();}
 }
 async function requestStrategy(){
   const g=guide;
@@ -151,6 +157,7 @@ async function requestStrategy(){
     const weights=await suggest(run,g.settings,g.ctrl.signal);
     if(guide!==g)return;
     const added=advance(run,weights);g.waiting=false;
+    directTurn(run,added);timeline();
     if(!added||added.t>=g.limit||!added.state.people)cancelGuide(true);
   }catch(e){
     if(guide!==g)return;
@@ -164,7 +171,11 @@ function tick(now){
   if(atlas.isOpen())return requestAnimationFrame(tick);
   if(playing&&!document.hidden&&!compiling){
     if(guide)requestStrategy();
-    time+=dt*speed/generationSeconds;
+    const turn=Math.floor(time);
+    if(!waitingForScene(turn)){
+      time+=dt*speed/generationSeconds;
+      if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
+    }
     time=Math.min(time,run.frames.length-.001);
     if(finished())playing=false;
     dirty=true;
@@ -211,13 +222,15 @@ function usePrompt(text){
 }
 function scenarios(){
   openPanel('Choose a scenario','<div class="presets">'+
+    '<button id="afterHours"><strong>Studio after hours</strong><small>Colombo · 9 scenes · Watch the team react</small></button>'+
     '<button id="threeBosses"><strong>One office, three bosses</strong><small>Colombo · 3 strategies</small></button>'+
     '<button id="fourSeasons"><strong>Four seasons at Tidehaven</strong><small>Kyoto · 2 strategies</small></button></div>'+
-    '<p>Play a comparison above or customize a scenario below.</p><div class="cards">'+
+    '<p>Play a scenario above or customize a scenario below.</p><div class="cards">'+
     library.map(({id,spec})=>'<button class="card" id="card-'+id+'"><img alt="" src="'+stillURL(stillFor(spec.world,spec.environment?.planet))+'"><span>'+esc(spec.title)+'</span></button>').join('')+
     '<button class="card" id="sample"><img alt="" src="'+stillURL('evolution')+'"><span>OpenEvolve demo</span></button></div><p id="exampleText">The local engine reads starting population, goals, duration and events such as “a storm every 5 seasons”. It maps each prompt to one of these worlds.</p><h3>Natural disasters</h3><div class="cards">'+
     trials.map(p=>'<button class="card" data-trial="'+p.id+'"><img alt="" src="'+stillURL(p.id)+'"><span>'+esc(p.title)+'</span></button>').join('')+'</div>'+
     '<div class="actions"><button class="secondary" id="loadTrace">'+icon('load')+'Open run or OpenEvolve trace</button></div>');
+  $('afterHours').onclick=playTour;
   for(const [id,launch] of [['threeBosses',officeComparison],['fourSeasons',islandComparison]]){
     $(id).onclick=()=>{
       closePanel(false);releasePlace();$('prompt').value='';resizeInput();
@@ -254,10 +267,11 @@ function modelSettings(){
       $('key').value='';updateModel();closePanel();notify('Your next run will use '+model+'.');
     }catch(err){$('error').textContent=err.message;}
   };
-  $('local').onclick=()=>{cancelGuide(true);settings=null;$('key').value='';updateModel();closePanel();notify('Local engine selected. No further model calls.');};
+  $('local').onclick=()=>{cancelGuide(true);settings=null;$('key').value='';updateModel();closePanel();notify('Local engine selected. Scene direction is configured separately.');};
 }
 function download(){
-  const blob=new Blob([JSON.stringify(recipe(run),null,2)],{type:'application/json'});
+  if(directionStatus())notify('Saved the current visuals. Pending directions use the offline choice in this file.');
+  const blob=new Blob([JSON.stringify(recipe(run,true),null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='evoframe-'+(run.lanes?'comparison-':'')+run.spec.world+'-'+run.spec.seed+'.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -269,8 +283,8 @@ function historyPanel(){
     archive.map(({run:r,at},i)=>'<button class="item" data-run="'+i+'"><div class="row"><strong>'+esc(r.spec.title)+(r.lanes?' · '+r.lanes.length+' strategies':'')+'</strong><span>'+at.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</span></div><small>'+esc(r.spec.prompt.slice(0,100))+'</small></button>').join(''));
   $('openFile').onclick=()=>$('file').click();$('saveFile').onclick=download;
   content.querySelectorAll('[data-run]').forEach(el=>el.onclick=()=>{
-    let data=recipe(archive[+el.dataset.run].run);
-    closePanel(false);showRun(importRun(JSON.stringify(data)),{remember:false,play:true});
+    let data=recipe(archive[+el.dataset.run].run,true);
+    closePanel(false);showRun(importRun(JSON.stringify(data)),{remember:false,play:true,saved:true});
   });
 }
 function graph(target=run){
@@ -317,6 +331,7 @@ function inspect(which=0){
       '<h3>'+esc(k.title===s.title?k.title:s.world)+' · '+s.goal+' objective</h3><p>Seed '+s.seed+' · Pressure '+s.pressure+'× · '+s.steps+' generations</p>'+
       (s.world==='city'?'<p>Districts · '+s.design.zones.join(', ')+'</p><p>Policy multipliers · '+s.design.rates.join(' / ')+'</p>':s.world==='office'?'<p>Work backlog '+fmt(f.state.backlog)+' units</p>':'');
     const struck=[...s.events,...target.frames.slice(0,f.t+1).flatMap(x=>x.events.filter(e=>e.surprise&&e.at===x.t))];
+    if(s.activities?.length)html+='<p>'+s.activities.map(a=>esc(a.name)+' at '+a.at).join(' · ')+'</p>';
     if(struck.length)html+='<small>'+struck.map(e=>esc(e.name)+' at '+e.at+(e.duration>1?'–'+Math.min(s.steps,e.at+e.duration-1):'')).join(' · ')+'</small>';
     if(f.t>0){
       const win=f.candidates[0];
@@ -337,7 +352,7 @@ function inspect(which=0){
   if($('stopGuide'))$('stopGuide').onclick=()=>{cancelGuide(true);inspect();};
   if($('metric'))$('metric').onchange=()=>{
     const pos=time,metric=run.keys[+$('metric').value];
-    const newRun=importRun(JSON.stringify(recipe(run)),metric);
+    const newRun=importRun(JSON.stringify(recipe(run,true)),metric);
     showRun(newRun,{remember:false,play:false});jump(pos);inspect();
   };
 }
@@ -355,7 +370,7 @@ async function launch(e){
       compiling=new AbortController();update();
       $('run').innerHTML=icon('x')+'<span>Cancel</span>';$('run').setAttribute('aria-label','Cancel model request');
       $('prompt').disabled=true;
-      for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','inspire','chat'])$(id).disabled=true;
+      for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat'])$(id).disabled=true;
       spec=await compileScenario(text,settings,compiling.signal);
       compiling=null;
     }else spec=parsePrompt(text);
@@ -367,7 +382,7 @@ async function launch(e){
   }catch(err){playing=wasPlaying;notify(err.message,8000);}
   finally{
     compiling=null;
-    for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','inspire','chat','prompt'])$(id).disabled=false;
+    for(const id of ['compare','hazards','planet','place','clock','browse','history','connection','inspect','scenes','inspire','chat','prompt'])$(id).disabled=false;
     $('compare').disabled=$('hazards').disabled=!!run.trace;
     $('run').innerHTML=icon('play')+'<span>Simulate</span>';$('run').setAttribute('aria-label','Simulate');update();
   }
@@ -378,7 +393,7 @@ $('file').onchange=async e=>{
   try{
     if(file.size>10000000)throw Error('Choose a file under 10 MB.');
     const result=importRun(await file.text());
-    closePanel(false);releasePlace();showRun(result,{play:true});notify(result.trace?'Loaded '+result.frames.length+' evaluations · '+result.metric:'Loaded saved run');
+    closePanel(false);releasePlace();showRun(result,{play:true,saved:true});notify(result.trace?'Loaded '+result.frames.length+' evaluations · '+result.metric:'Loaded saved run');
   }catch(e){
     let error=$('fileError');
     if(!error){error=document.createElement('p');error.id='fileError';error.className='error';content.prepend(error);}
@@ -404,6 +419,22 @@ $('chat').onclick=()=>{
 $('compare').onclick=()=>comparisonPanel(studio);
 $('hazards').onclick=()=>{if(compiling||run.trace)return;cancelGuide(true);hazardPanel(studio);};
 for(const id of ['planet','place','clock'])$(id).onclick=()=>environmentPanel(studio,id);
+function watchScene(index,lane){
+  if(run.lanes&&run.spec.world==='office'&&lane!==currentOffice()){
+    const enter=i=>$('split').children[i].querySelector('.enter').click();
+    if(currentOffice()>=0)enter(currentOffice());
+    enter(lane);
+  }
+  if(run.spec.world==='office'&&currentView()==='tower')$('perspective').click();
+  resetCamera();playing=true;jump(index+.01,false);
+}
+function playTour(){
+  closePanel(false);releasePlace();
+  $('prompt').value='';resizeInput();
+  showRun(directorDemo(),{play:true});
+  jump(1.05,false);
+}
+$('scenes').onclick=()=>directorPanel({...studio,tour:playTour,save:download,watch:watchScene},current().t,currentOffice(),!!guide);
 $('inspect').onclick=()=>inspect();
 $('cinema').onclick=$('exit').onclick=cinema;
 $('moviePlay').onclick=$('play').onclick=playPause;
@@ -416,8 +447,9 @@ $('seek').onpointerup=()=>{playing=autoplayAfterSeek;dirty=true;};
 $('seek').onpointermove=e=>{
   const r=$('seek').getBoundingClientRect();
   const n=clamp((e.clientX-r.left)/r.width,0,1),t=Math.round(n*endTime());
-  const event=run.spec.events?.find(e=>e.at===t)||t<=time&&run.frames[t]?.events.find(e=>e.surprise&&e.at===t);
-  $('tip').textContent=(run.trace?'Record '+(t+1):'Gen '+t)+(event?' · '+event.name:'');
+  const branch=run.lanes?.[currentOffice()]||run,met=t<=time;
+  const event=branch.frames[t]?.journal?.find(e=>e.origin==='schedule'||met&&['agent','condition'].includes(e.origin))||run.spec.events?.find(e=>e.at===t);
+  $('tip').textContent=(run.trace?'Record '+(t+1):(run.spec.world==='office'?'Week ':'Gen ')+t)+(event?' · '+event.name:'');
   $('tip').style.left=n*100+'%';$('tip').hidden=false;
 };
 $('seek').onpointerleave=()=>$('tip').hidden=true;
@@ -482,7 +514,9 @@ $('openMap').onclick=openMap;
 new ResizeObserver(()=>{dirty=true;}).observe($('split'));
 size();
 const replay=$('savedRun');
-showRun(replay?importRun(replay.textContent):document.body.dataset.start==='office'?officeComparison():simulate(library[0].spec));
+const start=document.body.dataset.start;
+showRun(replay?importRun(replay.textContent):start==='office'?officeComparison():start==='director'?directorDemo():simulate(library[0].spec),{saved:!!replay});
+if(!replay&&start==='director')jump(1.12,false);
 if(replay){
   $('connection').onclick=()=>notify('Offline replay. Open the full player to configure an API connection.');
   $('activeModel').textContent='Offline replay';

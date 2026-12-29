@@ -1,6 +1,6 @@
 # A quarter in Colombo
 
-An experimental decision model for Evoframe 0.3.0. One manager sets the priorities for 40 engineers over 13 weeks. The team is simulated as a group. There are no individual agents, learned personalities or claims about workplace performance.
+An experimental decision model for Evoframe 0.4.0. One manager sets the priorities for 40 engineers over 13 weeks. The team is simulated as a group. There are no individual agents, learned personalities or claims about workplace performance.
 
 **Try the experiment.** Run `npm run lab` from the repository root and open `dist/decision-lab.html` in a browser. It is self-contained and works offline. Keep **Laya + rules** on draw 1, select week 8 and try **Deliver** in place of **Mentor**. With the supplied scores, the team finishes at 28 instead of 30. The deadline, world seed and draws are unchanged. Use **Clear edits** to restore the original path. Select 42 on the histogram to load one of the 88 paths reaching that headcount. Press **Replay** to watch it from the beginning.
 

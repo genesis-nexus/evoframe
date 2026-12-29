@@ -2,7 +2,7 @@ import { clamp } from '../src/scenario.js';
 import { cast,dress } from './cast.js';
 import { aim,reset,paint,redraw,occluder,daylight,detail,PER_METRE } from './raster.js';
 import { skeleton,figure,chairMesh } from './body.js';
-import { STRIDE,stand,walk,wave,talkStanding,sit,deskPose,meetingPose,expression,blend } from './motion.js';
+import { STRIDE,stand,walk,wave,celebrate,argue,talkStanding,sit,deskPose,meetingPose,expression,blend } from './motion.js';
 
 // Headings are measured from the right of the screen, away from the viewer.
 export const toward=(dx,dy)=>Math.atan2(-dy/.49,dx);
@@ -24,6 +24,9 @@ function perform(id,t,o){
   if(action==='walk'){
     const p=walk(phase,id,{mood,pace,carry});return o.wave>0?wave(p,t,o.wave):p;
   }
+  if(action==='cheer')return celebrate(t,id,{mood});
+  if(action==='debate')return argue(t,id,{mood,active});
+  if(action==='talk')return talkStanding(t,id,{mood,active});
   return action==='sit'?sit(t,id,mood):stand(t,id,mood);
 }
 // A player may let each figure's image serve for one more frame while it plays, so
@@ -61,7 +64,7 @@ export function coworker(b,x,y,index,t,options={}){
     if(store?.fresh)return redraw(b.ctx,store);
     if(store)store.cap=b.live?.cap;
     const kit=dress(id,coat,outfit),pose=perform(id,t,{...options,mood}),level=levelOf(b);
-    const face=expression(t,id,mood,pose.talk??(action==='present'?options.active*.8:0)),k=pose.k??1,own=pose.mood||{};
+    const face=expression(t,id,mood,pose.talk??(action==='present'||action==='talk'?(options.active||0)*.8:0)),k=pose.k??1,own=pose.mood||{};
     for(const key in face){
       const v=own[key];kit.mood[key]=v===undefined?face[key]:key==='lid'?face.lid*(1-k+k*v):blend(face[key],v,k*.8);
     }

@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync,writeFileSync } from 'node:fs';
+import { sceneCaption } from '../src/director.js';
 import { drawFrame } from '../web/scene.js';
 import { parsePrompt, packs, simulate } from '../src/engine.js';
 import { packFor } from '../src/scenario.js';
@@ -22,7 +23,7 @@ function render(p,secs,poster=false){
     return poster?canvas.toBuffer('image/png'):canvas.data();
   }
   const f=run.frames[Math.floor(index)];
-  drawFrame(canvas,run,index,{clock:secs,center:.505,heightUnit:735,directed:!poster});
+  drawFrame(canvas,run,index,{clock:index*4.5,center:.505,heightUnit:735,directed:!poster});
   if(poster)return canvas.toBuffer('image/png');
   const c=canvas.getContext('2d');
   c.save();c.scale(height/720,height/720);
@@ -43,13 +44,13 @@ function render(p,secs,poster=false){
     text([e.name,e.seasonName,e.clock].join('  ·  '),w-37,79,16,'normal','#effaff',w*.48);
   }
   c.textAlign='left';
-  const gen=(run.trace?'RECORD  '+(f.t+1):'GENERATION  '+f.t)+' / '+(run.trace?run.frames.length:run.spec.steps);
+  const gen=(run.trace?'RECORD  '+(f.t+1):(run.spec.world==='office'?'WEEK  ':'GENERATION  ')+f.t)+' / '+(run.trace?run.frames.length:run.spec.steps);
   text(gen,37,622,15,'bold','#c5fa70',w*.35);
   if(pack){
     const details=[pack.people+'  '+f.state.people,pack.stock+'  '+Math.round(f.state.stock)+'%',pack.health+'  '+Math.round(f.state.health)+'%'];
     c.textAlign='right';text(details.join('     ·     '),w-37,622,16,'bold','#edfff3',w*.55);c.textAlign='left';
   }
-  text(f.story,36,662,23,'normal','#fff',w-72);
+  text(sceneCaption(run,f),36,662,23,'normal','#fff',w-72);
   c.fillStyle='#ffffff40';c.fillRect(36,688,w-72,3);c.fillStyle='#c5fa70';c.fillRect(36,688,(w-72)*p,3);c.restore();
   return canvas.data();
 }

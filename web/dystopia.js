@@ -147,6 +147,9 @@ export function dystopia(b,v,w,h){
   // Lights lie on wet ground after dark.
   if(dark>.3){ctx.save();ctx.globalCompositeOperation='lighter';homes.forEach(([a,q,W],i)=>{const [x,y]=place(city,a*.86,q+16),z=zoomAt(q);glow(x,y,W*2.4*z,8*z,alpha(['#ff9a4a','#ff5a5a','#5fd0d6'][i%3],.3*dark*lights({sector:i%5})));});ctx.restore();}
   const person=(a,q,id,more,tall=11)=>{const z=zoomAt(q),s=tall*z/17/.98,[x,y]=place(city,a,q,terrain(a,q));if(Math.abs(x)>w+40)return;show(a,q,()=>{b.sun=glare;b.person(x,y,s,t+id,more.coat,false,1,id,more);},{r:1.4});};
+  city.troupe={floor:terrain,zoom:(a,q)=>zoomAt(q),facing:(da,db)=>Math.atan2(-db,da),person:(a,q,id,{tall,...more})=>person(a,q,id,{coat:['#5b5f58','#6d4a43','#4a5a68','#7a6a4c'][id%4],...more},tall),
+    print:(name,draw,x,y,k,{sun=.5}={})=>drawProp(b,prop(b,'lens-'+name,draw,0,1,{cam:side,size:k,light:near}),x,y,{night:dark,size:k,sun}),
+    thing:(name,draw,a,q,{angle=0,turns=16,size=1}={})=>show(a,q,()=>{const [x,y]=place(city,a,q,terrain(a,q)),k=zoomAt(q)*size;drawProp(b,prop(b,'lens-'+name,draw,angle,turns,{cam:side,size:k,light:near}),x,y,{night:dark,size:k,sun:.5});},{r:4})};
   const d=1-dark,glare={dir:[-.4,.76,.5],key:[2*d+.18*night,1.12*d+.2*night,.6*d+.34*night],sky:[.34*d+.16*night,.28*d+.18*night,.3*d+.32*night],ground:[.24*d+.4*night,.15*d+.2*night,.11*d+.12*night],rim:[1.5*d+.8*night,.8*d+.45*night,.4*d+.3*night],shadow:.34};
   // Citizens cross the square, trade, and gather around the fire.
   const walks=[[[-150,238],[150,238]],[[-20,466],[-20,250]],[[118,414],[-116,420]],[[21,470],[21,120]],[[-66,350],[58,344]],[[-172,226],[-30,120]],[[60,280],[-64,276]],[[150,232],[24,40]]],crowd=clamp(Math.round(20*state.people/v.start*(.5+.6*hope)*(v.storm?.5:1)),state.people>0?3:0,38);

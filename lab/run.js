@@ -1,6 +1,7 @@
-import { begin } from '../src/engine.js';
+import { compare } from '../src/comparison.js';
+import { begin,recipe } from '../src/engine.js';
 import { randomFrom } from '../src/scenario.js';
-import { quarter,observe,decide } from './quarter.js';
+import { quarter,observe,decide,choiceFor } from './quarter.js';
 import { flags,signal,available,baseline,pick,keys,verify,rubric } from './signals.js';
 
 export function checkTable(table){
@@ -55,8 +56,8 @@ export async function liveOffice(score,options){
   return {...next.value,cache};
 }
 export function asRecipe(result,label='Decision lab'){
-  const decisions=Object.fromEntries(result.steps.map(s=>[s.week,s.weights]));
-  return {format:'evoframe/comparison-1',spec:result.run.spec,lanes:[{controller:'model',name:label,decisions},{controller:'balanced'}]};
+  const decisions=Object.fromEntries(result.steps.map(s=>[s.week,choiceFor(s.choice,s.weights)]));
+  return recipe(compare(result.run.spec,[{controller:'model',name:label,decisions},{controller:'balanced'}]),true);
 }
 export function compareSample(table,n=1000){
   return ['guarded','sample','top','rules','uniform'].map(mode=>{

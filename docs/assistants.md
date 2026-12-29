@@ -1,6 +1,6 @@
 # Run Evoframe through the assistant you already use
 
-Version 0.3.0 · Local preview · 28 December 2026
+Version 0.4.0 · Local preview · 28 December 2026
 
 Choose one route. The first works with an ordinary chat. The others let an assistant call the simulation as a tool. The assistant supplies decisions and the local engine computes every outcome. Your plan limits, credit settings and organization permissions still apply.
 
@@ -12,6 +12,8 @@ Choose one route. The first works with an ordinary chat. The others let an assis
 4. Open **Review prompt**. Click **Copy prompt**, paste it into your own ChatGPT or Claude conversation and send. If clipboard permissions are unavailable, copy the selected text manually. Only share data you are comfortable sending to that service.
 5. Copy the JSON object back into Evoframe, keeping the ID and brackets. Click **Play comparison** or **Advance to next decision**. With checkpoints, repeat with each updated prompt. If necessary, ask for just the JSON, with three whole percentages per row adding up to 100. Use **Undo decision** to change the previous split.
 6. Watch the assistant's strategy alongside Balanced. Pause and use **Inspect** to check actual results. Open **Run history and files** and save the JSON to replay later.
+
+To animate the selected actions, add an optional `activities` array alongside `choices` with one short name per choice. For example, use `["Prototype exhibition","Seed swap"]` for two windows. The first turn of each window stages the action. Use **Scenes** to inspect each branch. See the [scene director guide](scene-director.md) for limits and examples.
 
 **Try sample reply** fills in illustrative local weights. It makes no provider request. **Simulate** remains the original control and can use an API if you separately configure one. The Chat path has no automated provider connection. A different prompt usually creates a different seed.
 

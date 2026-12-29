@@ -15,9 +15,21 @@ npm run check
 npm start
 ```
 
-Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all four browser players in `dist/`.
+Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all five browser players in `dist/`.
 
 For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
+
+## Watch an event become a scene
+
+Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.
+
+![An office party, an expansion, a power cut and a prototype exhibition in the same studio](docs/scenes.jpg)
+
+Try this prompt in single view.
+
+> Follow 40 engineers in Colombo for 8 weeks. An office party in week 2. A power outage in week 4. Scene “Prototype exhibition” in week 6.
+
+The same events work in the other worlds, where a group gathers on open ground. The [scene director guide](docs/scene-director.md) covers model actions, scheduled effects, offline examples, local Laya and chat settings, the replay format and adding animations. The default director makes zero network requests.
 
 ## Walk through the office
 
@@ -204,6 +216,7 @@ Install FFmpeg on your PATH and the optional Node canvas package. Film rendering
 ```sh
 npm install --no-save @napi-rs/canvas@0.1.100
 node bin/check-scenes.js
+node bin/film.js examples/after-hours.json scenes.mp4 30 24 1440 810
 node bin/film.js examples/comparison.json tidehaven.mp4 45 24 1600 900
 node bin/film.js examples/three-bosses.json three-bosses.mp4 38 24 1600 900
 node bin/film.js examples/office.json studio.png 0.55 24 1280 720

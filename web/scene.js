@@ -4,6 +4,7 @@ import { brushes } from './art.js';
 import { workplace } from './workplace.js';
 import { tower } from './tower.js';
 import { evolution } from './evolution.js';
+import { fireworks,outdoors,sceneLight,sceneTime } from './scene-assets.js';
 import { sunport } from './sunport.js';
 import { wilds } from './wilds.js';
 import { tidehaven } from './tidehaven.js';
@@ -34,6 +35,10 @@ function weather(b,v,w,h){
     else line([[x,y],[x+(dust?34:-5),y+(dust?2:16)]],dust?'#ffe3ac70':'#d5f3ff69',.9);
   }
 }
+// Where each part of the studio lies in the picture, and how close a film goes.
+const focus={table:[-256,14,1.5],aisle:[150,62,1.3],wide:[0,0,1.06],desks:[64,40,1.22]};
+const follow=scene=>scene?{cheer:[-200],gather:[-200],leave:[230],close:[90]}[scene.move]||focus[scene.focus]:[0];
+const glide=(target,time,cue)=>{const k=Math.floor(time),a=clamp(cue.p/.34,0,1),e=a*a*(3-2*a),to=target(k);return target(k-1).map((x,i)=>x+(to[i]-x)*e);};
 // Two-generation shots share a smooth camera path. A manual pan or zoom takes priority.
 function shot(view,time) {
   const {run,world}=view;
@@ -44,13 +49,16 @@ function shot(view,time) {
     metro:[[0,40],[-90,20],[70,-60]],dystopia:[[150,-60],[-60,60],[20,-80]],trace:[[0,0],[0,0],[0,0]]
   };
   const target=i=>{
-    if(i<=0||world==='trace'||i>=run.frames.length-1&&run.frames.length>=run.spec.steps)return [0,0,1];
+    if(i<=0||world==='trace')return [0,0,1];
     const frame=run.frames[Math.min(i,run.frames.length-1)];
+    if(world==='office'&&frame.scene)return focus[frame.scene.focus];
+    if(i>=run.frames.length-1&&run.frames.length>=run.spec.steps)return [0,0,1];
     const g=frame.candidates[0]?.genes;
     if(!g||frame.events.length)return [0,0,1.08];
     const p=points[world][g.indexOf(Math.max(...g))];
     return [p[0],p[1],1.44];
   };
+  if(world==='office'&&view.cue)return glide(target,time,view.cue);
   const k=Math.floor(time/2)*2;
   const from=target(k),to=target(k+2);
   const a=clamp((time-k-.65)/1.35,0,1);
@@ -81,7 +89,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   const frame=run.frames[clamp(Math.floor(time),0,run.frames.length-1)];
   const world=run.spec.world,t=settings.clock??time*4.5,phase=Math.min(.999,time-frame.t);
   const last=run.frames[Math.max(0,frame.t-1)];
-  const a=settings.settled?1:clamp(phase*2.2,0,1), f=a*a*(3-2*a);
+  const a=settings.reduced||settings.settled&&phase===0?1:clamp(phase*2.2,0,1), f=a*a*(3-2*a);
   const state={...frame.state};
   if(world!=='trace')for(const k of ['build','people','stock','health','backlog'])state[k]=last.state[k]+f*(state[k]-last.state[k]);
   state.structures=Math.floor(last.state.build/2)*(1-f)+Math.floor(frame.state.build/2)*f;
@@ -92,6 +100,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   const isTower=world==='office'&&settings.officeView==='tower';
   const lane=[0,1,2].includes(settings.lane)?settings.lane:0;
   const v={frame,run,world,env,pal,lane,live:settings.live,budget:settings.budget,state,storm,squall,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
+  v.cue=sceneTime(frame,phase,settings.reduced||settings.settled&&phase===0);
   const risks=world==='trace'?[]:dangers(run,frame,time);if(risks.length)v.fury=fury(v,risks,{indoors:world==='office'&&!isTower,still:settings.static});
   const ctx=canvas.getContext('2d',{alpha:false}),b=brushes(ctx,v);b.time=t;
   const W=canvas.width,H=canvas.height;
@@ -99,12 +108,15 @@ export function drawFrame(canvas,run,time,settings={}) {
   const fit=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825)),scale=Math.max(fit,W/1680,H/1330)*(settings.zoom||1);
   const drift=settings.static?0:1;
   const [tx,ty,lens]=settings.directed&&!isTower&&!settings.static?shot(v,time):[0,0,1];
+  // A narrow screen shows part of the studio, so its view drifts to where the scene plays.
+  const [fx]=settings.follow&&v.cue&&world==='office'&&!isTower?glide(i=>follow(i>0&&run.frames[i]?.scene),time,v.cue):[0],room=Math.max(0,560-W/scale/2);
   const z=scale*lens*(1+.018*drift*Math.sin(.21*t));
   const [jx,jy]=v.fury?.shake||[0,0];
-  const cx=W*.5+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
+  const cx=W*.5-clamp(fx,-room,room)*scale+jx*scale-tx*scale*(lens-1)*1.75+(settings.panX||0)*scale+drift*8*Math.sin(t*.136)*scale;
   const cy=jy*scale+H*(settings.center??(isTower?.54:world==='office'?.5:.49))-ty*scale*(lens-1)*1.75+(settings.panY||0)*scale+drift*6*Math.cos(t*.186)*scale;
   const w=Math.max(W-cx,cx)/z+2,h=Math.max(H-cy,cy)/z+2;
   ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';
+  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}
   const scene=v=>{
   if(world==='orbit')colony(b,v,w,h);
   else if(world==='alien')glowwood(b,v,w,h);
@@ -119,6 +131,8 @@ export function drawFrame(canvas,run,time,settings={}) {
   };
   scene(v);
   if(world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
+  // Outdoors only a blackout changes the light of the whole place.
+  if(v.staging&&['emergency','dark'].includes(v.cue.light))sceneLight(b,v,w,h);
   v.fury?.over(b,w,h);
   // While a place is being drawn, a still picture of it holds the view and then fades.
   if(v.blank||v.veil){
@@ -138,7 +152,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   if(settings.live&&settings.budget!==undefined&&!v.pending&&world!=='trace'&&v.city){
     const seen=new Set([lookOf(env)]);for(const n of [1,2,3]){
       const to=weatherAt(run,Math.min(run.frames.length-1,frame.t+n)+.01),look=lookOf(to);if(seen.has(look))continue;seen.add(look);
-      const next={...v,env:to,pal:palette(to),ahead:v.city,fury:null};try{scene(next);}catch(e){if(e!==READY)throw e;}if(next.sky)skyFor(ctx,next.sky.c,next.sky.cam,4);if(!next.done||!roomy())break;
+      const next={...v,env:to,pal:palette(to),ahead:v.city,fury:null,staging:null,festive:null};try{scene(next);}catch(e){if(e!==READY)throw e;}if(next.sky)skyFor(ctx,next.sky.c,next.sky.cam,4);if(!next.done||!roomy())break;
     }
   }
   const g=ctx.createRadialGradient(W*.5,H*.46,H*.3,W*.5,H*.46,Math.hypot(W,H)*.59);

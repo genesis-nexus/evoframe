@@ -123,6 +123,29 @@ export function talkStanding(t,id,{mood=70,active=1,point=0}={}){
   }
   return pose;
 }
+// Joy looks different on everyone: arms in the air, applause or a raised fist.
+export function celebrate(t,id,{mood=80}={}){
+  const who=cast[id%cast.length],u=t*(.85+.2*who.tempo)+id*1.7,beat=Math.abs(Math.sin(u*4.2)),kind=id%3,swell=smooth(drift(u*.32,id)*1.2+1.3);
+  const p=stand(t,id,mood),clap=.5+.5*Math.sin(u*11),up=(kind===1?.02:.075)*beat*swell;
+  const hands=k=>grip([.31,k*(.025+.085*clap),1.24+.02*beat],[.82,-.3*k,.5],palm.in(k),.12,{out:.55});
+  const high=k=>grip([.05+.03*Math.sin(u*2.1+k),k*(.27+.08*Math.sin(u*4.2+k*.6)),1.83+.04*beat],[-.05,.25*k*Math.sin(u*4.2),1],palm.front,.1,{out:.3,fore:-.2});
+  const fist=grip([.12,-.23,1.62+.17*beat],[.1,.05,1],[.1,.95,0],1.35,{out:.5,fore:-.1}),hip=grip([.03,.235,1.0],[-.35,-.6,-.55],[-.2,-.95,.1],.5,{out:1.1});
+  const act=kind===0?[high(1),high(-1)]:kind===1?[hands(1),hands(-1)]:[hip,fist];
+  p.hands=p.hands.map((h,i)=>blend(hands(i?-1:1),act[i],swell));
+  p.root=[p.root[0],p.root[1]+.02*Math.sin(u*2.1),p.root[2]-.03*(1-beat)+up];p.feet=p.feet.map((f,i)=>({...f,at:[f.at[0],f.at[1],f.at[2]+up],pitch:up>.03?.5*beat*swell:.12*beat*(i===Math.floor(u/1.5)%2?1:0),toe:up>.03?.4*beat*swell:.1*beat}));
+  p.hips=[p.hips[0]+.1*Math.sin(u*2.1),p.hips[1],p.hips[2]+.05*Math.sin(u*4.2)];p.spine=[.07*Math.sin(u*2.1),-.04*swell,.05*Math.sin(u*4.2)];p.neck=[.12*drift(u*.5,id+1),-.1*swell,.06*Math.sin(u*4.2)];
+  p.mood={smile:1,open:.55*swell*beat,brow:.6};p.k=1;p.talk=0;return p;
+}
+// Two sides of an argument. The one who speaks leans in and stresses each point. The other
+// waits with folded arms or hands on hips.
+export function argue(t,id,{mood=45,active=1}={}){
+  const u=t*1.15+id*2.1,jab=Math.max(0,Math.sin(u*6.1))**2*active,p=stand(t,id,mood),wide=smooth(Math.sin(u*1.3)*1.6);
+  const point=grip([.4+.09*jab,-.12,1.27+.03*jab],[1,.12,.12],[0,.85,-.5],.55,{out:.3}),open=k=>grip([.34,k*.3,1.12+.05*jab],[.75,.45*k,.35],[.15,-.3*k,.94],.15,{out:.5});
+  const fold=[grip([.2,-.1,1.13],[.1,-1,.08],[-.95,0,.1],.4,{out:.55}),grip([.24,.09,1.09],[.05,1,.05],[-.95,0,.1],.4,{out:.6})],hips=[1,-1].map(k=>grip([.03,k*.235,1.0],[-.35,-.6*k,-.55],[-.2,-.95*k,.1],.5,{out:1.15}));
+  const wait=id%2?hips:fold,speech=[blend(open(1),grip([.12,.2,.95],[.7,-.2,-.6],palm.in(1),.5),1-wide),blend(open(-1),point,1-wide*.8)];
+  p.hands=[0,1].map(i=>blend(wait[i],speech[i],active));p.spine=[.05*Math.sin(u*2),.05+.12*active+.05*jab,.02];p.neck=[.05*drift(u,id),-.04+.07*jab-.04*(1-active),(1-active)*.1*Math.sin(u*.9)];
+  p.talk=active;p.mood={smile:-.75,frown:.95,brow:-.35,lid:.9};p.k=1;return p;
+}
 // ---- Seated ---------------------------------------------------------------
 export function sit(t,id,mood=70){
   const who=cast[id%cast.length],low=clamp((62-mood)/62,0,1),u=t*who.tempo+id*3.1,air=Math.sin(u*1.6);

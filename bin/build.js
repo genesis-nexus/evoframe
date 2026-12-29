@@ -9,6 +9,7 @@ const html=read('index.html').replace('/*APP_STYLE*/',()=>read('style.css')).rep
 mkdirSync(join(root,'dist'),{recursive:true});
 writeFileSync(join(root,'dist','index.html'),html);
 writeFileSync(join(root,'dist','office.html'),html.replace('<body>','<body data-start="office">'));
+writeFileSync(join(root,'dist','director.html'),html.replace('<body>','<body data-start="director">'));
 const demo=JSON.parse(readFileSync(join(root,'examples','colombo-assistant.json'),'utf8'));
 writeFileSync(join(root,'dist','colombo-assistant.html'),movieHTML(demo,html));
-console.log('Built dist/index.html, dist/office.html and dist/colombo-assistant.html');
+console.log('Built dist/index.html, dist/office.html, dist/director.html and dist/colombo-assistant.html');

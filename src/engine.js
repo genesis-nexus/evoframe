@@ -1,11 +1,14 @@
+import { incidentEffects } from './activities.js';
+import { stageFrame, recordDirections } from './director.js';
 import { atTime } from './environment.js';
 import { damage, disasters, draw, headline, isDisaster, over } from './disasters.js';
-import { packs, packFor, clamp, parsePrompt, policy, randomFrom, validateSpec } from './scenario.js';
+import { packs, packFor, clamp, parsePrompt, policy, decision, randomFrom, validateSpec } from './scenario.js';
 export { packs, parsePrompt, validateSpec };
 export const VERSION='evoframe/1';
-// Runs with disasters need a player that knows their rules.
+// Runs with disasters or scheduled activities need a player that knows their rules.
 export const hasDisasters=s=>!!s.surprises||s.events.some(e=>isDisaster(e.effect));
-export const formatOf=s=>hasDisasters(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
+export const extended=s=>hasDisasters(s)||!!s.activities?.length;
+export const formatOf=s=>extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
 const round=x=>Math.round(x*100)/100;
 const effort=g=>g.map(x=>Math.sqrt(x*3));
 const weights={balanced:[.38,.30,.32],growth:[.68,.16,.16],resilience:[.21,.19,.60],reserves:[.2,.6,.2]};
@@ -32,7 +35,9 @@ export function conditions(s,t){
   const hazards=events.filter(e=>isDisaster(e.effect)).map(e=>({id:e.effect,force:e.force*(t>e.at?disasters[e.effect].after??1:1)}));
   const shift=s.environment?atTime(s.environment,t).shift:0;
   const climate=round((rng()-.5)*9 + Math.sin(t*1.25)*2+shift);
-  return {...fx,events,climate,rounding:rng(),...(hazards.length?{hazards}:{})};
+  const incidents=incidentEffects(s,t);
+  if(incidents.outage)fx.shortage=Math.max(1,fx.shortage);
+  return {...fx,...incidents,events,climate,rounding:rng(),...(hazards.length?{hazards}:{})};
 }
 export function project(s,b,genes,c) {
   const [supply,care,grow]=effort(genes);
@@ -53,7 +58,11 @@ export function project(s,b,genes,c) {
       food=29*supply*(1.25-strain*.65)-18*load-6*grow-2*p;
       health=16*care-6*p-7*genes[0]*3-3*grow-Math.min(11,backlog/6);
       growth=.083*grow-.038-.08*strain;
-      b={...b,backlog:round(backlog)};
+      // These are illustrative costs of explicitly scheduled incidents only.
+      if(c.party){food-=4;health+=8;}
+      if(c.dispute)health-=12;
+      if(c.expand)food-=8;
+      b={...b,backlog:round(backlog+(c.outage?8:0))};
       break;
     }
     case 'orbit':
@@ -98,15 +107,16 @@ export function project(s,b,genes,c) {
   // drought, heat and cold.
   const toll=c.hazards?damage(s.world,c.hazards,{shelter:shield/.85,stores:clamp(b.stock/125+supply*.2,0,.85)/.85}):null;
   if(toll){food-=toll.stock;health-=toll.health;}
-  const stock=round(clamp(b.stock+food));
+  const stock=c.bankrupt?0:round(clamp(b.stock+food));
   const vitality=round(clamp(b.health+health-Math.max(0,30-stock)*.39));
   growth+=.12*c.boom-.052*c.storm*(1-shield)-.022*c.stress-Math.max(0,38-stock)*.004-Math.max(0,40-vitality)*.003;
   if(toll)growth-=toll.people;
   if(c.freeze) growth=Math.min(0,growth);
   // Common seeded stochastic rounding prevents populations of one from becoming immortal.
-  const people=b.people===0?0:clamp(Math.floor(b.people*(1+growth)+c.rounding),0,1e7);
+  const projected=clamp(Math.floor(b.people*(1+growth)+c.rounding),0,1e7);
+  const people=b.people===0||c.bankrupt?0:c.resignation?Math.min(b.people-1,projected):projected;
   const change=(people-b.people)/Math.max(1,b.people);
-  const next={people,stock,health:vitality,backlog:b.backlog,build:round(clamp(b.build+
+  const next={people,stock,health:vitality,backlog:b.backlog,build:round(clamp(b.build+(c.expand?2:0)+
     (c.freeze?.23:.58*grow)*Math.min(1,stock/42,vitality/46)-c.storm*.5*(1-shield)-(toll?.build??0),0,25))};
   // Score realized changes on comparable scales, with a nonlinear penalty for collapsing stocks.
   const [a,d,e]=weights[s.goal];
@@ -166,8 +176,9 @@ export function advance(run,proposal=null,direct=null) {
   const c=conditions(s,t), rng=randomFrom(s.seed^Math.imul(t,982451653));
   const candidates=[],archive={...prev.archive};
   function evaluate(genes,kind,parents=[]){
-    const g=policy(genes), {state,score}=project(s,prev.state,g,c);
-    const obj={id:t+'.'+(candidates.length+1),genes:g,kind,parents,score,state};
+    const input=decision(genes),g=input.weights||input;
+    const {state,score}=project(s,prev.state,g,c);
+    const obj={id:t+'.'+(candidates.length+1),genes:g,kind,parents,score,state,...(input.activity?{activity:input.activity}:{})};
     candidates.push(obj);
   }
   if(direct){
@@ -198,6 +209,7 @@ export function advance(run,proposal=null,direct=null) {
   }
   const chosen=candidates[0], frame={t,state:chosen.state,events:c.events,climate:c.climate,
     story:describe(s,prev.state,chosen,c,t),candidates,archive};
+  stageFrame(s,prev,frame);
   run.frames.push(frame);
   return frame;
 }
@@ -206,7 +218,15 @@ export function simulate(input,proposals={}) {
   while(advance(run,proposals[run.frames.length])){ /* one decision per generation */ }
   return run;
 }
-export function recipe(run){
+// Old compact recipes still round-trip. Every saved movie includes its direction track.
+export function recipe(run,record=false){
+  const core=compactRecipe(run);
+  if(!run.trace&&(record||run.recorded||run.spec.activities||(run.lanes||[run]).some(r=>r.frames.some(f=>f.candidates.some(c=>c.activity))))){
+    core.direction=recordDirections(run);
+  }
+  return core;
+}
+function compactRecipe(run){
   if(run.lanes)return {format:run.format,spec:run.spec,lanes:run.lanes.map(l=>({
     controller:l.controller,...(l.controller==='model'?{name:l.name,decisions:l.decisions}:{})
   }))};
@@ -214,7 +234,7 @@ export function recipe(run){
   const proposals={};
   for(const frame of run.frames){
     const p=frame.candidates.find(v=>v.kind==='model');
-    if(p)proposals[frame.t]=p.genes;
+    if(p)proposals[frame.t]=p.activity?{weights:p.genes,activity:p.activity}:p.genes;
   }
   return {format:run.format,spec:run.spec,proposals};
 }

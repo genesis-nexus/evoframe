@@ -7,7 +7,7 @@ Evoframe is a local-first simulation engine with a live 3D player. Preserve the 
 1. Read the assigned issue and check for a linked pull request. The [starter tasks](docs/starter-tasks.md) are independent proposals. Use the issue or the maintainer's assignment to coordinate ownership.
 2. Work on a separate branch from current `main`, for example `agent/12-office-occupancy`. Use a separate clone or worktree for each simultaneous session. Keep unrelated work intact.
 3. Identify the scenario and acceptance check before editing. Coordinate changes to shared formats or the evaluator with other active contributors.
-4. Run `npm run check` with Node.js 20 or newer. This runs tests and builds all four offline HTML players. No dependency install, network access or model key is needed.
+4. Run `npm run check` with Node.js 20 or newer. This runs tests and builds all five offline HTML players. No dependency install, network access or model key is needed.
 5. Open a focused pull request. Include the issue, what changed, how to reproduce it, checks run, and any remaining uncertainty. Link the branch and the last tested commit if handing off unfinished work.
 
 ## Source map
@@ -19,6 +19,7 @@ Evoframe is a local-first simulation engine with a live 3D player. Preserve the 
 | Change natural disasters | `src/disasters.js` holds costs, odds and names, `web/climate.js` the look of each, `web/fury.js` what moves, `web/hazards.js` the panel | `test/disasters.test.js`, `node bin/check-scenes.js disasters`, then the start and end of one in the built player |
 | Load recipes and OpenEvolve traces | `src/trace.js` | `test/import.test.js` and saved examples |
 | Render an office | `web/workplace.js` is the floor, `web/tower.js` the building, `web/harbor.js` the town around both, `web/furniture.js` the pieces | `test/office-view.test.js` and the built office player |
+| Direct events and verify recorded scenes | `src/activities.js` reads events, `src/director.js` ranks and stages them, `src/scene-model.js` is the optional local director, `web/scene-assets.js` holds props, light and who moves where, `web/direction.js` the panel | `test/director.test.js`, `test/player.test.js`, `node bin/check-scenes.js office`, then `dist/director.html` |
 | Draw or animate people | `web/people.js` places them, `web/cast.js` holds looks and habits, `web/motion.js` poses, `web/body.js` the skeleton and meshes, `web/raster.js` the lighting | `test/people.test.js`, then a close-up in the built office player |
 | Edit playback controls | `web/app.js`, `web/studio.js`, `web/style.css` | Desktop and narrow-screen playback |
 | Change a landscape | `web/tidehaven.js`, `web/wilds.js`, `web/colony.js`, `web/glowwood.js` lay it out, `web/climate.js` holds the light, colors and sky of every site and season, `web/landscape.js` the ground, water and trees, `web/habitat.js` the domes and vehicles, `web/stage.js` moves people and things | `test/worlds.test.js`, then day, night, two seasons, and high and low states in the built player |

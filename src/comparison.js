@@ -1,5 +1,5 @@
-import { packFor, policy, validateSpec } from './scenario.js';
-import { advance, begin, conditions, hasDisasters, simulate } from './engine.js';
+import { packFor, decision, validateSpec } from './scenario.js';
+import { advance, begin, conditions, extended, simulate } from './engine.js';
 import { located } from './environment.js';
 import { suggest } from './model.js';
 
@@ -31,10 +31,10 @@ function lane(spec,item) {
     if(controller==='model'){
       if(!item.decisions||!item.decisions[1])throw Error('A recorded model decision is missing.');
       if(Object.hasOwn(item.decisions,t)){
-        weights=policy(item.decisions[t]);decisions[t]=weights;origin='model';
+        weights=decision(item.decisions[t]);decisions[t]=weights;origin='model';
       }else origin='held';
     }
-    advance(r,weights,origin);
+    advance(r,origin==='held'&&weights.weights?weights.weights:weights,origin);
   }
   return {...r,controller,name,decisions};
 }
@@ -44,7 +44,7 @@ export function compare(input,items=[{controller:'growth'},{controller:'resilien
   const lanes=items.map(v=>lane(spec,v));
   // A collapsed branch stays visible at zero while the other branches continue.
   const longest=lanes.reduce((a,b)=>a.frames.length>=b.frames.length?a:b);
-  return {format:hasDisasters(spec)?'evoframe/comparison-2':'evoframe/comparison-1',spec,lanes,frames:longest.frames};
+  return {format:extended(spec)?'evoframe/comparison-2':'evoframe/comparison-1',spec,lanes,frames:longest.frames};
 }
 export function laneFrame(lane,t){
   return lane.frames[Math.min(Math.floor(t),lane.frames.length-1)];
@@ -54,7 +54,7 @@ export function compareStory(result,t) {
   const f=lanes.map(l=>laneFrame(l,t));
   const unit=({office:'employees',orbit:'crew members',wild:'deer'})[spec.world]||k.people.toLowerCase();
   if(t<1)return 'Same starting conditions · '+spec.people+' '+unit+' · '+Math.round(spec.stock)+'% '+k.stock.toLowerCase();
-  const now=Math.floor(t),event=(spec.surprises?conditions(spec,now).events:spec.events).find(e=>e.at===now);
+  const now=Math.floor(t),event=spec.activities?.find(e=>e.at===now)||(spec.surprises?conditions(spec,now).events:spec.events).find(e=>e.at===now);
   const sorted=f.map(({state},i)=>({i,...state})).sort((a,b)=>b.people-a.people);
   const a=sorted[0],b=sorted.at(-1);
   const delta=a.people-b.people;
@@ -86,11 +86,11 @@ export async function planComparison(input,items,{signal,progress=()=>{},request
       group.signal.throwIfAborted();
       if(points.has(t)){
         progress({count,max,lane:letters[i],t});
-        weights=policy(await request(r,o.settings,group.signal));
+        weights=decision(await request(r,o.settings,group.signal));
         group.signal.throwIfAborted();moves[t]=weights;count++;
         progress({count,max,lane:letters[i],t});
       }
-      advance(r,weights,points.has(t)?'model':'held');
+      advance(r,points.has(t)?weights:weights.weights||weights,points.has(t)?'model':'held');
     }
     return {controller:'model',name:o.settings.model,decisions:moves};
   }

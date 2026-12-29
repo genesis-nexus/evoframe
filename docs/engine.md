@@ -6,6 +6,10 @@ Generation zero contains the initial conditions. Each following generation uses 
 
 The seed defaults to a 32-bit hash of the brief. Climate and candidate search use separate seeded streams indexed by generation. Comparative experiments should reuse the same seed. A recorded proposal is enough to reconstruct that generation without the model provider. The recording format is versioned because changing the evaluator or random sequence changes the replay.
 
+## Recording visual decisions
+
+See [Scene director](scene-director.md) for the event journal, optional loopback director and versioned scene track. Scheduled activities select `evoframe/3` or `evoframe/comparison-2`. Older specs replay with their original state transition rules. For a fully recorded export use `recipe(run, true)`.
+
 ## Synchronized comparisons and local time
 
 A location-aware recipe uses `evoframe/2`. Existing `evoframe/1` recordings keep their original climate function. Use `located(parsePrompt(text))` to attach automatic location and clock settings. The browser and CLI do this for new experiments. Calling `simulate` with a legacy spec retains legacy behavior.
@@ -64,7 +68,7 @@ The six general effects are shortage, storm, aid, freeze, stress and boom. A fre
 
 `localize` runs when a scenario gets its place. It renames a disaster for the planet or replaces it with one that can happen there. `spec.surprises` is `rare` or `often`. `surprises(spec)` then draws at most one disaster per generation from its own seeded stream, with weights for the region and season, and keeps it apart from other disasters. `conditions` merges scheduled events and surprises, so every candidate and every lane faces the same ones.
 
-Recipes with a disaster or with surprises use `evoframe/3` and `evoframe/comparison-2`. Older players reject them instead of replaying them with other rules. Recipes without them keep their format and their results.
+Recipes with a disaster, with surprises or with scheduled activities use `evoframe/3` and `evoframe/comparison-2`. Older players reject them instead of replaying them with other rules. Recipes without them keep their format and their results.
 
 ## Extension points
 
@@ -80,7 +84,8 @@ Recipes with a disaster or with surprises use `evoframe/3` and `evoframe/compari
 - `web/climate.js` maps every site and season to light, sky, fog and ground colors. `web/landscape.js` builds ground, water, woods and skies from them. `web/outskirts.js` and `web/harbor.js` continue a town to the horizon. `web/stage.js` moves people and vehicles, and draws people from the angle at which the camera sees them.
 - `web/tidehaven.js`, `web/wilds.js`, `web/colony.js`, `web/glowwood.js`, `web/metro.js`, `web/sunport.js`, `web/dystopia.js`, `web/workplace.js`, `web/tower.js` and `web/evolution.js` each hold one place.
 - `web/fury.js` draws the moving side of a disaster: funnel, rain, lightning, snow, fire, tremors, impacts and the marks they leave. Scenes call its hooks through `v.fury`. The still side belongs to `climateOf(pal, env)`. An `env.hazard` changes light, air, colors and water, and gives the look a key of its own, so a flooded or dried-out place is baked like another season. `picture()` cuts objects off at the height of flood water and shows the water on the ground. The player prepares the next look in the worker up to three generations ahead and fades between looks.
-- `web/hazards.js` is the panel. It computes the run again with the changed events and adds a sentence for each to the brief.
+- `web/scene-assets.js` stages what the director chose: props, light, walks and groups. The studio calls it by name. The other places hand it their helpers through `v.staging`, which `compose` calls before it sorts the frame.
+- `web/hazards.js` is the disaster panel. It computes the run again with the changed events and adds a sentence for each to the brief.
 - `web/atlas.js` holds the places of the world map, paints its globes and plays the journeys. A new place needs an entry in `places` with a position for wide and for tall screens, and a still picture from `bin/previews.js`.
 - `src/trace.js` imports recorded experiments. It requires a finite metric shared across child observations and ignores untrusted source code. The importer keeps the first 100 finite metrics per observation.
 - `bin/inline.js` bundles the app's small acyclic module graph. It supports named imports from local modules and named exports, one name per line. Preserve that convention or replace it with a standard build tool before introducing more complex module syntax.

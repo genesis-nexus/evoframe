@@ -120,7 +120,7 @@ export function compose(b,v,city,{night,power=1,growth=()=>1,keep=()=>1,after,em
     moving.push([slot+.5,reach(city.cam,a,c),draw]);
   };
   const ground=()=>{
-    show(b,city,city.ground,night,shine(city.ground));
+    v.festive?.();show(b,city,city.ground,night,shine(city.ground));
     const wet=city.light.flood?.z??-1e9,sun=city.cam?city.light.dir:SUN,drop=[-sun[0]/sun[2],-sun[1]/sun[2]];
     if(night<.9)for(const o of objects){
       const k=o.soft?keep(o):o.grow?growth(o):0;if(!(k>.02)||!o.tall||wet>(o.base??o.area[4])+1)continue;
@@ -149,7 +149,7 @@ export function compose(b,v,city,{night,power=1,growth=()=>1,keep=()=>1,after,em
     return city.plate={shot,n,flags,turn:city.turn,wait:0};
   };
   const finish=()=>{
-    v.fury?.rise(b,city,join);
+    v.fury?.rise(b,city,join);v.staging?.(b,city,join);
     const plate=flatten();if(plate){print(b,plate.shot,0,city.y,night,shine(objects[0]),1,1,ember);}
     const jobs=[...moving,...(plate?objects.slice(plate.n):objects).map(o=>[o.rank,0,()=>{
       const k=o.soft?keep(o):o.grow?growth(o):1;if(!(k>.02))return;

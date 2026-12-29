@@ -125,7 +125,8 @@ export function laneLabels(run,t){
     const effect=!f.people?'Population lost':l.controller==='fixed'&&g?'Equal allocation':g?k.actions[g.indexOf(Math.max(...g))]+' · '+Math.round(Math.max(...g)*100)+'%':'Starting conditions';
     const hold=win?.kind==='held'?' · held':'';
     const action=panel.querySelector('.action');
-    action.textContent=effect+hold;
+    const lead=frame.journal?.[0];
+    action.textContent=lead&&['schedule','agent'].includes(lead.origin)?lead.name:effect+hold;
     if(run.spec.world==='office'){
       const load=document.createElement('span');load.className='workload';
       load.textContent='Backlog '+Math.round(f.backlog);action.append(load);
