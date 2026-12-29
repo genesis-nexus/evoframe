@@ -18,36 +18,59 @@ For city only, also set "design":{"people":"Robots","stock":"Charge","health":"U
 Rename the three stocks and actions to match the experiment. Choose 3 rates in [0.7,1.3] multiplying production, protection, expansion respectively. Choose exactly 9 zones in row-major order from housing, solar, tower, factory, lab, park, clinic, depot. Repeats allowed. Match the user's description.
 Steps 2..120, people 1..1000000, stock and health 0..100, pressure 0.4..2. Goal balanced, growth, resilience or reserves.
 Turn the actual scenario into initial conditions, strategies and timed shocks. Event effect must be shortage, aid, storm, freeze (no growth), stress or boom. Event at is an integer from 1 to steps, duration 1..120 and force 0.1..2. Expand repeats. At most 120 events and 6 initial policies. Each policy is three nonnegative relative weights for production, protection and expansion. Do not include predictions, secrets or executable text.`;
-async function request(settings,instruction,body,signal) {
+// Identical requests to the same endpoint and model reuse the first successful reply
+// for the rest of the session, so replaying or restarting a run costs no new calls.
+// Only the raw reply text is kept, in memory. API keys are never part of the cache.
+// Pass settings.cache=false to ask the model again, for example to sample a second answer.
+const memo=new Map(), MEMO_LIMIT=200;
+export const modelCache={hits:0,misses:0,
+  get size(){return memo.size;},
+  clear(){memo.clear();this.hits=0;this.misses=0;}};
+function parseReply(raw){
+  try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
+  catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
+}
+async function request(settings,instruction,body,signal,check=x=>x) {
   const model=settings.model.trim();
   if(!model)throw Error('Enter a model ID.');
   const headers={'Content-Type':'application/json'};
   if(settings.key?.trim())headers.Authorization='Bearer '+settings.key.trim();
   const target=endpointURL(settings.base);
   signal?.throwIfAborted();
+  const cache=settings.cache!==false, key=JSON.stringify([target,model,instruction,body]);
+  if(cache&&memo.has(key)){
+    const raw=memo.get(key);
+    memo.delete(key);memo.set(key,raw);modelCache.hits++;
+    return check(parseReply(raw));
+  }
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),45000);
   const stop=()=>ctrl.abort();
   signal?.addEventListener('abort',stop,{once:true});
+  let raw;
   try{
     const response=await fetch(target,{method:'POST',headers,credentials:'omit',redirect:'error',
       cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal,
       body:JSON.stringify({model,messages:[{role:'system',content:instruction},{role:'user',content:body}]})});
     if(!response.ok)throw Error('Model request returned HTTP '+response.status+'. Check your endpoint, model and key.');
     const data=await response.json();
-    const raw=data.choices?.[0]?.message?.content;
+    raw=data.choices?.[0]?.message?.content;
     if(typeof raw!=='string'||raw.length>50000)throw Error('The model returned no usable JSON.');
-    try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
-    catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
   }catch(e){
     if(ctrl.signal.aborted)throw Error(signal?.aborted?'Request cancelled.':'Model request timed out.');
     if(e instanceof TypeError)throw Error('Cannot reach this model. Check browser CORS permissions or use the local CLI.');
     throw e;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+  // Only replies that pass validation are kept, so a rejected answer can be retried.
+  const value=check(parseReply(raw));
+  if(cache){
+    modelCache.misses++;memo.set(key,raw);
+    if(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
+  }
+  return value;
 }
 export async function compileScenario(prompt,settings,signal){
-  const raw=await request(settings,schema,prompt,signal);
-  return validateSpec({...raw,prompt,seed:hashText(prompt)});
+  return request(settings,schema,prompt,signal,raw=>validateSpec({...raw,prompt,seed:hashText(prompt)}));
 }
 export async function suggest(run,settings,signal){
   const {spec,frames}=run, last=frames.at(-1);
@@ -55,5 +78,5 @@ export async function suggest(run,settings,signal){
     environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),
     lastWinner:last.candidates[0]?.genes});
   const instruction='Propose one strategy. Return only {"weights":[40,35,25]} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. The simulated world evaluates it independently.';
-  return policy((await request(settings,instruction,body,signal)).weights);
+  return request(settings,instruction,body,signal,reply=>policy(reply.weights));
 }
