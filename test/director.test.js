@@ -255,3 +255,9 @@ test('CLI records the direction track, refuses live direction during file replay
   assert.deepEqual(JSON.parse(data),recipe(importRun(data)));
   assert.equal(spawnSync(process.execPath,['bin/simulate.js','--input','examples/after-hours.json','--director','chat']).status,1);
 });
+test('a team that loses people does not open another workstation',()=>{
+  for(let seed=0;seed<40;seed++){
+    const run=simulate({...parsePrompt('A software office of 40 engineers for 13 weeks.'),seed,goal:'growth'});
+    for(const {journal} of run.frames.slice(1))assert.ok(!(journal.some(e=>e.kind==='expansion')&&journal.some(e=>e.kind==='departure')));
+  }
+});
