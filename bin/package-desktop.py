@@ -1,7 +1,7 @@
 """Package the local tools as a Claude Desktop extension. Run after node bin/build.js."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
-import json
+import json, re, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parents[1]
 version = json.loads((root / "package.json").read_text())["version"]
@@ -22,11 +22,35 @@ manifest = {
         {"name": "evoframe_export", "description": "Write a local player and a replay file."}
     ]
 }
-paths = ["bin/mcp.js", "bin/assistant.js", "LICENSE", "package.json", "dist/index.html"]
-paths += ["src/"+s+".js" for s in ["engine","scenario","comparison","environment","model","companion"]]
+# Follow relative imports from the server so a new module can never be left out.
+def modules(entry):
+    seen, todo = set(), [entry]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        for spec in re.findall(r"""\bfrom\s+['"](\.{1,2}/[^'"]+)['"]""", (root / f).read_text()):
+            todo.append((Path(f).parent / spec).as_posix() if not spec.startswith("../") else
+                        str((root / f).parent.joinpath(spec).resolve().relative_to(root)))
+    return sorted(str(Path(p)) for p in seen)
+
+paths = modules("bin/mcp.js") + ["LICENSE", "package.json", "dist/index.html"]
 out = root / "dist" / ("Evoframe-"+version+".mcpb")
 with ZipFile(out, "w", ZIP_DEFLATED) as z:
     z.writestr("manifest.json",json.dumps(manifest, indent=2))
     for f in paths:
         z.write(root / f, f)
-print("Built",out.name)
+
+# Start the packaged server on its own and list its tools, so a broken package fails here.
+with tempfile.TemporaryDirectory() as tmp:
+    ZipFile(out).extractall(tmp)
+    hello = {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"package-check","version":"1"}}}
+    ask = {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+    run = subprocess.run(["node", str(Path(tmp, "bin", "mcp.js"))], input=json.dumps(hello)+"\n"+json.dumps(ask)+"\n",
+                         capture_output=True, text=True, timeout=60)
+    replies = [json.loads(l) for l in run.stdout.splitlines() if l.strip()]
+    names = [t["name"] for r in replies if r.get("id") == 2 for t in r["result"]["tools"]]
+    if run.returncode or names != [t["name"] for t in manifest["tools"]]:
+        sys.exit("The packaged server did not start:\n" + run.stderr[-2000:])
+print("Built", out.name, "with", len(paths), "files")
