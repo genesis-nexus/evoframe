@@ -37,7 +37,7 @@ function weather(b,v,w,h){
 }
 // Where each part of the studio lies in the picture, and how close a film goes.
 const focus={table:[-256,14,1.5],aisle:[150,62,1.3],wide:[0,0,1.06],desks:[64,40,1.22],front:[-54,168,1.3]};
-const follow=scene=>scene?{cheer:[-200],gather:[-200],leave:[230],close:[90]}[scene.move]||focus[scene.focus]:[0];
+export const follow=scene=>scene?{cheer:[-200],gather:[-200],leave:[230],close:[90]}[scene.move]||focus[scene.focus]:[0];
 const glide=(target,time,cue)=>{const k=Math.floor(time),a=clamp(cue.p/.34,0,1),e=a*a*(3-2*a),to=target(k);return target(k-1).map((x,i)=>x+(to[i]-x)*e);};
 // Two-generation shots share a smooth camera path. A manual pan or zoom takes priority.
 function shot(view,time) {

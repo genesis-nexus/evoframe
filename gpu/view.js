@@ -5,6 +5,7 @@ import { Fn,abs,builtinAOContext,clamp,dot,float,length,mix,mrt,normalView,outpu
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
+import { follow } from '../web/scene.js';
 import { stageAt } from './staging.js';
 import { Crowd } from './people.js';
 import { Decor } from './decor.js';
@@ -20,8 +21,10 @@ const sort=m=>m.kind==='boards'?'boards':m.kind==='carpet'?'rug'+(m.id??=++rugs)
 const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.16);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.22),0,1);};
 const film=c=>{const x=c.mul(1.12);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
 
-// Controls cover the front of the floor, so the view sinks when people meet there.
-const rise=(run,time,cue)=>{const front=i=>run.frames[i]?.scene?.focus==='front'?136:0,i=Math.floor(time);if(!cue)return 0;const k=Math.min(1,Math.max(0,cue.p/.34)),e=k*k*(3-2*k);return front(i-1)*(1-e)+front(i)*e;};
+// The view moves to where a scene plays, as in the canvas player: down when people meet in
+// front, where the controls are, and sideways on a narrow screen.
+const glide=(time,cue,of)=>{const i=Math.floor(time);if(!cue)return 0;const k=Math.min(1,Math.max(0,cue.p/.34)),e=k*k*(3-2*k);return of(i-1)*(1-e)+of(i)*e;};
+const framing=(run,time,cue)=>[glide(time,cue,i=>i>0&&run.frames[i]?.scene?follow(run.frames[i].scene)[0]:0),glide(time,cue,i=>run.frames[i]?.scene?.focus==='front'?136:0)];
 export class OfficeView{
   constructor(canvas,{force,phone=false}={}){
     this.canvas=canvas;this.phone=phone;this.look={...START};this.places=new Map();this.pieces=new Map();
@@ -94,16 +97,16 @@ export class OfficeView{
     }
     for(const p of this.pieces.values())p.copies.forEach((c,i)=>{c.visible=i<p.used;});
   }
-  aim(rise=0){
+  aim([side,rise]=[0,0]){
     // Uprights stay upright: the camera looks level and its picture slides, like the lens of
     // an architect's camera.
-    const {camera,look,canvas}=this,W=canvas.width,H=canvas.height,narrow=W/H<.9,wide=narrow?760:1060,high=narrow?760:800,scale=Math.max(Math.min(W/wide,H/high),W/1680,H/1330),units=H/scale;
+    const {camera,look,canvas}=this,W=canvas.width,H=canvas.height,narrow=canvas.clientWidth<=760,wide=narrow?760:1060,high=narrow?760:800,scale=Math.max(Math.min(W/wide,H/high),W/1680,H/1330),units=H/scale;
     // Close to the floor's people, the camera turns around their shoulders instead of the floor.
     const near=Math.min(1,Math.max(0,(START.far-look.far)/(START.far-6))),lift=1.05*near*near*(3-2*near),flat=Math.cos(look.tilt)*look.far,up=Math.sin(look.tilt)*look.far,pivot=metres(...PIVOT);pivot.x+=look.x;pivot.z+=look.y;
     camera.position.set(pivot.x+Math.sin(look.yaw)*flat,up+lift,pivot.z+Math.cos(look.yaw)*flat);camera.rotation.set(0,look.yaw,0);camera.fov=2*Math.atan(units/2/FOCAL)*180/Math.PI;camera.aspect=W/H;
     // In the original picture the pivot lies a little below the middle.
     const low=HORIZON+FOCAL*(EYE[2]-FLOOR)/Math.hypot(EYE[0]-PIVOT[0],EYE[1]-PIVOT[1]),middle=(narrow?.493:.464)-.5,shift=FOCAL*up/flat-(low-rise+middle*units)*(1-near);
-    camera.setViewOffset(W,H,0,shift*scale,W,H);camera.updateMatrixWorld();
+    const room=narrow?Math.max(0,560-W/scale/2):0,aside=Math.min(room,Math.max(-room,side));camera.setViewOffset(W,H,aside*scale,shift*scale,W,H);camera.updateMatrixWorld();
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
   render(run,time,settings={}){
@@ -114,7 +117,7 @@ export class OfficeView{
     this.sun.position.copy(mid).add(dir);this.sun.target.position.copy(mid);this.sun.color.setRGB(...light.sun);this.sun.intensity=PI*day;this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.6*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.8*night));this.air.intensity=PI*(.95-.15*night);this.moon.intensity=.35*night;
     this.scene.environmentIntensity=out?.2:.55;this.glow.strength.value=.1+.26*night;this.dim.value=out?k*.35*(1+night):0;
-    this.aim(this.moved?0:rise(run,time,cue));const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.decor.draw(take,this.camera);this.pipe.render();return take;
+    this.aim(this.moved?undefined:framing(run,time,cue));const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.decor.draw(take,this.camera);this.pipe.render();return take;
   }
   // Compiles every shader and builds every look before the first frame is shown.
   async warm(run,time,settings){
