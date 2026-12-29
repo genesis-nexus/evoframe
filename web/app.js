@@ -25,6 +25,16 @@ let run, time=0, speed=1, playing=!reduced, beforePanel=false, zoom=1, dx=0,dy=0
 let dirty=true, lastUI='',lastPaint=-1, lastClock=0, dragging=false, toastTimer, settings=null;
 let filmMode=false, compiling=null, guide=null, autoplayAfterSeek=false;
 let generationSeconds=4.5, camera={scale:1};
+// Figures step down in sharpness and refresh rate when drawing runs long, and back up
+// when there is time to spare. A paused view is always drawn in full.
+const grades=[{cap:190,hold:0},{cap:150,hold:.07},{cap:120,hold:.07},{cap:96,hold:.07}];
+let grade=1,cost=10,sinceGrade=0;
+function regulate(ms){
+  cost+=(ms-cost)*.12;
+  if(++sinceGrade<24)return;
+  const next=clamp(grade+(cost>15?1:cost<6?-1:0),0,grades.length-1);
+  if(next!==grade){grade=next;sinceGrade=0;}
+}
 fillIcons(document);
 function notify(message,timeout=4700){
   clearTimeout(toastTimer);$('toast').hidden=!message;$('toast').textContent=message;
@@ -50,14 +60,14 @@ function draw(){
   const widthUnit=filmMode?986:compact?1000:w/h<1.45?1120:1150;
   skyLabel(run,time);
   if(run.lanes){
-    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,settled:!playing,zoom,panX:dx,panY:dy});
+    camera=drawLanes(run,time,{clock:time*generationSeconds,static:reduced,settled:!playing,live:playing&&grades[grade],zoom,panX:dx,panY:dy});
     dirty=false;return;
   }
   const office=run.spec.world==='office';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office?(filmMode?745:compact?920:1000):heightUnit,widthUnit,
-    zoom,panX:dx,panY:dy,static:reduced,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing});
+    zoom,panX:dx,panY:dy,static:reduced,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live:playing&&grades[grade]});
   dirty=false;
 }
 function current(){return run.frames[Math.min(Math.floor(time),run.frames.length-1)];}
@@ -150,7 +160,9 @@ function tick(now){
     dirty=true;
   }
   if(dirty&&(now-lastPaint>1000/40||!playing)){
-    lastPaint=now;update();draw();
+    lastPaint=now;update();
+    const start=performance.now();draw();
+    if(playing)regulate(performance.now()-start);
   }
   requestAnimationFrame(tick);
 }

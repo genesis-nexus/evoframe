@@ -1,3 +1,4 @@
+import { stroll } from './people.js';
 import { iso, TAU } from './art.js';
 import { randomFrom, clamp } from '../src/scenario.js';
 const coast=[[-463,9],[-423,-12],[-430,-30],[-365,-61],[-355,-85],[-288,-118],[-255,-112],[-179,-151],[-110,-144],[-42,-171],[71,-160],[114,-134],[187,-143],[238,-109],[271,-116],[325,-85],[328,-60],[369,-42],[355,-20],[398,3],[402,31],[360,52],[350,79],[285,111],[249,105],[183,142],[145,137],[71,175],[32,172],[10,178],[-33,171],[-67,155],[-125,165],[-190,135],[-228,143],[-309,109],[-315,89],[-380,75],[-397,55],[-464,29]];
@@ -372,12 +373,12 @@ export function valley(b,view) {
     // Moving workers travel along the paths to the selected activity.
     const count=clamp(Math.round(15*state.people/view.start*(1-night*.55)),0,49);
     for(let i=0;i<count;i++){
-      const travel=t*(.28+.07*(i%3))+i*4.1;
-      let phase=(Math.sin(travel)+1)*.5;
       const [x0,y0,x1,y1]=[[-327,24,-248,47],[-243,47,-147,16],[-132,17,48,81],[53,73,133,24],[183,1,333,44],[-239,63,-149,131],[113,40,117,104]][i%7];
-      let x=x0+(x1-x0)*phase,y=y0+(y1-y0)*phase+i%4;
-      if(i%7===2)y-=Math.sin(phase*Math.PI)*11;
-      add(y+11,()=>b.person(x,y,1.15,t+i,['#ff5429','#3979ac','#f3cb48','#f8f4cb'][i%4],i%3===1,Math.cos(travel)>0?-1:1,i));
+      const aside=i%4,{x,y:flat,...gait}=stroll([x0,y0+aside],[x1,y1+aside],t*(.27+.05*(i%3))+i*4.1,1.2);
+      const y=flat-(i%7===2?Math.sin((x-x0)/(x1-x0)*Math.PI)*11:0);
+      // Everyone has an errand. Farm hands shoulder a hoe, others carry goods or wave.
+      const carry=i%7===4||i%7===5?'tool':[null,'basket',null,'crate',null][i%5],hello=carry?0:clamp(Math.sin(t*.6+i*2.3)*5-4,0,1);
+      add(y+11,()=>b.person(x,y,1.2,t+i,['#b5523a','#4d7896','#c9a24f','#d9cfae','#6d8a5c'][i%5],i%3===1,1,i,{...gait,carry,wave:hello,mood:state.health}));
     }
     add(180,()=>{
       for(let j=0;j<12;j++)b.box(224+j*6,133+j*3,3,13,5,'#d69961','#99613c','#7e4a2f');

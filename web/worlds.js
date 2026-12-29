@@ -1,3 +1,4 @@
+import { stroll } from './people.js';
 import { celestial } from './atmosphere.js';
 import { iso, TAU } from './art.js';
 import { randomFrom, clamp } from '../src/scenario.js';
@@ -103,19 +104,20 @@ export function orbit(b,v,w,h) {
     rect(-17,-39,34,11,'#dd462e');oval(0,-72,11,11,'#775f6c');oval(0,-72,8,8,'#45b5db');
     if(frame.events.some(e=>e.effect==='aid'))glow(0,-10,43,30,'#ffce36');
   });
-  sites.map(([x,y,z],i)=>({x,y,z:z*scale(i)})).sort((a,b)=>a.y-b.y).forEach(({x,y,z})=>{if(z){dome(b,x,y,z,t);if(state.stock>24)b.lamp(x,y-13,48*z,"cold");}});
-  for(let i=0;i<4;i++){
+  // Crews and domes share one depth order, so people pass behind the buildings.
+  const jobs=sites.map(([x,y,z],i)=>[y,()=>{const k=z*scale(i);if(k){dome(b,x,y,k,t);if(state.stock>24)b.lamp(x,y-13,48*k,"cold");}}]);
+  for(let i=0;i<4;i++)jobs.push([60+i*9,()=>{
     const x=163+i*23,y=60+i*9;
     box(x,y,9,9,40,'#edecdb','#c5d5d6','#8689a5');
     rect(x-9,y-20,18,5,'#48486c');rect(x-9,y-20,.18*state.stock,5,'#72f1da');
-  }
+  }]);
   for(let i=0;i<clamp(Math.ceil(6*state.people/v.start),0,16);i++){
-    const x=65+Math.sin(i*2.26+t*.29)*128,y=78+Math.sin(i*41)*33;
-    const dir=Math.cos(i*2.26+t*.29)>0?-1:1;
-    b.person(x,y,1.14,t+i,'#ebedf3',false,dir,i);
-    oval(x-dir,y-17,5.1,5.2,'#e6e4ed');oval(x-2.6*dir,y-17,3.75,3.7,'#5e4146');
-    oval(x-3.3*dir,y-18,2.25,1.75,'#f4b06e');
+    // Suited crews walk between the domes, tanks and rocket.
+    const y=84+Math.sin(i*41)*31,k=8+7*(i%4);
+    const {x,y:z,...gait}=stroll([65-128+i%5*22,y-k*.5],[65+128-i%3*31,y+k*.5],i*2.26+t*.1,1.24);
+    jobs.push([z,()=>b.person(x,z,1.24,t+i,null,false,1,i,{...gait,outfit:'suit',carry:i%4===2?'crate':null,wave:i%4===1?Math.max(0,Math.sin(t*.7+i)*4-3):0})]);
   }
+  jobs.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
   b.flag(-184,104,1.54,t);
   for(let i=0;i<14;i++)b.stone(228*Math.sin(9*i),137-Math.abs(32*Math.sin(9*i))+Math.cos(i)*12,.77,['#f0a068','#cd6037','#983946','#803142']);
 }
@@ -241,11 +243,9 @@ export function city(b,v,w,h){
   // Pedestrians follow the sidewalks, facing their direction of travel.
   const walkers=clamp(Math.round(11*state.people/v.start*(1-night*.6)),0,26);
   for(let i=0;i<walkers;i++){
-    const path=i*1.91+t*(.11+.03*(i%3)),f=196*Math.sin(path);
-    const edge=[-199,-89,89,199][i%4];
-    const [x,y]=i%3?p(f,edge,7):p(edge,f,7);
-    const dir=(i%3?1:-1)*Math.cos(path)>0?-1:1;
-    jobs.push({y,draw:()=>b.person(x,y,.96,t+i,['#ff9561','#76dbe1','#fff2ae','#faf2ef'][i%4],false,dir,i)});
+    const edge=[-199,-89,89,199][i%4],end=f=>i%3?p(f,edge,7):p(edge,f,7);
+    const {x,y,...gait}=stroll(end(-196),end(196),i*1.91+t*(.044+.012*(i%3)),1.06);
+    jobs.push({y,draw:()=>b.person(x,y,1.06,t+i,['#c4704c','#4f97a0','#d5c07c','#b9bdc6',null][i%5],false,1,i,{...gait,outfit:'street',carry:[null,'phone',null,'mug',null,'laptop'][i%6]})});
   }
   for(let i=0;i<clamp(Math.round(16*state.people/v.start),0,36);i++){
     const dir=i%2===1?1:-1,f=((i*67+t*29)%430-215)*dir;

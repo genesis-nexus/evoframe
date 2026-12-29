@@ -104,7 +104,7 @@ export function drawFrame(canvas,run,time,settings={}) {
   const night=env?env.night:world==='trace'?0:Math.pow(.5-.5*Math.cos(t*.205),3);
   const isTower=world==='office'&&settings.officeView==='tower';
   const lane=[0,1,2].includes(settings.lane)?settings.lane:0;
-  const v={frame,run,world,env,pal,lane,lights:[],state,storm,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
+  const v={frame,run,world,env,pal,lane,live:settings.live,lights:[],state,storm,dry,t,phase,night,start:run.spec.people,seed:run.spec.seed};
   const ctx=canvas.getContext('2d',{alpha:false}),b=brushes(ctx,v);
   const W=canvas.width,H=canvas.height;
   const scale=Math.min(W/(isTower?410:settings.widthUnit??1090),H/(isTower?Math.max(674,settings.heightUnit??825):settings.heightUnit??825))*(settings.zoom||1);

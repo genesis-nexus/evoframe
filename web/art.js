@@ -105,8 +105,8 @@ export function brushes(ctx,view={}) {
       poly([[-16,-21],[-12,-33],[4,-23]],'#ffffff22');
     });
   }
-  function person(x,y,s,t,coat='#ff8a4c',hat=false,dir=1,id=10){
-    passerby({ctx,at,line,oval,poly,grad},x,y,s,t,coat,hat,dir,id);
+  function person(x,y,s,t,coat='#ff8a4c',hat=false,dir=1,id=10,more){
+    passerby(this,x,y,s,t,coat,hat,dir,id,more);
   }
   function flag(x,y,s,t,color='#ff5b33'){
     at(x,y,s,()=>{
@@ -123,5 +123,5 @@ export function brushes(ctx,view={}) {
       oval(x+dx,y+dy,size,size*.6,pal[i%pal.length]);
     }
   }
-  return {lamp,pal,ctx,path,poly,line,rect,oval,grad,glow,at,shade,box,stone,pine,tree,person,flag,specks};
+  return {live:view.live?{count:0,cap:140,hold:.07,...view.live}:null,lamp,pal,ctx,path,poly,line,rect,oval,grad,glow,at,shade,box,stone,pine,tree,person,flag,specks};
 }
