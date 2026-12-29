@@ -12,7 +12,7 @@ import { colony } from './colony.js';
 import { glowwood } from './glowwood.js';
 import { metro } from './metro.js';
 import { dystopia } from './dystopia.js';
-import { softStill,stillArea,stillFor } from './previews.js';
+import { hazeOf,softStill,stillArea,stillFor } from './previews.js';
 import { randomFrom, clamp } from '../src/scenario.js';
 import { isDisaster } from '../src/disasters.js';
 import { fury } from './fury.js';
@@ -136,10 +136,10 @@ export function drawFrame(canvas,run,time,settings={}) {
   v.fury?.over(b,w,h);
   // While a place is being drawn, a still picture of it holds the view and then fades.
   if(v.blank||v.veil){
-    const image=softStill(stillFor(world,env?.planet,isTower)),area=stillArea;
+    const id=stillFor(world,env?.planet,isTower),image=softStill(id),area=stillArea;
     if(image){ctx.save();ctx.globalAlpha=v.blank?1:v.veil;ctx.imageSmoothingQuality='high';if(v.blank){
-      // Its sky and its ground go on to the edges of a tall or a wide view.
-      const {width:x,height:y}=image,e=Math.ceil(y*.02),r=Math.round(y*.1);ctx.drawImage(image,0,r,x,e,-w,-h,2*w,h+1);ctx.drawImage(image,0,y-r-e,x,e,-w,0,2*w,h);}
+      // Around it, its own colors go on softly to the edges of a tall or a wide view.
+      const c=hazeOf(id),y=area.y,e=y+area.h;ctx.drawImage(c,0,0,c.width,1,-w,-h,2*w,Math.max(0,y+h)+1);ctx.drawImage(c,-w,y,2*w,area.h);ctx.drawImage(c,0,c.height-1,c.width,1,-w,e-1,2*w,Math.max(0,h-e)+1);}
       ctx.drawImage(image,area.x,area.y,area.w,area.h);if(night>.05){ctx.globalAlpha*=night*.62;b.rect(-w,-h,2*w,2*h,'#070d24');}ctx.restore();}
     else if(v.blank)b.rect(-w,-h,2*w,2*h,b.grad(0,-h,0,h,'#17304a','#0a1524'));
   }
