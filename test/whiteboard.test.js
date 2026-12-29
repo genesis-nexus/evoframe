@@ -9,19 +9,28 @@ import { boardSeries, BOARD_SPAN, BACKLOG_CAP } from '../web/workplace.js';
 const office = () => importRun(readFileSync('examples/three-bosses.json', 'utf8'));
 
 // A stand-in 2D context that records every call, so the board can be checked without a canvas package.
+// It also answers the few queries a renderer makes (transforms, pixel buffers, offscreen canvases).
 function recorder() {
   const calls = [];
   const gradient = {addColorStop() {}};
-  const ctx = new Proxy({}, {
-    get(target, key) {
-      if (key in target) return target[key];
-      if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
-      if (key === 'measureText') return () => ({width: 0});
-      return (...args) => { calls.push([key, ...args]); };
-    },
-    set(target, key, value) { target[key] = value; return true; }
-  });
-  return {calls, canvas: {width: 800, height: 600, getContext: () => ctx}};
+  class Canvas {
+    constructor(width, height) { this.width = width; this.height = height; }
+    getContext() {
+      const canvas = this;
+      return this.ctx ??= new Proxy({canvas}, {
+        get(target, key) {
+          if (key in target) return target[key];
+          if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
+          if (key === 'measureText') return () => ({width: 0});
+          if (key === 'getTransform') return () => ({a: 1, b: 0, c: 0, d: 1, e: 0, f: 0});
+          if (key === 'createImageData') return (w, h) => ({width: w, height: h, data: new Uint8ClampedArray(w * h * 4)});
+          return (...args) => { calls.push([key, ...args]); };
+        },
+        set(target, key, value) { target[key] = value; return true; }
+      });
+    }
+  }
+  return {calls, canvas: new Canvas(800, 600)};
 }
 
 test('both series share one time axis and the backlog cap is explicit', () => {
