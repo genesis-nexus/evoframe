@@ -104,6 +104,8 @@ Open **Local engine** or the chip icon. Enter a base URL, the provider's model I
 
 One planning call converts the brief to a validated specification. Optionally request a policy proposal before each of the first 4 or 12 generations, or before every generation up to the 120-generation limit. The same local evaluator scores every proposal. Stop additional calls in the inspector. A failed live proposal pauses playback and computes the remaining decisions locally. A failed planning request leaves the prior movie in place.
 
+Within a tab or a CLI process, an identical request to the same endpoint and model reuses the first valid reply instead of calling the provider again. Restarting a run, replaying it after changing the view or running the same AI comparison twice therefore costs no new calls. The cache holds up to 200 replies in memory, never stores keys and keeps no reply that failed validation. In the JavaScript API, pass `cache:false` in the model settings to ask again, and read `modelCache.hits` to count the calls saved.
+
 The browser sends requests directly to the selected provider. The app keeps keys in tab memory. Saved comparisons include model IDs and decisions. Recipes omit API keys and endpoint URLs. The text you enter as a prompt is part of the recipe. Use a trusted endpoint and a restricted, revocable key. Only HTTPS and HTTP loopback endpoints are accepted. CORS, local-network permissions or hosting policies can restrict browser access. Use the CLI with environment variables if browser requests are unavailable or you prefer to keep a key out of the browser.
 
 ```sh
