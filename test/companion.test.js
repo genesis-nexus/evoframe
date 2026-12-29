@@ -120,3 +120,34 @@ test('modern MCP requests work without an initialization handshake',()=>{
   assert.deepEqual(JSON.parse(r[2].result.content[0].text).next,[1,5]);
   assert.equal(r[3].error.code,-32022);
 });
+test('assist mode offers the split to the search, reveals no future turns and replays exactly',()=>{
+  const final=compute({scenario,choices,mode:'assist'});
+  assert.equal(final.report.complete,true);
+  assert.equal(final.report.mode,'assist');
+  assert.equal(final.report.proposals.offered,20);
+  const run=final.run;
+  assert.equal(run.lanes,undefined);
+  const kept=run.frames.filter(f=>f.candidates[0]?.kind==='model').length;
+  assert.equal(final.report.proposals.selected,kept);
+  assert.deepEqual(run.frames[6].candidates.find(v=>v.kind==='model').genes,[.47,.48,.05]);
+  for(const f of run.frames.slice(1))assert.equal(f.candidates.length,12);
+  assert.deepEqual(importRun(JSON.stringify(recipe(run))),run);
+  for(let i=0;i<4;i++){
+    const now=compute({scenario,choices:choices.slice(0,i),mode:'assist'});
+    assert.equal(now.run,null);
+    assert.equal(now.report.state.turn,5*i);
+    assert.equal(now.report.state.health,run.frames[i*5].state.health);
+    assert.deepEqual(now.report.next,[1+i*5,(i+1)*5]);
+  }
+  const alone=compute({scenario,choices:[],mode:'assist'});
+  assert.equal(alone.report.baselineState.health,alone.report.state.health);
+});
+test('assist mode searches under the chosen objective and refuses a fixed one',()=>{
+  const r=compute({scenario,choices,mode:'assist',baseline:'resilience'});
+  assert.equal(r.report.goal,'resilience');
+  assert.equal(r.run.spec.goal,'resilience');
+  assert.equal(compute({scenario,choices,mode:'assist'}).report.goal,spec.goal);
+  assert.throws(()=>compute({scenario,choices,mode:'assist',baseline:'fixed'}),/objective/);
+  assert.throws(()=>compute({scenario,choices,mode:'auto'}),/mode/);
+  assert.notEqual(compute({scenario,choices:[],mode:'assist'}).tag,compute({scenario,choices:[]}).tag);
+});
