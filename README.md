@@ -15,7 +15,7 @@ npm run check
 npm start
 ```
 
-Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all five browser players in `dist/`.
+Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all six browser players in `dist/`.
 
 For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
 
@@ -207,6 +207,26 @@ Each tower shows one observation, its color identifies an island modulo four, an
 
 ```sh
 node bin/simulate.js --input examples/openevolve.jsonl --metric combined_score --out trace.json
+```
+
+## Use your run as a live macOS wallpaper
+
+Evoframe Wallpaper plays one of your own runs behind the desktop icons. It loops the run on its own: the last scene holds, fades out and the run starts again. It makes no network requests or model calls, and it pauses while the screen sleeps, locks or shows a screen saver.
+
+Build it on a Mac with Node.js 20 or newer and the Xcode command line tools (`xcode-select --install`).
+
+```sh
+sh mac/build.sh
+open "mac/build/Evoframe Wallpaper.app"
+```
+
+Click the sparkles icon in the menu bar and choose **Choose a Run…**. Pick a `Replay.json` you saved from the player, or a `Watch.html` from `~/Evoframe-Runs`. The menu also pauses playback, shows captions, fills every display and opens the app at login. A build from source runs on the Mac that built it. The **Wallpaper app** workflow also builds a copy for download, which macOS treats as from an unidentified developer.
+
+To use a run with another wallpaper app, or to watch it full screen in a browser, write it out as one page.
+
+```sh
+npm run build
+node bin/wallpaper.js Replay.json my-wallpaper.html
 ```
 
 ## Render a film

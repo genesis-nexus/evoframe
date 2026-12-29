@@ -7,7 +7,7 @@ Evoframe is a local-first simulation engine with a live 3D player. Preserve the 
 1. Read the assigned issue and check for a linked pull request. The [starter tasks](docs/starter-tasks.md) are independent proposals. Use the issue or the maintainer's assignment to coordinate ownership.
 2. Work on a separate branch from current `main`, for example `agent/12-office-occupancy`. Use a separate clone or worktree for each simultaneous session. Keep unrelated work intact.
 3. Identify the scenario and acceptance check before editing. Coordinate changes to shared formats or the evaluator with other active contributors.
-4. Run `npm run check` with Node.js 20 or newer. This runs tests and builds all five offline HTML players. No dependency install, network access or model key is needed.
+4. Run `npm run check` with Node.js 20 or newer. This runs tests and builds all six offline HTML players. No dependency install, network access or model key is needed.
 5. Open a focused pull request. Include the issue, what changed, how to reproduce it, checks run, and any remaining uncertainty. Link the branch and the last tested commit if handing off unfinished work.
 
 ## Source map
@@ -29,6 +29,7 @@ Evoframe is a local-first simulation engine with a live 3D player. Preserve the 
 | Work on a model or assistant | `src/model.js`, `src/companion.js`, `bin/mcp.js`, `web/chat.js` | `test/model.test.js` and `test/companion.test.js` |
 | Explore constrained local decisions | `lab/quarter.js`, `lab/signals.js`, `lab/run.js`, `lab/player.js` | `test/decision.test.js` and [the experiment guide](lab/README.md) |
 | Build and export | `bin/inline.js`, `bin/build.js`, `lab/build.js`, `bin/film.js` | Rebuild from source and open the generated file offline |
+| Change the live wallpaper | Wallpaper mode in `web/app.js` and `web/style.css`, `bin/wallpaper.js`, the macOS app in `mac/` | `test/wallpaper.test.js`, then `sh mac/build.sh` on a Mac and a full loop on the desktop |
 
 ## Preserve the experiment
 

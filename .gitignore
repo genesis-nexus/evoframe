@@ -7,3 +7,4 @@ dist/
 runs/
 .DS_Store
 *-cache.json
+mac/build/

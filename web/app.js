@@ -32,6 +32,10 @@ let run, time=0, speed=1, playing=!reduced, beforePanel=false, zoom=1, dx=0,dy=0
 let dirty=true, lastUI='',lastPaint=-1, lastClock=0, dragging=false, toastTimer, settings=null;
 let filmMode=false, compiling=null, guide=null, autoplayAfterSeek=false;
 let generationSeconds=4.5, camera={scale:1};
+// Wallpaper mode plays a run full screen with no controls, again and again, for a desktop
+// background. It needs no network and no model, like any saved run.
+const wallpaper=document.body.dataset.mode==='wallpaper'||/^#wallpaper\b/.test(location.hash);
+let restingUntil=0;
 // Figures step down in sharpness and refresh rate when drawing runs long, and back up
 // when there is time to spare. A paused view is always drawn in full.
 const grades=[{cap:190,hold:0},{cap:150,hold:.07},{cap:120,hold:.07},{cap:96,hold:.07}];
@@ -177,16 +181,24 @@ function tick(now){
       if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
     }
     time=Math.min(time,run.frames.length-.001);
-    if(finished())playing=false;
+    if(finished()&&!wallpaper)playing=false;
+    if(finished()&&wallpaper)rest(now);
     dirty=true;
   }
-  if(dirty&&(now-lastPaint>1000/40||!playing)){
+  if(dirty&&(now-lastPaint>1000/(wallpaper?30:40)||!playing)){
     lastPaint=now;update();
     // Slow frames leave more time for sharpening, so a busy city still finishes.
     budget=playing?clamp(dt*450,8,45):30;const start=performance.now();draw();
     if(playing&&!camera?.pending)regulate(performance.now()-start);
   }
   requestAnimationFrame(tick);
+}
+// At the end the last scene holds for a few seconds, fades out and the run starts again.
+function rest(now){
+  if(!restingUntil){restingUntil=now+6000;return;}
+  if(now<restingUntil||$('stage').classList.contains('fading'))return;
+  $('stage').classList.add('fading');
+  setTimeout(()=>{time=0;restingUntil=0;resetCamera();lastUI='';dirty=true;update();$('stage').classList.remove('fading');},1400);
 }
 function playPause(){
   if(compiling)return;
@@ -471,6 +483,7 @@ canvas.onpointermove=e=>{
   dy=clamp(dragging.dy+(e.clientY-dragging.y)*px,-reach().y,reach().y);dirty=true;
 };
 window.addEventListener('keydown',e=>{
+  if(wallpaper)return;
   if(panel.open||e.target.matches('textarea,input,select')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='m'||e.key==='M'){if(atlas.isOpen())atlas.close();else openMap();return;}
   if(atlas.isOpen())return;
@@ -520,5 +533,15 @@ if(!replay&&start==='director')jump(1.12,false);
 if(replay){
   $('connection').onclick=()=>notify('Offline replay. Open the full player to configure an API connection.');
   $('activeModel').textContent='Offline replay';
+}
+if(wallpaper){
+  filmMode=true;playing=true;
+  $('stage').classList.add('movie','wallpaper');
+  $('stage').classList.toggle('captions',/captions/.test(location.hash));
+  // A host app pauses the wallpaper while the screen sleeps or is locked.
+  window.evoframeWallpaper={
+    pause(on){playing=!on;lastClock=0;dirty=true;update();},
+    captions(on){$('stage').classList.toggle('captions',!!on);}
+  };
 }
 requestAnimationFrame(tick);
