@@ -62,11 +62,11 @@ function earth(peaks){
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
-  const broken=snowy.sub(smoothstep(40,16,p.y).mul(.3)).add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
+  const broken=snowy.sub(smoothstep(50,22,p.y).mul(.7)).add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
   const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.5,.58,.74),vec3(.76,.79,.85),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
-  const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
+  const lit=dot(up,sunWay),high=smoothstep(4,26,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
   // Below the snow's edge lies a band of scree: broken grey stone between snow and grass.
   const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
   // At night in some worlds the peaks take a colored edge light, and low ground glows with specks

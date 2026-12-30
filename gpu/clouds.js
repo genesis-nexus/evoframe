@@ -15,12 +15,12 @@ export function heapsFor({top},cam,count=5){
 
 // One soft puff, white on top and greyer below, with a ragged rim, as a picture every puff
 // of every cloud shares.
-function puff(size=128){
+function puff(size=256){
   const data=new Uint8Array(size*size*4),n=(x,y)=>{const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s);},smooth=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return n(i,j)*(1-u)*(1-v)+n(i+1,j)*u*(1-v)+n(i,j+1)*(1-u)*v+n(i+1,j+1)*u*v;};
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const dx=x/(size-1)*2-1,dy=y/(size-1)*2-1,r=Math.hypot(dx,dy),fray=smooth(x/9,y/9)*.55+smooth(x/4,y/4)*.3,edge=Math.max(0,1-(r/(.72+fray*.32))**2)**1.4;
+    const dx=x/(size-1)*2-1,dy=y/(size-1)*2-1,r=Math.hypot(dx,dy),fray=smooth(x/18,y/18)*.55+smooth(x/8,y/8)*.3,rim=r/(.7+fray*.3),edge=rim>=1?0:rim<=.86?1:1-((rim-.86)/.14)**2*(3-2*(rim-.86)/.14);
     // Rows run from the bottom of the picture up, so a high y is the top of the puff.
-    const lit=.5+.5*(y/(size-1))**.8+(smooth(x/6+3,y/6)-.5)*.22,k=(y*size+x)*4,c=Math.round(255*Math.min(1,lit));
+    const lit=.5+.5*(y/(size-1))**.8+(smooth(x/24+3,y/24)-.5)*.2,k=(y*size+x)*4,c=Math.round(255*Math.min(1,lit));
     data[k]=c;data[k+1]=c;data[k+2]=Math.min(255,c+6);data[k+3]=Math.round(255*edge);
   }
   const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);Object.assign(map,{magFilter:THREE.LinearFilter,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,needsUpdate:true});return map;
@@ -32,7 +32,7 @@ export class Clouds{
     // each heap has a lit top and a shaded belly; the sky's light dims them toward night.
     const map=puff(),light=this.light=uniform(1),shades=[.45,.6,.74,.88,1].map(k=>{
       const m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,fog:false}),t=texture(map);
-      m.colorNode=t.rgb.mul(mix(vec3(.62,.7,.86),vec3(1.04,1.02,.98),k*k)).mul(k*.36+.5).mul(light);m.opacityNode=t.a.mul(.92);return m;
+      m.colorNode=t.rgb.mul(mix(vec3(.62,.7,.86),vec3(1.04,1.02,.98),k*k)).mul(k*.34+.64).mul(light);m.opacityNode=t.a.mul(.92);return m;
     });
     this.metres=metres;this.group=new THREE.Group();this.heaps=[];
     heaps.forEach(([a,b,z,size,flat],h)=>{
