@@ -41,16 +41,18 @@ function shell(m){
   m.box(-190,B0+2.4,F,70,1,HEAD,slate);for(let i=0;i<20;i++)m.box(-257+i*7.05,B0+4.6,F,2.7,1.6,HEAD-.5,i%2?walnut:oak);m.box(-190,B0+7,F+50,31,1.4,52,slate);
   m.box(A0+2,100,F+32,1.4,80,74,black);m.quad([A0+3.6,22,F+34],[A0+3.6,178,F+34],[A0+3.6,178,F+104],[A0+3.6,22,F+104],matte,{n:[1,0,0]});m.box(A0+5,100,F+31,2,60,1,chrome);
 }
+// People, charts and paper are drawn over the pieces marked `live`, so those never join the
+// flat backdrop that a player keeps of everything behind the first person.
 const design=plan('workplace',(c,season)=>{
   const d=draughtsman(),leaf=foliage[season],light={...lightOf(c,cam),lamp:[.2,.115,.055],lamps,hall:[A0-3,B0-3,END+9,END+9,F-1,F+HEAD+20]};
   light.fog={...light.fog,near:light.fog.near*1.6,length:light.fog.length*1.4};light.sky=light.sky.map((x,i)=>x*[1.12,1.06,1][i]);
   const ground=draughtsman().put([-9000,-9000,A0-8,B0-8,-50],m=>town(m,cam,c,leaf,{near:260,reach:.69,free:(a,b)=>a>-330&&b>-276,low:(a,b)=>34+.62*Math.max(Math.max(0,-a-300),Math.max(0,-b-240))}));
-  d.put([A0-8,B0-8,END,END,F-40],shell,{shell:true});
+  d.put([A0-8,B0-8,END,END,F-40],shell,{shell:true,live:true});
   const put=(a,b,w,h,draw,more)=>d.put([a-w,b-h,a+w,b+h,F],draw,more),plants=[[-236,-150,1.25],[-238,206,1.35],[-104,-186,1.5],[96,-184,1.2],[322,-178,1.45],[66,396,1.4],[396,204,1.2],[388,24,1.2],[-238,14,1.05]];
   put(-190,-186,59,16.4,m=>at(m,counter,-190,-186));put(-222,-64,19.5,41,m=>at(m,p=>sofa(p,40),-222,-64,-Math.PI/2));put(-160,-66,16,27,m=>at(m,lowtable,-160,-66,Math.PI/2));put(-128,-116,15,15,m=>at(m,p=>beanbag(p,'#e0a94e'),-128,-116,.6));
-  put(...TABLE,58,52,m=>at(m,roundtable,...TABLE),{table:true});
-  for(let i=0;i<9;i++)put(...seatAt(i),40,40,m=>at(m,p=>desk(p,i),...seatAt(i),i%3===1?Math.PI:0),{station:i,...(i===8?{grow:true}:{})});
-  put(250,176,49,19,m=>at(m,printer,250,176),{printer:true});put(A0+13,276,10.5,46,m=>at(m,p=>shelf(p,45,3),A0+13,276,-Math.PI/2));put(-88,334,49,28.5,m=>at(m,pingpong,-88,334));
+  put(...TABLE,58,52,m=>at(m,roundtable,...TABLE),{table:true,live:true});
+  for(let i=0;i<9;i++)put(...seatAt(i),40,40,m=>at(m,p=>desk(p,i),...seatAt(i),i%3===1?Math.PI:0),{station:i,live:true,...(i===8?{grow:true}:{})});
+  put(250,176,49,19,m=>at(m,printer,250,176),{printer:true,live:true});put(A0+13,276,10.5,46,m=>at(m,p=>shelf(p,45,3),A0+13,276,-Math.PI/2));put(-88,334,49,28.5,m=>at(m,pingpong,-88,334));
   put(10,300,15,15,m=>at(m,p=>beanbag(p,'#c9566a'),10,300,1.9));put(44,338,15,15,m=>at(m,p=>beanbag(p,'#2f8a86'),44,338,2.6));put(352,-104,19.5,34,m=>at(m,p=>sofa(p,33,'#c96a3f'),352,-104,Math.PI/2));
   plants.forEach(([a,b,s],i)=>put(a,b,12*s,12*s,m=>at(m,p=>foliageplant(p,s,i*1.7),a,b)));
   return {ground,objects:d.objects,half:600,y:0,cam,light,survey:{sun:light.dir,cell:5,fine:1300,close:[60,40,360]},veils:[m=>{m.quad([A0-9,B0-9,F+HEAD+1],[END+60,B0-9,F+HEAD+1],[END+60,END+60,F+HEAD+1],[A0-9,END+60,F+HEAD+1],matte,{size:60,n:[0,0,1]});}]};
