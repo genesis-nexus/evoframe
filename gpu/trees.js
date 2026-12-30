@@ -5,7 +5,7 @@
 // distance as they do.
 import { chance,surface } from '../web/architect.js';
 import { TAU } from '../web/art.js';
-import { blob,canopy,needle } from '../web/landscape.js';
+import { blob,boulder,canopy,needle } from '../web/landscape.js';
 
 // Bark, darker and greyer than the timber of houses.
 const bark=surface('plain','#5c4636',{grain:.45});
@@ -46,5 +46,35 @@ export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,w
     const q=near*(far/near)**(((i+.5)/count)**.82),[a,b]=cam.floor((chance(i,seed)-.5)*2*(q*wide+30),q),k=where(a,b,q);if(!(chance(seed+3,i)<k))continue;
     const z=height(a,b),s=(.72+chance(i,seed+5)*.62)*size,lod=q<430?0:q<1050?1:2;if(chance(seed+9,i)<share)broadleaf(m,a,b,z,s*.9,c.leaves[i%3],i,Math.max(1,lod));else pine(m,a,b,z,s,c.needles[i%3],i,lod);n++;
   }
+  undergrowth(m,cam,c,height,{seed});
   return n;
+}
+// Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
+// so that no slope below the snow lies bare. The herd's meadow keeps its grass and flowers
+// but no shrubs or stones, so the deer walk clear.
+const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('leaf',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),shrubs=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'].map(x=>canopy(x));
+const herd=(a,b)=>a>30&&a<462&&b>24&&b<472;
+export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150}={}){
+  const f=m.face(4,2,0,seed),winter=!!c.light?.snow;
+  for(let i=0;i<count;i++){
+    const q=near*(far/near)**chance(i,seed+21),[a,b]=cam.floor((chance(seed+22,i)-.5)*2*(q*.9+40),q),z=height(a,b);
+    if(z<1.4||z>150)continue;
+    const kind=chance(i,seed+23),k=1+q/900;
+    if(kind<.24&&!herd(a,b)){
+      // A shrub: a few rough clumps of leaves around a low center.
+      const n=3+Math.floor(chance(i,24)*3),r=(1.3+chance(i,25)*1.4)*k;
+      for(let j=0;j<n;j++){const t=j*2.4+i,o=j?r*.9:0;blob(m,a+Math.cos(t)*o,b+Math.sin(t)*o,z+r*.75,r*(.75+chance(j,i)*.4),r*(.75+chance(i,j)*.4),r*.7,shrubs[(i+j)%4],[3,5],.3,i*7+j);}
+    }else if(kind<.3&&!herd(a,b)){boulder(m,a,b,z,(1.2+chance(i,26)**2*4)*k,c.rock,i);}
+    else if(kind<.72){
+      // A tuft of grass: blades that lean out from one root.
+      const tall=(2.2+chance(i,27)*1.8)*k,mat=grassy[i%3];
+      for(let j=0;j<7;j++){const t=j/7*TAU+i,lean=.5+chance(j,i)*.6,w=.32*k,base=[a+Math.cos(t)*.4*k,b+Math.sin(t)*.4*k],n=[Math.cos(t)*.5,Math.sin(t)*.5,.85];
+        const p0=m.vertex([base[0]-Math.sin(t)*w,base[1]+Math.cos(t)*w,z],n,0,0),p1=m.vertex([base[0]+Math.sin(t)*w,base[1]-Math.cos(t)*w,z],n,1,0),tip=m.vertex([base[0]+Math.cos(t)*lean*tall*.6,base[1]+Math.sin(t)*lean*tall*.6,z+tall],n,.5,1);m.tri(p0,p1,tip,mat,f);m.tri(p1,p0,tip,mat,f);}
+    }else if(!winter){
+      // Wildflowers: small heads of one color on short stems.
+      const mat=blooms[Math.floor(chance(i,28)*blooms.length)],n=4+Math.floor(chance(i,29)*4);
+      for(let j=0;j<n;j++){const x=a+(chance(j,i+3)-.5)*3.4*k,y=b+(chance(i+3,j)-.5)*3.4*k,h=z+(1+chance(j,i)*.9)*k,s=.42*k;
+        for(const t of [0,Math.PI/2]){const u=[Math.cos(t)*s,Math.sin(t)*s],p0=m.vertex([x-u[0],y-u[1],h],[0,0,1],0,0),p1=m.vertex([x,y,h+s*.8],[0,0,1],.5,1),p2=m.vertex([x+u[0],y+u[1],h],[0,0,1],1,0),p3=m.vertex([x,y,h-s*.8],[0,0,1],.5,0);m.tri(p0,p2,p1,mat,f);m.tri(p2,p0,p1,mat,f);m.tri(p0,p3,p2,mat,f);m.tri(p2,p3,p0,mat,f);}}
+    }
+  }
 }
