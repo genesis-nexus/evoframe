@@ -11,6 +11,7 @@ import { Crowd } from './people.js';
 import { Critters } from './critters.js';
 import { Clouds } from './clouds.js';
 import { peakMap } from './peakmap.js';
+import { groundMap,overlay } from './groundmap.js';
 import { Painter,geometry } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
@@ -21,6 +22,14 @@ import { Weather,swell } from './weather.js';
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
 const FLAT=new Set(['street','paving','grass']);
+// The flat surfaces of a model that lie on the ground and face the sky, by material.
+function lying(m){
+  const up=new Set(),not=new Set();
+  for(let t=0;t<m.M.length;t++){const x=m.M[t];if(!FLAT.has(x.kind)||not.has(x))continue;let ok=true;for(let j=0;j<3;j++){const i=m.I[t*3+j];if(m.N[i*3+2]<.9||m.P[i*3+2]>6)ok=false;}if(ok)up.add(x);else not.add(x);}
+  for(const x of not)up.delete(x);return up;
+}
+// Places whose streets and lawns get a picture from above (groundmap.js).
+const DETAILED=new Set(['city','metro','dystopia','orbit','office']);
 const metres=(a,b,z=0)=>new THREE.Vector3(a/UNIT,z/UNIT,b/UNIT);
 const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.18),0,1);};
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
@@ -39,8 +48,8 @@ function pictured(atlas,two){
 // steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
-function earth(peaks){
-  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+function earth(peaks,above){
+  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
   if(peaks){
@@ -72,6 +81,12 @@ function earth(peaks){
   m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
   const bumped=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));m.normalNode=peaks?bumped.add(transformNormalToView(up).sub(normalView)).normalize():bumped;return m;
 }
+// Streets, paving and lawns of the ground: their picture from above where it reaches, with
+// the fine grain of the graphics card over it.
+function paved(ground){
+  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,grain=noise(p.x.mul(2.3),p.z.mul(2.3)).mul(.08).add(noise(p.x.mul(9),p.z.mul(9)).mul(.05)).add(.94);
+  m.colorNode=vec4(overlay(ground,attribute('paint','vec3'),UNIT).mul(grain),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
+}
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
   m.colorNode=vec4(attribute('paint','vec3'),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
@@ -99,9 +114,11 @@ function sea(){
 
 export class WorldView{
   constructor(canvas,{force,phone=false}={}){
-    this.canvas=canvas;this.phone=phone;this.places=new Map();this.pieces=new Map();this.look={yaw:0,tilt:0,zoom:1};
+    this.canvas=canvas;this.phone=phone;this.places=new Map();this.pieces=new Map();this.jobs=[];this.look={yaw:0,tilt:0,zoom:1};
     this.renderer=new THREE.WebGPURenderer({canvas,antialias:false,forceWebGL:force==='webgl',powerPreference:'high-performance'});
   }
+  // Whether pictures are still being painted, so that a paused view keeps drawing.
+  get busy(){return this.jobs.length>0;}
   get backend(){return this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';}
   async start(){
     const r=this.renderer;await r.init();r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.toneMapping=THREE.NoToneMapping;
@@ -118,7 +135,7 @@ export class WorldView{
     pipe.outputNode=Fn(()=>{const c=film(color.rgb.add(glow.rgb)),g=grade(pow(c,vec3(1/2.1)));return vec4(mix(g,vec3(.01,.06,.13),edge.mul(.3)),1);})();
   }
   // Builds a place once for each look: its ground, water, woods and every object, painted.
-  place(city){
+  place(city,world){
     if(this.places.has(city.id))return this.places.get(city.id);
     const group=new THREE.Group(),snow=city.light?.snow?[.78,.84,.92]:null,painter=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),land=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),ground=model();city.ground.draw(ground);
     // Buildings near the eye get more of the picture than those far away.
@@ -127,19 +144,38 @@ export class WorldView{
     // model, as on the outskirts of a city, get a picture of their own.
     const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
-    const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i]),corners:!!o.tree});});
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth(city.stones?peakMap(city.floorAt):null);
-    const mesh=(g,parent,own)=>{
+    // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
+    // a mesh of its own.
+    const detailed=DETAILED.has(world),models=city.objects.map(o=>{const m=model();o.draw(m);return m;}),low=models.map(m=>detailed?lying(m):new Set());
+    const objects=models.map((m,i)=>land.add(m,{name:'o'+i,detail:near(away[i]),corners:x=>!!city.objects[i].tree||low[i].has(x),sort:x=>low[i].has(x)?'flat':''}));
+    // Streets, paving and lawns around the place get a picture from above, painted a little
+    // each frame once the place shows (groundmap.js).
+    let detail=null,laid=null;
+    if(detailed){
+      let [a0,b0,a1,b1]=[1e9,1e9,-1e9,-1e9];for(const o of city.objects){const [p,q,r,t]=o.area;a0=Math.min(a0,p);b0=Math.min(b0,q);a1=Math.max(a1,r);b1=Math.max(b1,t);}
+      const [ea,eb]=city.cam.eye;a0=Math.max(Math.min(a0,ea)-40,ea-1700);a1=Math.min(Math.max(a1,ea)+40,ea+1700);b0=Math.max(Math.min(b0,eb)-40,eb-1700);b1=Math.min(Math.max(b1,eb)+40,eb+1700);
+      if(a1>a0&&b1>b0){
+        const size=this.phone?1024:1536,kinds=new Set([...FLAT,'ground']);
+        detail=groundMap([{m:ground,keep:x=>kinds.has(x.kind)}],{area:[a0,b0,a1,b1],size,snow:!!snow});this.jobs.push(detail);
+        // Objects come and go, so what lies on the ground gets a picture apart from the ground's.
+        const own=models.map((m,i)=>({m,keep:x=>low[i].has(x)})).filter((x,i)=>low[i].size);
+        if(own.length){let [p0,q0,p1,q1]=[1e9,1e9,-1e9,-1e9];for(const {m} of own)for(let j=0;j<m.P.length;j+=3){p0=Math.min(p0,m.P[j]);q0=Math.min(q0,m.P[j+1]);p1=Math.max(p1,m.P[j]);q1=Math.max(q1,m.P[j+1]);}
+          p0=Math.max(p0,a0);q0=Math.max(q0,b0);p1=Math.min(p1,a1);q1=Math.min(q1,b1);
+          if(p1>p0&&q1>q0){laid=groundMap(own,{area:[p0,q0,p1,q1],size:Math.round(size*Math.max(p1-p0,q1-q0)/Math.max(a1-a0,b1-b0)),snow:!!snow});this.jobs.push(laid);}}
+      }
+    }
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth(city.stones?peakMap(city.floorAt):null,detail),flat=paved(detail),lain=paved(laid);
+    const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
-      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
+      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
-    for(const g of open)mesh(g,group,solid[0]);
+    for(const g of open)mesh(g,group,solid[0],true);
     const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);group.add(own);return own;});
     const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
-    const made={group,parts,city,pictures};this.places.set(city.id,made);
-    if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}this.places.delete(id);}
+    const made={group,parts,city,pictures,detail,laid};this.places.set(city.id,made);
+    if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.
@@ -176,7 +212,7 @@ export class WorldView{
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
   render(run,time,settings={}){
-    const take=stageAt(run,time,settings),{v,city}=take,place=this.place(city),night=v.night,light=city.light,day=1-night,PI=Math.PI;
+    const take=stageAt(run,time,settings),{v,city}=take,place=this.place(city,run.spec.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
     for(const [id,p] of this.places)p.group.visible=id===city.id;
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
@@ -212,7 +248,10 @@ export class WorldView{
     take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
-    if(run.spec.world==='wild'){this.critters.pose(city,v.t,{unit:UNIT,night});this.clouds.pose(v.t,{night});}else{this.critters.hide();this.clouds.hide();}this.pipe.render();return take;
+    if(run.spec.world==='wild'){this.critters.pose(city,v.t,{unit:UNIT,night});this.clouds.pose(v.t,{night});}else{this.critters.hide();this.clouds.hide();}
+    // Pictures still being painted take a few milliseconds of each frame.
+    const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
+    this.pipe.render();return take;
   }
   async warm(run,time,settings){this.render(run,time,settings);await this.renderer.compileAsync?.(this.scene,this.camera).catch(()=>{});this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));}
   // Drag to look around from the same spot, scroll to come closer through the lens.
