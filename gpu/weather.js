@@ -2,7 +2,7 @@
 // that rises, lightning and a shaking ground. The measures come from the canvas player's own
 // disaster code (web/fury.js), taken down by the recorder, so both views agree.
 import * as THREE from 'three/webgpu';
-import { abs,attribute,bumpMap,clamp,float,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { abs,attribute,bumpMap,cameraPosition,clamp,float,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { noise } from './surfaces.js';
 
 // How rough the sea is: 0 on a calm day.
@@ -97,17 +97,30 @@ function crater(){
 }
 // Flood water over everything below its level, as the canvas floods each pixel under it:
 // brown and murky, ruffled and slowly flowing. The place's own materials take it (drown).
-export const flood={level:uniform(-1e6),deep:uniform(new THREE.Color()),shallow:uniform(new THREE.Color()),time:uniform(0)};
-// The place's materials under flood water: its color and a wet shine.
+export const flood={level:uniform(-1e6),deep:uniform(new THREE.Color()),shallow:uniform(new THREE.Color()),time:uniform(0),sky:uniform(new THREE.Color())};
+// How far below the water a point lies, in metres, and the moving ripples on top.
+const depth=()=>flood.level.sub(positionWorld.y);
+const ripples=()=>{const p=positionWorld,t=flood.time;return noise(p.x.mul(1.6).add(t.mul(.55)),p.z.mul(2.4).sub(t.mul(.35))).mul(.6).add(noise(p.x.mul(5.3).sub(t.mul(.9)),p.z.mul(4.1).add(t.mul(.7))).mul(.4));};
+// The place's materials under flood water: murky water over what lies below, the sky and
+// the light mirrored on it, glints on the ripples, and a dark wet line on walls above it.
 export function soak(m){
-  if(!m?.colorNode)return;const p=positionWorld,wet=smoothstep(flood.level.add(.04),flood.level.sub(.04),p.y),ripple=noise(p.x.mul(2.3).add(flood.time.mul(.6)),p.z.mul(2.9).sub(flood.time.mul(.4)));
-  m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);m.roughnessNode=mix(m.roughnessNode??float(.9),ripple.mul(.12).add(.04),wet);
+  if(!m?.colorNode)return;const p=positionWorld,d=depth(),wet=smoothstep(-.04,.04,d),r=ripples();
+  const look=cameraPosition.sub(p).normalize(),fresnel=float(1).sub(look.y.abs()).pow(3).mul(.4).add(.05);
+  // Long glints across the ripples, as the sky catches on moving water.
+  const streak=noise(p.x.mul(.45).add(flood.time.mul(.3)),p.z.mul(4.5).sub(flood.time.mul(.5))),glint=smoothstep(.66,.8,streak).mul(smoothstep(.4,.7,r)).mul(.35);
+  m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
+  m.roughnessNode=mix(m.roughnessNode??float(.9),r.mul(.08).add(.03),wet);
+  const mirror=flood.sky.mul(fresnel.add(glint)).mul(wet);
+  m.emissiveNode=m.emissiveNode?m.emissiveNode.add(mirror):mirror;
 }
 export function drown(color){
-  const p=positionWorld,{level,deep,shallow,time}=flood,wet=smoothstep(level.add(.04),level.sub(.04),p.y);
-  const flow=noise(p.x.mul(.05).add(time.mul(.05)),p.z.mul(.12)),fine=noise(p.x.mul(.9).add(time.mul(.4)),p.z.mul(1.7).sub(time.mul(.25)));
-  const water=mix(shallow,deep,flow.mul(.6).add(.25)).mul(fine.mul(.3).add(.85)),lap=smoothstep(.25,0,level.sub(p.y)).mul(fine).mul(.35);
-  return mix(color,mix(water,vec3(.62,.58,.5),lap),wet.mul(.92));
+  const p=positionWorld,{deep,shallow}=flood,d=depth(),wet=smoothstep(-.04,.04,d),r=ripples();
+  const flow=noise(p.x.mul(.05).add(flood.time.mul(.05)),p.z.mul(.12)),water=mix(shallow,deep,flow.mul(.5).add(.35)).mul(r.mul(.25).add(.8));
+  // Shallow water lets a little of the ground show; anything deeper is hidden in the murk.
+  const murk=smoothstep(0,.35,d).mul(.15).add(.83),foam=smoothstep(.12,0,d).mul(smoothstep(.5,.75,r)).mul(.6);
+  // Walls, trunks and wheels are dark and wet just above the water.
+  const line=smoothstep(.35,0,d.negate()).mul(float(1).sub(wet)).mul(.45);
+  return mix(mix(color.mul(float(1).sub(line)),water,wet.mul(murk)),vec3(.7,.66,.58),foam.mul(wet));
 }
 // Flames on a burning tree and the smoke above them: pictures that always face the eye.
 function flame(smoke){
@@ -190,7 +203,7 @@ export class Weather{
     });
     // Flood water at its level (drown).
     flood.level.value=water?M(0,0,water.z).y:-1e6;flood.time.value=time;
-    if(water){flood.deep.value.setRGB(...water.deep).multiplyScalar(.45+.55*day);flood.shallow.value.setRGB(...water.shallow).multiplyScalar(.45+.55*day);}
+    if(water){flood.deep.value.setRGB(...water.deep).multiplyScalar(.45+.55*day);flood.shallow.value.setRGB(...water.shallow).multiplyScalar(.45+.55*day);flood.sky.value.setRGB(.46,.5,.52).multiplyScalar(.12+.5*day);}
   }
   // What the funnel leaves behind it, and what it carries round inside it.
   damage(weather,time,day){
