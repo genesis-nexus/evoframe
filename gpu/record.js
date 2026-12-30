@@ -131,7 +131,11 @@ export function fury(v,list,o={}){
     if(!weather.floored){weather.floored=true;f.floor(nothing,city);}
     let turn=0,skew=0;const ctx={save(){},translate(){},rotate(r){turn+=r;},transform(a,b,c){skew+=-c;}};
     const r=f.pose({ctx},city,o),i=city.objects.indexOf(o);if(r?.char)weather.char.set(i,r.char);if(turn||skew)weather.lean.set(i,{turn,skew});
-    if(!weather.swept){weather.swept=true;sweep(weather,city);}
+    if(!weather.swept){weather.swept=true;sweep(weather,city);
+      // A quake's cracks and the meteors' craters, with the ground's height at each point.
+      const height=city.heightAt||city.floorAt||(()=>0);
+      weather.cracks=(f.cracks?.(city.floorAt||(()=>0))||[]).map(({pts,w})=>({w,pts:pts.map(([a,q,r])=>[a,q,height(a,q),r])}));
+      weather.meteors=(f.meteors?.()||[]).map(m=>({...m,z:height(...m.at)})).filter(m=>m.z>-1);}
   };
   return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
 }

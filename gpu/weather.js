@@ -2,7 +2,7 @@
 // that rises, lightning and a shaking ground. The measures come from the canvas player's own
 // disaster code (web/fury.js), taken down by the recorder, so both views agree.
 import * as THREE from 'three/webgpu';
-import { abs,attribute,clamp,float,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { abs,attribute,bumpMap,clamp,float,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { noise } from './surfaces.js';
 
 // How rough the sea is: 0 on a calm day.
@@ -72,6 +72,38 @@ function litter(count){
   mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
 const along=(pts,k)=>{const q=Math.max(0,Math.min(1,k))*(pts.length-1),i=Math.min(pts.length-2,Math.floor(q)),f=q-i;return [0,1,2].map(d=>pts[i][d]+(pts[i+1][d]-pts[i][d])*f);};
+// Bands laid on the ground along lines, each point with its own half-width: the cracks of a
+// quake. Rebuilt whenever they grow; uv.y runs across a band, so its edges can be ragged.
+function bands(color,opacity){
+  const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),p=positionWorld,tone=uniform(new THREE.Color(...color));
+  const rag=noise(p.x.mul(.8),p.z.mul(.8)).mul(.35),across=abs(uv().y.mul(2).sub(1));
+  m.colorNode=vec4(tone.mul(noise(p.x.mul(2.2),p.z.mul(2.2)).mul(.4).add(.8)),smoothstep(1,.6,across.add(rag)).mul(opacity));
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),m);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;
+  const set=(lines,M,wide,lift)=>{
+    const pos=[],uvs=[],up=[],index=[];
+    for(const {pts} of lines){const base=pos.length/3;pts.forEach(([a,q,z,r],i)=>{const [p0,r0]=pts[Math.max(0,i-1)],[p1,r1]=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(p1-p0,r1-r0)||1,da=-(r1-r0)/l*r*wide,dq=(p1-p0)/l*r*wide;
+      pos.push(...M(a-da,q-dq,z+lift).toArray(),...M(a+da,q+dq,z+lift).toArray());uvs.push(i/(pts.length-1),0,i/(pts.length-1),1);up.push(0,1,0,0,1,0);if(i<pts.length-1){const k=base+i*2;index.push(k,k+2,k+1,k+1,k+2,k+3);}});}
+    const g=new THREE.BufferGeometry();g.setIndex(index);g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(up,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    mesh.geometry.dispose();mesh.geometry=g;mesh.visible=index.length>0;
+  };
+  return {mesh,set,tone};
+}
+// A meteor's crater: a dark pit with a raised, scorched rim that glows while it is hot.
+function crater(){
+  const heat=uniform(0),m=new THREE.MeshStandardNodeMaterial({transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}),r=uv().sub(.5).length().mul(2),p=positionWorld,n=noise(p.x.mul(1.3),p.z.mul(1.3));
+  m.colorNode=vec4(mix(vec3(.03,.025,.02),vec3(.2,.15,.11),smoothstep(.45,.85,r)).mul(n.mul(.5).add(.75)),smoothstep(1,.78,r.add(n.mul(.15))));
+  m.emissiveNode=vec3(1,.42,.12).mul(heat).mul(smoothstep(.8,.1,r)).mul(n.mul(.8).add(.4)).mul(3);
+  const mesh=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2),m);mesh.visible=false;mesh.renderOrder=3;return {mesh,heat};
+}
+// Flood water over everything below its level, as the canvas floods each pixel under it:
+// brown and murky, ruffled and slowly flowing. The place's own materials take it (drown).
+export const flood={level:uniform(-1e6),deep:uniform(new THREE.Color()),shallow:uniform(new THREE.Color()),time:uniform(0)};
+export function drown(color){
+  const p=positionWorld,{level,deep,shallow,time}=flood,wet=smoothstep(level.add(.04),level.sub(.04),p.y);
+  const flow=noise(p.x.mul(.05).add(time.mul(.05)),p.z.mul(.12)),fine=noise(p.x.mul(.9).add(time.mul(.4)),p.z.mul(1.7).sub(time.mul(.25)));
+  const water=mix(shallow,deep,flow.mul(.6).add(.25)).mul(fine.mul(.3).add(.85)),lap=smoothstep(.25,0,level.sub(p.y)).mul(fine).mul(.35);
+  return mix(color,mix(water,vec3(.62,.58,.5),lap),wet.mul(.92));
+}
 // Flames on a burning tree and the smoke above them: pictures that always face the eye.
 function flame(smoke){
   const time=uniform(0),k=uniform(1),m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,blending:smoke?THREE.NormalBlending:THREE.AdditiveBlending,fog:true}),p=uv();
@@ -94,13 +126,14 @@ function lightning(){
 }
 export class Weather{
   constructor(scene,metres){
-    this.scene=scene;this.metres=metres;this.twister=funnel();scene.add(this.twister.mesh);this.scar=scar();scene.add(this.scar.mesh);this.ground=litter(520);this.flying=litter(180);scene.add(this.ground,this.flying);this.piece=new THREE.Object3D();this.flames=[];this.bolt=lightning();scene.add(this.bolt.mesh);
+    this.scene=scene;this.metres=metres;this.twister=funnel();scene.add(this.twister.mesh);this.scar=scar();scene.add(this.scar.mesh);this.ground=litter(520);this.flying=litter(180);scene.add(this.ground,this.flying);this.piece=new THREE.Object3D();
+    this.dust=bands([.3,.25,.2],.55);this.chasm=bands([.03,.025,.02],.95);scene.add(this.dust.mesh,this.chasm.mesh);this.craters=[];this.cracked='';this.flames=[];this.bolt=lightning();scene.add(this.bolt.mesh);
     this.rain=streaks(7000,{box:[150,70,150],fall:11,length:.9,color:[.78,.84,.9]});
     this.snow=streaks(9000,{box:[120,60,120],fall:1.4,length:.12,color:[1,1,1]});
     for(const f of [this.rain,this.snow])scene.add(f.lines);
   }
   // Moves the falling weather with the eye, dimmer by night, and returns what the light and lens should do.
-  update(weather,camera,time,planet,day=1){
+  update(weather,camera,time,planet,day=1,water=null){
     const m=measure(weather,planet),ahead=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).setY(0).normalize(),right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).setY(0).normalize();
     for(const [f,k,push] of [[this.rain,m.rain,14],[this.snow,m.snow,6]]){
       f.lines.visible=k>.01;if(!f.lines.visible)continue;
@@ -111,7 +144,7 @@ export class Weather{
     // The funnel stands where the canvas draws it, in floor units scaled to metres.
     const f=weather?.funnel,t=this.twister;t.mesh.visible=!!f;
     if(f){const u=this.metres(1,0,0).x;t.mesh.position.copy(this.metres(f.a,f.q,f.z??0));t.mesh.scale.setScalar(u);t.rise.value=f.up;t.thick.value=f.thick;t.time.value=time;t.tone.value.setRGB(...(f.wet?[.22,.25,.27]:[.3,.26,.2])).multiplyScalar(.35+.65*day);}
-    this.damage(weather,time,day);
+    this.damage(weather,time,day);this.marks(weather,time,day,camera,water);
     // The bolt strikes where the canvas puts it, far across the land.
     const b=weather?.bolt,L=this.bolt;L.mesh.visible=!!b&&b.f>.02;
     if(L.mesh.visible){
@@ -134,24 +167,44 @@ export class Weather{
     });
     return m;
   }
+  // A quake's cracks, the meteors' craters and flood water.
+  marks(weather,time,day,camera,water){
+    const M=this.metres,cracks=weather?.cracks||[],key=cracks.map(c=>c.pts.length).join(',');
+    if(key!==this.cracked){this.cracked=key;this.dust.set(cracks,M,2.2,.6);this.chasm.set(cracks,M,1.4,.9);}
+    this.dust.tone.value.setRGB(.3,.25,.2).multiplyScalar(.4+.6*day);
+    const stones=weather?.meteors||[];
+    while(this.craters.length<stones.length){const c=crater(),f=flame(true),ball=flame(false);this.scene.add(c.mesh,f.sprite,ball.sprite);this.craters.push({c,f,ball});}
+    this.craters.forEach(({c,f,ball},i)=>{
+      const m=stones[i],hit=!!m&&m.after>=0;c.mesh.visible=hit;f.sprite.visible=hit;ball.sprite.visible=!!m&&m.after<0;if(!m)return;
+      const [a,q]=m.at,r=36*m.size,at=M(a,q,m.z+.7);
+      if(hit){c.mesh.position.copy(at);c.mesh.scale.setScalar(M(r,0,0).x);c.heat.value=Math.max(0,1-m.after/3.2);
+        f.sprite.position.copy(M(a,q,m.z+r*1.2));f.sprite.scale.set(M(r*3,0,0).x,M(r*5,0,0).x,1);f.time.value=time+i;f.k.value=Math.max(0,1-m.after/5.4)*(.55+.45*day);}
+      else{const d=-m.after;ball.sprite.position.copy(M(a-d*420,q-d*120,m.z+d*900));ball.sprite.scale.set(M(r*1.4,0,0).x,M(r*2.6,0,0).x,1);ball.time.value=time+i;ball.k.value=1;}
+    });
+    // Flood water at its level (drown).
+    flood.level.value=water?M(0,0,water.z).y:-1e6;flood.time.value=time;
+    if(water){flood.deep.value.setRGB(...water.deep).multiplyScalar(.45+.55*day);flood.shallow.value.setRGB(...water.shallow).multiplyScalar(.45+.55*day);}
+  }
   // What the funnel leaves behind it, and what it carries round inside it.
   damage(weather,time,day){
     const f=weather?.funnel,trail=weather?.scar,on=!!f&&trail?.length>1,M=this.metres,o=this.piece;
-    this.scar.mesh.visible=on;if(!on){this.ground.count=this.flying.count=0;return;}
+    this.scar.mesh.visible=on;this.ground.count=this.flying.count=0;
+    let n=0;const put=(mesh,a,q,z,size,turn,tilt)=>{o.position.copy(M(a,q,z));o.rotation.set(tilt,turn,tilt*.6);o.scale.copy(M(...size));o.updateMatrix();mesh.setMatrixAt(n++,o.matrix);};
+    if(on){
     // The scar, as wide as the funnel's foot, on the ground along the trail so far.
     const w=f.thick*1.7;trail.forEach(([a,q,z],i)=>{const [p,r]=trail[Math.max(0,i-1)],[s,t]=trail[Math.min(trail.length-1,i+1)],l=Math.hypot(s-p,t-r)||1,da=-(t-r)/l*w,dq=(s-p)/l*w;
       this.scar.pos.set([...M(a-da,q-dq,Math.max(z,-2)+1.6).toArray(),...M(a+da,q+dq,Math.max(z,-2)+1.6).toArray()],i*6);});
     this.scar.mesh.geometry.attributes.position.needsUpdate=true;this.scar.mesh.geometry.computeBoundingSphere();this.scar.tone.value.setRGB(.16,.12,.09).multiplyScalar(.4+.6*day);
     // Debris on the ground: strewn along the scar, and in heaps round each wrecked building.
-    let n=0;const put=(mesh,a,q,z,size,turn,tilt)=>{o.position.copy(M(a,q,z));o.rotation.set(tilt,turn,tilt*.6);o.scale.copy(M(...size));o.updateMatrix();mesh.setMatrixAt(n++,o.matrix);};
     for(let i=0;i<300&&n<520;i++){const k=hash(i,1);if(k>f.go)continue;const [a,q,z]=along(trail,k/Math.max(f.go,1e-3)),side=(hash(i,2)-.5)*2*w*1.3;if(z<-2.5)continue;const [p,r]=along(trail,Math.min(1,k/f.go+.02));const l=Math.hypot(p-a,r-q)||1;
       put(this.ground,a-(r-q)/l*side,q+(p-a)/l*side,z+.5,[3+hash(i,4)*9,1.2+hash(i,5)*3,.6+hash(i,6)*1.6],hash(i,7)*6.3,(hash(i,8)-.5)*.8);}
+    }
     // Round a wrecked building, a heap of its broken walls, highest against the walls, as tall
     // as the part of it that has sunk.
-    for(const [j,[a,q,z,half,k,tall]] of (weather.wrecks||[]).entries()){if(k<.3)continue;const heap=Math.min(tall*.55,90)*k*.55;for(let i=0;i<30&&n<520;i++){const ang=hash(j,i)*6.3,d=half*(.55+hash(i,j)*.75),up=heap*(1-Math.max(0,(d/half-.55)/.75))*hash(j+7,i);put(this.ground,a+Math.cos(ang)*d,q+Math.sin(ang)*d,z+.6+up,[5+hash(i+9,j)*14,3+hash(j,i+9)*8,2+hash(i,j+5)*5],hash(i+3,j)*6.3,(hash(j+3,i)-.5)*1.1);}}
+    for(const [j,[a,q,z,half,k,tall]] of [...(weather?.wrecks||[]),...(weather?.shaken||[])].entries()){if(k<.3)continue;const heap=Math.min(tall*.55,90)*k*.55;for(let i=0;i<30&&n<520;i++){const ang=hash(j,i)*6.3,d=half*(.55+hash(i,j)*.75),up=heap*(1-Math.max(0,(d/half-.55)/.75))*hash(j+7,i);put(this.ground,a+Math.cos(ang)*d,q+Math.sin(ang)*d,z+.6+up,[5+hash(i+9,j)*14,3+hash(j,i+9)*8,2+hash(i,j+5)*5],hash(i+3,j)*6.3,(hash(j+3,i)-.5)*1.1);}}
     this.ground.count=n;this.ground.instanceMatrix.needsUpdate=true;
     // Debris circling up inside the funnel, as the funnel's own wall bends and turns.
-    n=0;const H=330*f.up;if(H>5){const base=M(f.a,f.q,f.z??0);for(let i=0;i<180;i++){const h=hash(i,11)**1.4*.6,spin=time*(3.4-h*2.2)+hash(i,12)*6.3,radius=f.thick*(.75+h*3+hash(i,13)*.6),bend=16*h*Math.sin(time*.9+h*2.6)+6*h*Math.sin(time*1.7+h*5)+42*h*h;
+    n=0;const H=on?330*f.up:0;if(H>5){const base=M(f.a,f.q,f.z??0);for(let i=0;i<180;i++){const h=hash(i,11)**1.4*.6,spin=time*(3.4-h*2.2)+hash(i,12)*6.3,radius=f.thick*(.75+h*3+hash(i,13)*.6),bend=16*h*Math.sin(time*.9+h*2.6)+6*h*Math.sin(time*1.7+h*5)+42*h*h;
       o.position.copy(base).add(M(Math.cos(spin)*radius+bend,Math.sin(spin)*radius,h*H+2));o.rotation.set(time*2+i,time*3+i*2,i);o.scale.copy(M(2+hash(i,14)*5,1+hash(i,15)*2.5,.4+hash(i,16)));o.updateMatrix();this.flying.setMatrixAt(n++,o.matrix);}}
     this.flying.count=n;this.flying.instanceMatrix.needsUpdate=true;
   }
