@@ -344,7 +344,11 @@ const kinds={
   plain(u,v,L,H,base,seed,o){paintS(o.wall,aged(u,v,seed,o.grain??.14));S.gloss=o.gloss||0;},
   metal(u,v,L,H,base,seed,o){paintS(o.wall,aged(u,v,seed,.12));S.gloss=o.gloss??.9;if(o.ribs){const r=(u*o.ribs)%1;S.nu=Math.cos(r*TAU)*.5;}},
   roof(u,v,L,H,base,seed,o){paintS(o.wall,.84+.18*noise(u*.35,v*.35)+.12*noise(u*2,v*2)-.16*Math.max(0,noise(u*.12+seed,v*.12)-.5));},
-  tiles(u,v,L,H,base,seed,o){const r=(v*.55)%1;paintS(o.wall,(.74+.4*r)*(.86+.28*chance(u*.7+Math.floor(v*.55)*.5,v*.55)));S.nv=(r-.5)*.5;},
+  tiles(u,v,L,H,base,seed,o){const r=(v*.55)%1;
+    // The graphics card's pictures (W.deep) show each tile: a shadowed lip under every course,
+    // joints that step from course to course, and a tone of its own. The canvas keeps its rows.
+    if(W.deep){const q=v*.42,row=Math.floor(q),rr=q-row,x=u*.5+row*.5,c=x-Math.floor(x),lip=rr<.2?.38+3.1*rr:1,joint=c<.09?.58:1,tone=.78+.36*chance(Math.floor(x)*1.3+row*.7,row);paintS(o.wall,(.82+.3*rr)*lip*joint*tone);S.nv=(rr-.5)*1.1;S.nu=(c-.5)*.3;return;}
+    paintS(o.wall,(.74+.4*r)*(.86+.28*chance(u*.7+Math.floor(v*.55)*.5,v*.55)));S.nv=(r-.5)*.5;},
   leaf(u,v,L,H,base,seed,o){paintS(o.wall,1);},
   glow(u,v,L,H,base,seed,o){paintS(o.wall,.7);const k=o.glow??2.4;S.er=o.wall[0]*k;S.eg=o.wall[1]*k;S.eb=o.wall[2]*k;},
   water(u,v,L,H,base,seed,o){paintS(o.wall,.8+.3*noise(u*.05,v*.05));S.gloss=1;S.glass=.55;S.pane=.5;S.nu=(noise(u*.5,v*.5)-.5)*.16;S.nv=(noise(u*.4+40,v*.6)-.5)*.16;},

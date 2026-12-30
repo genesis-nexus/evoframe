@@ -9,7 +9,7 @@ import { S,W } from '../web/architect.js';
 // Surfaces that are painted at their corners. Everything else goes onto the picture.
 const LEAVES=new Set(['needle','canopy','leaf']),OPEN=new Set(['ground','water']);
 const ids=new WeakMap();let made=0;const idOf=m=>{if(!ids.has(m))ids.set(m,made++);return ids.get(m);};
-const reset=()=>{S.r=S.g=S.b=0;S.nu=S.nv=0;S.nn=1;S.sun=1;S.occ=1;S.glass=0;S.gloss=0;S.mirror=0;S.er=S.eg=S.eb=0;S.pane=0;W.eu=W.ev=W.su=W.sv=0;W.lit=true;};
+const reset=()=>{S.r=S.g=S.b=0;S.nu=S.nv=0;S.nn=1;S.sun=1;S.occ=1;S.glass=0;S.gloss=0;S.mirror=0;S.er=S.eg=S.eb=0;S.pane=0;W.eu=W.ev=W.su=W.sv=0;W.lit=true;W.deep=true;};
 const srgb=x=>Math.round(255*Math.min(1,Math.max(0,x))**(1/2.2));
 
 export class Painter{
