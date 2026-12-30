@@ -23,7 +23,7 @@ import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
-import { Weather,soak,swell } from './weather.js';
+import { Weather,soak,squall,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 const metres=(a,b,z=0)=>new THREE.Vector3(a/UNIT,z/UNIT,b/UNIT);
@@ -305,7 +305,7 @@ export class WorldView{
     this.aim(city.cam,settings);
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
-    const w=this.weather.update(take.weather,this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
+    const w=this.weather.update(take.weather||(v.squall?squall(v,v.world==='wild'||!!city.climate?.light?.snow):undefined),this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);

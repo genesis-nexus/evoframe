@@ -9,10 +9,13 @@ import { noise } from './surfaces.js';
 export const swell=uniform(0);
 // How strong a disaster is now, as web/fury.js counts it.
 const level=(list,id)=>{const d=list.find(x=>x.id===id);return d?d.k*Math.min(1.5,.55+.45*d.force):0;};
+// An ordinary storm of a scenario, which no disaster stands behind: rain, wind and a darker sky.
+// It gathers and clears within its round.
+export const squall=(v,snowy=v.world==='wild')=>{const k=Math.min(1,Math.min(v.phase,1-v.phase)*6);return {list:[],squall:k,snowy,wind:.45*k,shock:0,flash:0,shake:[0,0],funnel:null,bolt:null,fires:[],char:new Map(),lean:new Map()};};
 export function measure(weather,planet='earth'){
   const list=weather?.list||[],at=id=>level(list,id),wet=['earth','future','oria'].includes(planet);
-  const cyclone=at('hurricane'),twister=at('tornado'),flood=at('flood'),gale=at('wind'),snow=at('blizzard');
-  return {rain:wet?Math.min(1,Math.max(cyclone,flood*.62,twister*.42)):0,snow:Math.min(1,snow),wind:weather?.wind||0,storm:Math.min(1,Math.max(cyclone,twister,gale*.6,snow*.7,flood*.5)),flash:weather?.flash||0,shake:weather?.shake||[0,0]};
+  const cyclone=at('hurricane'),twister=at('tornado'),flood=at('flood'),gale=at('wind'),snow=at('blizzard'),squall=weather?.squall||0;
+  return {rain:wet?Math.min(1,Math.max(cyclone,flood*.62,twister*.42,weather?.snowy?0:squall*.85)):0,snow:Math.min(1,Math.max(snow,weather?.snowy?squall*.8:0)),wind:weather?.wind||0,storm:Math.min(1,Math.max(cyclone,twister,gale*.6,snow*.7,flood*.5,squall*.8)),flash:weather?.flash||0,shake:weather?.shake||[0,0]};
 }
 // Streaks that fall through a box in front of the eye, each at its own place and pace. The
 // box moves with the eye, and the streaks wrap around inside it, so they never run out.
