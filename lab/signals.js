@@ -59,3 +59,13 @@ export function pick(row,u){
   for(const [id,p] of entries){rest-=p;if(rest<0)return id;}
   return entries.filter(([,p])=>p>0).at(-1)[0];
 }
+// Compare the two recorded Laya responses for one description: the menu in its
+// usual order and reversed. Actions are matched by ID, never by position.
+export function orderEffect(table,key){
+  const options=available(key),a=table.scores[key],b=table.reversed[key];
+  if(!a||!b)throw Error('No recorded scores for '+key+'.');
+  const top=row=>options.reduce((best,id)=>row.probabilities[id]>row.probabilities[best]?id:best,options[0]);
+  const rows=options.map(id=>({id,forward:a.probabilities[id],reversed:b.probabilities[id],delta:b.probabilities[id]-a.probabilities[id]}));
+  const forward=top(a),reversed=top(b);
+  return {key,options,rows,forward,reversed,changed:forward!==reversed};
+}

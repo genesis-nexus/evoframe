@@ -107,6 +107,7 @@ function show(){
     b.querySelector('i').style.setProperty('--w',((p[id]||0)*100)+'%');
     b.title=allowed?q.actions[id].description:'No hiring in weeks 5 through 10.';
   }
+  showOrder(step.signal);
   const tip=example?'This is one path from the full count.':manual?'You set this week. Later weeks adapt.':
     step.guard?'A rule takes priority over the scores.':
     mode==='rules'||mode==='uniform'?'Weights shown for comparison only.':
@@ -131,6 +132,26 @@ function show(){
   displayCount(final.people);
   paint(performance.now());
 }
+// An optional inspection view. It reads the two saved responses and never
+// changes the path, the edits or the draw.
+let orderOpen=false;
+function showOrder(key){
+  const o=sig.orderEffect(table,key),pct=x=>(x*100).toFixed(1)+'%';
+  const name=id=>q.actions[id].label;
+  const summary=$('orderSummary');
+  summary.textContent=o.changed?'Reversing the menu changes the top choice from '+name(o.forward)+' to '+name(o.reversed)+'.':
+    'Reversing the menu keeps '+name(o.forward)+' on top.';
+  summary.classList.toggle('flip',o.changed);
+  $('orderRows').innerHTML='<div class="orderRow small"><span>Action</span><span>Usual order</span><span>Reversed</span><span class="shift">Change</span></div>'+
+    o.rows.map(r=>`<div class="orderRow" style="--tone:${colors[r.id]}"><b>${name(r.id)}</b><span class="${r.id===o.forward?'top':''}">${pct(r.forward)}</span><span class="${r.id===o.reversed?'top':''}">${pct(r.reversed)}</span><span class="shift">${diff(r.delta*100)} pts</span></div>`).join('');
+  $('order').hidden=!orderOpen;
+}
+$('orderToggle').onclick=()=>{
+  orderOpen=!orderOpen;
+  $('orderToggle').setAttribute('aria-pressed',orderOpen);
+  $('orderToggle').textContent=orderOpen?'Hide comparison':'Compare reversed menu';
+  $('order').hidden=!orderOpen;
+};
 function paint(now){
   if(!result||!canvas.width||!canvas.height)return;
   const phase=playing&&!reduced?Math.min(.999,Math.max(0,(now-start)/duration)):0;
