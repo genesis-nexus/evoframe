@@ -82,7 +82,8 @@ export class WorldView{
     if(this.places.has(city.id))return this.places.get(city.id);
     const group=new THREE.Group(),painter=new Painter({unit:UNIT,size:this.phone?2048:4096}),ground=model();city.ground.draw(ground);
     const open=painter.add(ground,{corners:true,name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':''});
-    const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return painter.add(m,{name:'o'+i});});
+    // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
+    const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return painter.add(m,{name:'o'+i,corners:!!o.tree});});
     const atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)],corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
     const mesh=(g,parent)=>{
       let material=g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];

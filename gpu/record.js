@@ -89,7 +89,9 @@ export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.
 // ---- Everything that this view leaves out ----------------------------------
 export const fury=()=>undefined,tower=bloom,evolution=bloom,sunport=bloom,wilds=bloom,tidehaven=bloom,colony=bloom,glowwood=bloom,metro=bloom,dystopia=bloom;
 // Places outdoors build their ground, water and trees with the real landscape code.
-export { blob,boulder,broadleaf,fbm,peaks,pine,ridge,smooth,soil,water,woods } from '../web/landscape.js';
+export { blob,boulder,fbm,peaks,ridge,smooth,soil,water } from '../web/landscape.js';
+// Trees with branches and leafy crowns, which the graphics card can afford.
+export { broadleaf,pine,woods } from './trees.js';
 import { sheet as plain } from '../web/landscape.js';
 // The graphics card can see further in and around, so ground and water get twice the rows
 // and columns of the canvas player's mesh.
