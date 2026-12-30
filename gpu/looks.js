@@ -6,6 +6,7 @@
 //   haze: where the air starts to turn, where it has turned fully, and how far it goes
 //   peaks: make a detailed map of the high ground when the world loads
 //   clouds: heaps of cloud beyond the peaks
+//   bare: no snow, so pale ground such as dust or a worn road stays as painted
 // Worlds by their spec's name: wild is the alpine valley, island is Tidehaven, alien is Glowwood,
 // city is Sunport, metro is Meridian City, dystopia is Ashport, orbit is the colonies and
 // office is the office tower's town.
@@ -15,7 +16,7 @@ export const LOOKS={
   alien:{sun:.22,sky:.36,haze:[60,900,.6],peaks:true,clouds:4},
   city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},
-  dystopia:{sun:.14,sky:.3,haze:[120,1400,.72],peaks:false,clouds:0},
+  dystopia:{sun:.2,sky:.05,haze:[120,1400,.72],peaks:false,clouds:0,bare:true},
   orbit:{sun:.24,sky:.4,haze:[90,1600,.45],peaks:true,clouds:0},
   office:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:0}
 };

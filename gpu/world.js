@@ -49,7 +49,7 @@ function pictured(atlas,two){
 // steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
-function earth(peaks,above){
+function earth(peaks,above,bare=false){
   const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
@@ -71,7 +71,8 @@ function earth(peaks,above){
   // Snow: where the ground's own paint is white, with an edge broken at two scales.
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
-  const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
+  // A world without snow (look.bare) keeps pale ground, as dust or a worn road, as it is.
+  const snowy=bare?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
   const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
   const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
@@ -165,7 +166,7 @@ export class WorldView{
           if(p1>p0&&q1>q0){laid=groundMap(own,{area:[p0,q0,p1,q1],size:Math.round(size*Math.max(p1-p0,q1-q0)/Math.max(a1-a0,b1-b0)),snow:!!snow});this.jobs.push(laid);}}
       }
     }
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail),flat=paved(detail),lain=paved(laid);
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),lain=paved(laid);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
       let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
