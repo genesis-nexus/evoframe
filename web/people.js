@@ -16,7 +16,7 @@ function hidden(b){
   const {a,e,f}=b.ctx.getTransform(),m=Math.abs(a)*PER_METRE,{width,height}=b.ctx.canvas;
   return e+2.6*m<0||e-1.4*m>width||f+m<0||f-2.3*m>height;
 }
-function perform(id,t,o){
+export function perform(id,t,o){
   const {action='stand',mood,phase=0,pace=1,carry,active=0,stressed}=o;
   if(action==='desk')return deskPose(id,t,mood,stressed,o.moment);
   if(action==='meeting')return meetingPose(t,id,{mood,active,look:o.look});
