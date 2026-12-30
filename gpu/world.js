@@ -165,9 +165,11 @@ export class WorldView{
     const torn=take.weather?.torn,up=new THREE.Vector3(0,1,0);
     place.parts.forEach((part,i)=>{
       const t=torn?.get(i);if(!t){if(part.userData.torn){part.userData.torn=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.torn=true;
+      // How tall the part stands, measured once, so a hit building can sink into its own rubble.
+      if(part.userData.tall===undefined){const box=new THREE.Box3();part.traverse(x=>{if(x.isMesh){x.geometry.computeBoundingBox();box.union(x.geometry.boundingBox);}});part.userData.tall=box.isEmpty()?0:box.max.y-box.min.y;}
       const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0),way=new THREE.Vector3(t.dir[0],0,t.dir[1]),hinge=new THREE.Vector3().crossVectors(up,way).normalize();
-      const spin=(Math.sin(i*12.9898)*43758.5453)%1,angle=t.tree?t.k*(1.25+.25*spin):t.k*(.07+.06*Math.abs(spin));turn.setFromAxisAngle(hinge,angle);
-      part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*metres(0,0,2.5).y;
+      const spin=(Math.sin(i*12.9898)*43758.5453)%1,angle=t.tree?t.k*(1.25+.25*spin):t.k*(.12+.1*Math.abs(spin));turn.setFromAxisAngle(hinge,angle);
+      part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*Math.min(part.userData.tall*.55,metres(0,0,90).y);
     });
     place.parts.forEach((part,i)=>{const look=(char?.get(i)||0)>.5?'burnt':(torn?.get(i)?.k||0)>.35?'torn':'own';if((part.userData.look??'own')===look)return;part.userData.look=look;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=look==='burnt'?soot:look==='torn'?battered(x.userData.own):x.userData.own;});});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;

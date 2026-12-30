@@ -119,7 +119,7 @@ function sweep(weather,city){
     if(best>reach+half||!(f.go>0))return;
     const passed=Math.min(1,Math.max(0,(f.go-at*f.go)/.05)),hard=1-.55*Math.max(0,(best-reach*.35)/(reach*.65+half)),k=passed*Math.min(1,Math.max(.25,hard));
     if(k<=.01)return;weather.torn.set(i,{k,dir,tree:!!o.tree});
-    if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k]);
+    if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k,o.tall??60]);
   });
 }
 export function fury(v,list,o={}){

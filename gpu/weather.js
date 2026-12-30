@@ -37,8 +37,17 @@ function funnel(){
   const h=positionLocal.y,bend=sin(time.mul(.9).add(h.mul(2.6))).mul(16).mul(h).add(sin(time.mul(1.7).add(h.mul(5))).mul(6).mul(h)).add(h.mul(h).mul(42));
   m.positionNode=vec3(positionLocal.x.mul(thick).mul(sin(time.mul(5).add(h.mul(9))).mul(.08).add(1)).add(bend),h.mul(H).mul(rise),positionLocal.z.mul(thick));
   const swirl=noise(uv().x.mul(9).sub(time.mul(1.6)).add(uv().y.mul(4)),uv().y.mul(14).sub(time.mul(.7)));
-  m.colorNode=vec4(tone.mul(swirl.mul(.5).add(.75)),smoothstep(0,.06,uv().y).mul(smoothstep(1,.7,uv().y)).mul(swirl.mul(.45).add(.5)).mul(rise));
+  // Bands of dust and cloud wind round the funnel, so it reads as a turning wall and not glass.
+  const band=noise(uv().x.mul(22).sub(time.mul(2.4)).add(uv().y.mul(9)),uv().y.mul(30).sub(time.mul(1.1)));
+  m.colorNode=vec4(tone.mul(swirl.mul(.7).add(.5)).mul(band.mul(.5).add(.75)),smoothstep(0,.06,uv().y).mul(smoothstep(1,.7,uv().y)).mul(swirl.mul(.3).add(band.mul(.25)).add(.55)).mul(rise));
   const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=9;
+  // Where it touches the ground, a low churning cloud of dust and debris spreads out round it.
+  const ring=[];for(let i=0;i<=16;i++){const h=i/16;ring.push(new THREE.Vector2(1.1+2.6*Math.sin(h*Math.PI*.5)+1.2*h,h));}
+  const s=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:true}),y=positionLocal.y;
+  s.positionNode=vec3(positionLocal.x.mul(thick).mul(y.mul(.6).add(1)),y.mul(46).mul(rise),positionLocal.z.mul(thick).mul(y.mul(.6).add(1)));
+  const churn=noise(uv().x.mul(14).sub(time.mul(3)),uv().y.mul(6).sub(time.mul(1.5)));
+  s.colorNode=vec4(tone.mul(churn.mul(.5).add(.8)),smoothstep(0,.15,uv().y).mul(smoothstep(1,.35,uv().y)).mul(churn.mul(.5).add(.35)).mul(rise));
+  const skirt=new THREE.Mesh(new THREE.LatheGeometry(ring,48),s);skirt.frustumCulled=false;skirt.renderOrder=10;mesh.add(skirt);
   return {mesh,rise,thick,time,tone};
 }
 // The scar that a funnel leaves along the ground: a band of torn, darkened earth that follows
@@ -137,7 +146,9 @@ export class Weather{
     let n=0;const put=(mesh,a,q,z,size,turn,tilt)=>{o.position.copy(M(a,q,z));o.rotation.set(tilt,turn,tilt*.6);o.scale.copy(M(...size));o.updateMatrix();mesh.setMatrixAt(n++,o.matrix);};
     for(let i=0;i<300&&n<520;i++){const k=hash(i,1);if(k>f.go)continue;const [a,q,z]=along(trail,k/Math.max(f.go,1e-3)),side=(hash(i,2)-.5)*2*w*1.3;if(z<-2.5)continue;const [p,r]=along(trail,Math.min(1,k/f.go+.02));const l=Math.hypot(p-a,r-q)||1;
       put(this.ground,a-(r-q)/l*side,q+(p-a)/l*side,z+.5,[3+hash(i,4)*9,1.2+hash(i,5)*3,.6+hash(i,6)*1.6],hash(i,7)*6.3,(hash(i,8)-.5)*.8);}
-    for(const [j,[a,q,z,half,k]] of (weather.wrecks||[]).entries()){if(k<.3)continue;for(let i=0;i<16&&n<520;i++){const ang=hash(j,i)*6.3,d=half*(.7+hash(i,j)*.9);put(this.ground,a+Math.cos(ang)*d,q+Math.sin(ang)*d,z+.6,[3+hash(i+9,j)*10,2+hash(j,i+9)*5,.8+hash(i,j+5)*2],hash(i+3,j)*6.3,(hash(j+3,i)-.5)*.9);}}
+    // Round a wrecked building, a heap of its broken walls, highest against the walls, as tall
+    // as the part of it that has sunk.
+    for(const [j,[a,q,z,half,k,tall]] of (weather.wrecks||[]).entries()){if(k<.3)continue;const heap=Math.min(tall*.55,90)*k*.55;for(let i=0;i<30&&n<520;i++){const ang=hash(j,i)*6.3,d=half*(.55+hash(i,j)*.75),up=heap*(1-Math.max(0,(d/half-.55)/.75))*hash(j+7,i);put(this.ground,a+Math.cos(ang)*d,q+Math.sin(ang)*d,z+.6+up,[5+hash(i+9,j)*14,3+hash(j,i+9)*8,2+hash(i,j+5)*5],hash(i+3,j)*6.3,(hash(j+3,i)-.5)*1.1);}}
     this.ground.count=n;this.ground.instanceMatrix.needsUpdate=true;
     // Debris circling up inside the funnel, as the funnel's own wall bends and turns.
     n=0;const H=330*f.up;if(H>5){const base=M(f.a,f.q,f.z??0);for(let i=0;i<180;i++){const h=hash(i,11)**1.4*.6,spin=time*(3.4-h*2.2)+hash(i,12)*6.3,radius=f.thick*(.75+h*3+hash(i,13)*.6),bend=16*h*Math.sin(time*.9+h*2.6)+6*h*Math.sin(time*1.7+h*5)+42*h*h;
