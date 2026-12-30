@@ -106,8 +106,13 @@ export function fury(v,list,{indoors=false,still=false}={}){
     if(fire>.02)for(const {o,state,x,y,s} of blaze(city))if(state!=='safe')stamp(ctx,puff(ctx,'#14100d',o.rank%3),x,y,17*s,6*s,.75);
     ctx.restore();ctx.globalAlpha=1;if(indoors)own.weather(b);
   };
-  function crack(b,P,height,line,k,w){
+  // The points of a crack as it has opened so far: [a, q, half-width] on the floor.
+  function fissure(height,line,k,w){
     const n=Math.max(8,line.length*7),pts=[];for(let i=0;i<=n;i++){const f=i/n;if(f>k)break;const [a,q]=along(line,f),e=i%n?1:0,x=a+(hash(i*3.1,w)-.5)*19*e,y=q+(hash(w,i*2.7)-.5)*19*e;if(height(x,y)<(v.world==='metro'||v.world==='city'?-3:.05)&&v.world!=='office')break;pts.push([x,y,Math.sin(Math.min(1,f/k)*Math.PI)**.5*w*(.55+.7*hash(i,w+2))*k]);}
+    return pts;
+  }
+  function crack(b,P,height,line,k,w){
+    const pts=fissure(height,line,k,w);
     if(pts.length<3)return;const side=(o,s,lift)=>pts.map(([a,q,r])=>P(a+(s?.2:-.2)*r*o,q+(s?1:-1)*r*.5*o,height(a,q)+lift));
     b.poly([...side(1.5,0,.3),...side(1.5,1,.3).reverse()],alpha(shade(dust),.5));b.poly([...side(1,0,.2),...side(1,1,.2).reverse()],'#0b0806');b.line(side(1,0,.3),alpha('#f2dcb8',.34*(1-night*.7)),.9);
   }
@@ -120,6 +125,11 @@ export function fury(v,list,{indoors=false,still=false}={}){
   // The trail is the path that the funnel has already crossed, so the damage it leaves can be drawn.
   if(twister>.03){const d=find('tornado'),go=clamp((d.age+.04)/(d.span*1.02),0,1),[a,q]=along(site.path,go);own.funnel={a,q,up:smooth(0,.22,d.age)*smooth(0,.16,d.span-d.age),thick:12.5+8*d.force,wet,go,trail:Array.from({length:33},(_,i)=>along(site.path,go*i/32))};}
   own.burning=city=>fire>.02?blaze(city):[];
+  // For the graphics card: the cracks of a quake as they have opened, and the meteors that
+  // have struck, from the same numbers the canvas draws them with.
+  own.cracks=height=>{if(!(quake>.02)||indoors)return [];const grown=beat.age<1?smooth(0,.22,beat.age):1,k=grown*Math.min(1,quake);
+    return [{pts:fissure(height,site.crack,k,10.5),w:10.5},...site.crack.slice(1,-1).map(([a,q],i)=>({pts:fissure(height,[[a,q],[a+(hash(i,4)-.5)*120,q+34+hash(i,2)*50],[a+(hash(i,5)-.5)*210,q+80+hash(3,i)*60]],grown*.8*Math.min(1,quake),5),w:5}))].filter(c=>c.pts.length>=3);};
+  own.meteors=()=>stars>.02&&!indoors?falling():[];
   function blaze(city){
     if(burning)return burning;const d=find('wildfire'),[a0,b0]=site.fire,front=60+smooth(0,1,d.age/Math.max(1,d.span))*560,water=city.light.flood?.z??-1e9;
     return burning=city.objects.filter(o=>o.tree&&o.when!==-1).map(o=>{const a=(o.area[0]+o.area[2])/2,q=(o.area[1]+o.area[3])/2,z=city.floorAt?.(a,q)??0,r=Math.hypot(a-a0,q-b0)+hash(a,q)*70,[x,y]=place(city,a,q,z),s=city.cam.focal/city.cam.away(a,q);return {o,a,q,x,y,s,state:z<water||hash(q,a)<.12?'safe':r>front?'safe':r>front-190?'fire':'burnt',heat:clamp(Math.min((front-r)/40,(r-front+190)/70),0,1)*Math.min(1,d.k*1.6)};});

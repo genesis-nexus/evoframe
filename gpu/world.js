@@ -18,7 +18,7 @@ import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
-import { Weather,swell } from './weather.js';
+import { Weather,drown,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
@@ -49,7 +49,7 @@ function pictured(atlas,two){
 // steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
-function earth(peaks,above,bare=false){
+function earth(peaks,above,dry=false){
   const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
@@ -72,7 +72,7 @@ function earth(peaks,above,bare=false){
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   // A world without snow (look.bare) keeps pale ground, as dust or a worn road, as it is.
-  const snowy=bare?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
+  const snowy=dry?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
   const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
   const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
@@ -175,6 +175,8 @@ export class WorldView{
       }
     }
     const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),lain=paved(laid);
+    // Flood water covers whatever stands below its level.
+    for(const m of [...solid.flat(),...corner,leaf,dirt,flat,lain])if(m?.colorNode)m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
       let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
@@ -233,10 +235,13 @@ export class WorldView{
     // Buildings lean and sway in a quake, and trees bend in the wind, about their base and
     // across the view, as the canvas tilts their pictures.
     const lean=take.weather?.lean,{toward}=city.cam,axis=new THREE.Vector3(-(toward?.[0]??0),0,-(toward?.[1]??1)).normalize(),turn=new THREE.Quaternion();
+    const shaken=[];if(take.weather)take.weather.shaken=shaken;
     place.parts.forEach((part,i)=>{
       const l=lean?.get(i),angle=l?l.turn+Math.atan(l.skew):0;if(!angle){if(part.userData.leaned){part.userData.leaned=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.leaned=true;
       const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0);
       turn.setFromAxisAngle(axis,angle);part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));
+      // A building that leans far in a quake sheds broken walls round its base.
+      if(!o.tree&&Math.abs(angle)>.015)shaken.push([a,b,o.base??city.floorAt?.(a,b)??0,Math.min(30,Math.max(a1-a0,b1-b0)/2),Math.min(1,Math.abs(angle)*14),Math.min(o.tall??60,40)]);
     });
     // What a tornado has hit: trees lie flat the way the wind threw them, and buildings tilt,
     // sink a little and turn dull with dust and broken walls. Debris lies round them (weather.js).
@@ -263,7 +268,7 @@ export class WorldView{
     this.aim(city.cam,settings);
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
-    const w=this.weather.update(take.weather,this.camera,v.t,v.env?.planet,day),dim=1-.6*w.storm;
+    const w=this.weather.update(take.weather,this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
