@@ -8,7 +8,11 @@ import { arrange,route } from '../web/cityscape.js';
 import { alone,model,panorama,parallel,picture,site,skyline,surface } from '../web/architect.js';
 import { rect } from '../web/blocks.js';
 import { iso } from '../web/art.js';
-import { inline } from '../bin/inline.js';
+import { inline,root } from '../bin/inline.js';
+import { mkdtempSync,readFileSync,writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 
 const finish=work=>{let r;do r=work.next();while(!r.done);return r.value;};
 
@@ -86,8 +90,22 @@ test('The offline bundle contains no module syntax',()=>{
   assert.ok(!/^\s*(import|export)\b/m.test(code));new Function(code);
 });
 test('Every name that a module imports is exported in the bundle too',()=>{
-  const code=inline({app:'web/app.js'},'app'),lists=[...code.matchAll(/^return \{([^}]*)\};\}\)\(\);$/gm)].map(m=>new Set(m[1].split(',').map(x=>x.trim())));
-  const uses=[...code.matchAll(/^const \{([^}]+)\}=module(\d+);/gm)],order=[...code.matchAll(/const module(\d+)=\(\(\)=>\{/g)].map(m=>m[1]);
-  assert.ok(uses.length>60);
-  for(const [,names,id] of uses)for(const name of names.split(',').map(x=>x.trim()).filter(Boolean))assert.ok(lists[order.indexOf(id)].has(name),name+' is missing');
+  // The bundler checks each import against the names the other module returns.
+  const code=inline({app:'web/app.js'},'app');
+  assert.ok((code.match(/^const \{[^}]+\}=module\d+;/gm)||[]).length>60);
+  const dir=mkdtempSync(join(tmpdir(),'evoframe-'));
+  writeFileSync(join(dir,'a.js'),"import { one,two as second } from './b.js';\nexport const sum=one+second;\n");
+  writeFileSync(join(dir,'b.js'),"export const one=1,two=2;\n");
+  assert.throws(()=>inline({app:join(dir,'a.js')}),/imports two/);
+  writeFileSync(join(dir,'b.js'),"export const one=1;\nexport const two=2;\n");
+  const made=new Function(inline({app:join(dir,'a.js')})+'\nreturn modules;')();
+  assert.equal(made.app.sum,3);
+});
+test('The player carries the pinned copy of Three.js and loads it only on the page',()=>{
+  const [version,hash]=readFileSync(join(root,'vendor','three','VERSION'),'utf8').trim().split('\n'),copy=readFileSync(join(root,'vendor','three','three.js'),'utf8');
+  assert.equal(createHash('sha256').update(copy).digest('hex'),hash);
+  assert.match(copy,new RegExp('^// three.js '+version.replace(/\./g,'\\.')));
+  const code=inline({app:'web/app.js'},'app'),mark=code.indexOf('/*PAGE*/');
+  assert.ok(code.indexOf('WebGPURenderer')>mark,'Three.js stays out of the worker');
+  assert.ok(code.indexOf('const later=')>mark);
 });

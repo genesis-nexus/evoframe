@@ -60,7 +60,13 @@ export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
-export const bloom=()=>{},glitter=bloom,heavens=bloom,openWater=()=>[],firmament=bloom,skyFor=bloom,globe=()=>null;
+export const bloom=()=>{};
+export const glitter=bloom;
+export const heavens=bloom;
+export const openWater=()=>[];
+export const firmament=bloom;
+export const skyFor=bloom;
+export const globe=()=>null;
 // Animals are small models at a screen point. The graphics card needs the floor point, the
 // direction, how far along its stride the animal is, and its size as the canvas would draw it.
 export const prop=(b,name,draw,angle=0,turns=48,{stride=null}={})=>({name,draw,angle,stride});
@@ -87,14 +93,26 @@ export function coworker(b,x,y,id,t,more={}){const p=point(x,y);if(p)take.people
 export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.chairs.push({a:p[0],b:p[1],z:p[2],heading,swivel});}
 
 // ---- Everything that this view leaves out ----------------------------------
-export const fury=()=>undefined,tower=bloom,evolution=bloom,sunport=bloom,wilds=bloom,tidehaven=bloom,colony=bloom,glowwood=bloom,metro=bloom,dystopia=bloom;
+export const fury=()=>undefined;
+export const tower=bloom;
+export const evolution=bloom;
+export const sunport=bloom;
+export const wilds=bloom;
+export const tidehaven=bloom;
+export const colony=bloom;
+export const glowwood=bloom;
+export const metro=bloom;
+export const dystopia=bloom;
 // Places outdoors build their ground, water and trees with the real landscape code.
 export { blob,boulder,broadleaf,fbm,peaks,pine,ridge,smooth,soil,water,woods } from '../web/landscape.js';
 import { sheet as plain } from '../web/landscape.js';
 // The graphics card can see further in and around, so ground and water get twice the rows
 // and columns of the canvas player's mesh.
 export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,...more}={})=>plain(m,cam,height,mat,{...more,cols:cols*2,ratio:1+(ratio-1)/2});
-export const hazeOf=()=>null,softStill=()=>null,stillArea={},stillFor=()=>null;
+export const hazeOf=()=>null;
+export const softStill=()=>null;
+export const stillArea={};
+export const stillFor=()=>null;
 
 // Runs the scene code for one moment and returns what it staged.
 export function record(draw){

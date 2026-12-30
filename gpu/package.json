@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "Optional preview of an Evoframe office drawn by the graphics card with Three.js",
-  "scripts": { "build": "node build.js && node build-world.js island && node build-world.js wild", "check": "node check.js && node build.js && node build-world.js island && node build-world.js wild" },
+  "scripts": { "build": "node build.js && node build-world.js island && node build-world.js wild", "check": "node vendor.js --check && node check.js && node build.js && node build-world.js island && node build-world.js wild" },
   "dependencies": { "three": "0.188.0" },
   "devDependencies": { "esbuild": "0.28.2" }
 }

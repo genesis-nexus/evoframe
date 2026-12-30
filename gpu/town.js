@@ -10,7 +10,8 @@ import { inland,terrain,town } from '../web/harbor.js';
 import { REACH,SPAN,skyPictures } from '../web/climate.js';
 import { K,FLOOR,chance,ease,noise,sky } from './surfaces.js';
 
-export const EYE=[636,636,320],SCALE=6;
+export const EYE=[636,636,320];
+export const SCALE=6;
 const HALF=1400,YAW=Math.PI/4;
 // Sees every direction that the camera may turn to, with the detail of the original view.
 const wide={eye:EYE,yaw:YAW,right:[Math.cos(YAW),-Math.sin(YAW)],toward:[Math.sin(YAW),Math.cos(YAW)],away:(a,b)=>Math.hypot(EYE[0]-a,EYE[1]-b),
