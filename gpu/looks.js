@@ -7,12 +7,13 @@
 //   peaks: make a detailed map of the high ground when the world loads
 //   clouds: heaps of cloud beyond the peaks
 // Worlds by their spec's name: wild is the alpine valley, island is Tidehaven, alien is Glowwood,
-// city is Sunport.
+// city is Sunport and metro is Meridian City.
 export const LOOKS={
   wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5},
   island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5},
   alien:{sun:.22,sky:.36,haze:[60,900,.6],peaks:true,clouds:4},
-  city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5}
+  city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
+  metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5}
 };
 // What a world without a look of its own keeps: the view as it was.
 export const PLAIN={sun:0,sky:0,haze:[150,1500,.72],peaks:false,clouds:0};
