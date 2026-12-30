@@ -144,6 +144,14 @@ export class WorldView{
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
     // Trees that a fire has burnt turn black, as on the canvas.
     const char=take.weather?.char;
+    // Buildings lean and sway in a quake, and trees bend in the wind, about their base and
+    // across the view, as the canvas tilts their pictures.
+    const lean=take.weather?.lean,{toward}=city.cam,axis=new THREE.Vector3(-(toward?.[0]??0),0,-(toward?.[1]??1)).normalize(),turn=new THREE.Quaternion();
+    place.parts.forEach((part,i)=>{
+      const l=lean?.get(i),angle=l?l.turn+Math.atan(l.skew):0;if(!angle){if(part.userData.leaned){part.userData.leaned=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.leaned=true;
+      const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0);
+      turn.setFromAxisAngle(axis,angle);part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));
+    });
     place.parts.forEach((part,i)=>{const burnt=(char?.get(i)||0)>.5;if(part.userData.burnt===burnt)return;part.userData.burnt=burnt;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=burnt?soot:x.userData.own;});});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);

@@ -53,9 +53,17 @@ function flame(smoke){
   }
   m.fog=!smoke;const s=new THREE.Sprite(m);s.center.set(.5,smoke?0:.05);s.visible=false;s.renderOrder=smoke?8:11;return {sprite:s,time,k};
 }
+// A bolt of lightning on the horizon: a jagged ribbon, too bright for the sky around it.
+const jag=(seed,k)=>{const x=Math.sin(seed*127.1+k*311.7)*43758.5453;return x-Math.floor(x);};
+function lightning(){
+  const power=uniform(0),m=new THREE.MeshBasicNodeMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide});
+  m.colorNode=vec4(vec3(.8,.86,1).mul(power.mul(6)),power);
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry(),m);mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=7;
+  return {mesh,power,seed:null};
+}
 export class Weather{
   constructor(scene,metres){
-    this.scene=scene;this.metres=metres;this.twister=funnel();scene.add(this.twister.mesh);this.flames=[];
+    this.scene=scene;this.metres=metres;this.twister=funnel();scene.add(this.twister.mesh);this.flames=[];this.bolt=lightning();scene.add(this.bolt.mesh);
     this.rain=streaks(7000,{box:[150,70,150],fall:11,length:.9,color:[.78,.84,.9]});
     this.snow=streaks(9000,{box:[120,60,120],fall:1.4,length:.12,color:[1,1,1]});
     for(const f of [this.rain,this.snow])scene.add(f.lines);
@@ -72,6 +80,17 @@ export class Weather{
     // The funnel stands where the canvas draws it, in floor units scaled to metres.
     const f=weather?.funnel,t=this.twister;t.mesh.visible=!!f;
     if(f){const u=this.metres(1,0,0).x;t.mesh.position.copy(this.metres(f.a,f.q,f.z??0));t.mesh.scale.setScalar(u);t.rise.value=f.up;t.thick.value=f.thick;t.time.value=time;t.tone.value.setRGB(...(f.wet?[.22,.25,.27]:[.3,.26,.2])).multiplyScalar(.35+.65*day);}
+    // The bolt strikes where the canvas puts it, far across the land.
+    const b=weather?.bolt,L=this.bolt;L.mesh.visible=!!b&&b.f>.02;
+    if(L.mesh.visible){
+      L.power.value=b.f;
+      if(L.seed!==b.seed){
+        L.seed=b.seed;const D=1700,half=Math.tan(camera.fov*Math.PI/360)*camera.aspect,turn=Math.atan(b.x*half),dir=ahead.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-turn),side=new THREE.Vector3(-dir.z,0,dir.x),top=camera.position.clone().addScaledVector(dir,D).setY(650);
+        const pts=[];let x=0;for(let i=0;i<=16;i++){x+=(jag(b.seed,i)-.5)*70;pts.push(top.clone().addScaledVector(side,x).setY(650-i*42));}
+        const pos=[];for(let i=0;i<16;i++){const w=(1-i/20)*5,[p,q]=[pts[i],pts[i+1]],a=p.clone().addScaledVector(side,-w),c=p.clone().addScaledVector(side,w),d=q.clone().addScaledVector(side,-w),e=q.clone().addScaledVector(side,w);pos.push(...a.toArray(),...c.toArray(),...d.toArray(),...c.toArray(),...e.toArray(),...d.toArray());}
+        L.mesh.geometry.dispose();L.mesh.geometry=new THREE.BufferGeometry();L.mesh.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      }
+    }
     // Fires burn on the trees the canvas burns, each with its smoke.
     const fires=weather?.fires||[];
     while(this.flames.length<fires.length){const pair=[flame(false),flame(true)];for(const x of pair)this.scene.add(x.sprite);this.flames.push(pair);}

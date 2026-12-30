@@ -7,6 +7,7 @@ import { mix,schemes } from '../web/district.js';
 import { panorama } from '../web/architect.js';
 import { climateOf } from '../web/climate.js';
 import { fury as storm } from '../web/fury.js';
+import { arrange } from '../web/bakery.js';
 export { paces,mix,schemes };
 
 // A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
@@ -49,10 +50,11 @@ export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({i
 export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
 const plans=new Map();
 export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
-// A plan takes the climate and the season among its arguments, wherever they stand. A place
+// A plan takes the climate and the season among its arguments, wherever they stand. Its
+// objects are ranked as the canvas ranks them, which decides, for one, which buildings lean. A place
 // with a sky of its own, as the ruined city, takes the sky of its planet.
 export function raise(b,v,id,{name,args}){
-  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);const made=plans.get(name)(...args);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...made,objects:arrange(made.objects,made.cam)});}
   const city=spots.get(id);Object.assign(take,{v,city});return city;
 }
 // `levels` tells how much of each object stands: new houses rise, and fields, trees and
@@ -61,8 +63,8 @@ export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
   const queue=[];
   return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
     for(const draw of queue)draw();take.levels=city.objects.map(o=>o.soft?keep(o):o.grow?growth(o):1);
-    // A disaster tells how each tree stands: burnt, burning or as it was.
-    if(v.fury)for(const o of city.objects)if(o.tree)v.fury.pose(b,city,o);
+    // A disaster tells how each object stands: burnt, burning, swaying or leaning.
+    if(v.fury)for(const o of city.objects)v.fury.pose(b,city,o);
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
@@ -104,11 +106,14 @@ const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:no
 // A disaster keeps its measures (the wind, the shaking ground, the lightning) for the graphics
 // card, which draws its own rain, sea and light. Everything it would paint does nothing here.
 export function fury(v,list,o={}){
-  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,fires:[],char:new Map()};
+  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
   // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
   const pose=(b,city,o)=>{
     if(!weather.fires.length&&!weather.seen){weather.seen=true;weather.fires=f.burning(city).filter(x=>x.state==='fire').map(({a,q,heat,o:tree})=>({a,q,z:city.floorAt?.(a,q)??0,heat,tall:tree.tall||40}));}
-    const r=f.pose({ctx:nothing},city,o);if(r?.char)weather.char.set(city.objects.indexOf(o),r.char);
+    // The floor tells the disaster whether this place's pictures may sway, as on the canvas.
+    if(!weather.floored){weather.floored=true;f.floor(nothing,city);}
+    let turn=0,skew=0;const ctx={save(){},translate(){},rotate(r){turn+=r;},transform(a,b,c){skew+=-c;}};
+    const r=f.pose({ctx},city,o),i=city.objects.indexOf(o);if(r?.char)weather.char.set(i,r.char);if(turn||skew)weather.lean.set(i,{turn,skew});
   };
   return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
 }
