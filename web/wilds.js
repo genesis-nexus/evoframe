@@ -97,7 +97,7 @@ const design=plan('wilds',(c)=>{
     sheet(m,cam,terrain,soil(c,{tall:420,seed:2,mark(a,b,z,near,to){const g=meadow(a,b);if(g>0&&near>.1&&!c.barren){const k=noise(a*.18,b*.5);if(k>.62)to(rgb(c.meadow),g*.5);}}}),{wide:.92,cols:136,peaks:true});
     sheet(m,cam,()=>0,water(c,(a,b)=>-terrain(a,b),{calm:.9,drain:7.4}),{wide:.92,cols:110,far:1400,skip:q=>q.every(p=>terrain(p[0],p[1])>1.6)});
     // Woods climb the slopes, and stones line the shore.
-    woods(m,cam,c,terrain,(a,b,q)=>{if(!free(a,b,.12)||q<640)return 0;const z=terrain(a,b);return z>270?0:smooth(.36,.5,fbm(a*.007+8,b*.007))*(z>190?.55:1)*.97+.05;},{count:3600,seed:4,near:640,far:2100,size:1.25,mixed:c.palms?.6:.24});
+    woods(m,cam,c,terrain,(a,b,q)=>{if(!free(a,b,.12)||q<640)return 0;const z=terrain(a,b);return z>270?0:smooth(.36,.5,fbm(a*.007+8,b*.007))*(z>190?.55:1)*.97+.05;},{count:3600,seed:4,near:640,far:2100,size:1.25,mixed:c.palms?.6:.24,cover:()=>true});
     for(const {a,b,r,i} of stones())boulder(m,a,b,terrain(a,b),r,c.rock,i);
   });
   const tree=(a,b,s,i,when)=>d.put([a-6*s,b-6*s,a+6*s,b+6*s],m=>(chance(i,31)<(c.palms?.5:.24)?broadleaf(m,a,b,terrain(a,b)-.6,s*1.05,c.leaves[i%3],i):pine(m,a,b,terrain(a,b)-.6,s,c.needles[i%3],i,0)),when===undefined?{tree:true}:{soft:true,when,tall:0,tree:true});

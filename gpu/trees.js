@@ -54,14 +54,15 @@ function sprigs(m,x,y,z,r,mat,seed,n){
   }
 }
 // Woods, as in the canvas player, with these trees.
-export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,wide=.8,mixed:share=.3,size=1}={}){
+export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,wide=.8,mixed:share=.3,size=1,cover=null}={}){
   let n=0;for(let i=0;i<count;i++){
     const q=near*(far/near)**(((i+.5)/count)**.82),[a,b]=cam.floor((chance(i,seed)-.5)*2*(q*wide+30),q),k=where(a,b,q);if(!(chance(seed+3,i)<k))continue;
     const z=height(a,b),s=(.72+chance(i,seed+5)*.62)*size,lod=q<430?0:q<1050?1:2;
     // Toward the snow the woods thin to a tree line, and only pines climb that high.
     if(chance(seed+13,i)<smooth(135,200,z))continue;if(z<160&&chance(seed+9,i)<share)broadleaf(m,a,b,z,s*.9,c.leaves[i%3],i,Math.max(1,lod));else pine(m,a,b,z,s,c.needles[i%3],i,lod);n++;
   }
-  undergrowth(m,cam,c,height,{seed});
+  // Ground cover only where the scene says open ground lies, away from its paths and buildings.
+  if(cover)undergrowth(m,cam,c,height,{seed,open:cover});
   return n;
 }
 // Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
@@ -71,11 +72,11 @@ const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface(
 // Where the valley's foxes trot: centers and radii of their loops.
 export const TRAILS=[[60,300,60],[400,120,55],[230,450,50]];
 const herd=(a,b)=>a>30&&a<462&&b>24&&b<472||TRAILS.some(([x,y,r])=>Math.hypot(a-x,(b-y)/.8)<r+12);
-export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150}={}){
+export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150,open=()=>true}={}){
   const f=m.face(4,2,0,seed),winter=!!c.light?.snow;
   for(let i=0;i<count;i++){
     const q=near*(far/near)**chance(i,seed+21),[a,b]=cam.floor((chance(seed+22,i)-.5)*2*(q*.9+40),q),z=height(a,b);
-    if(z<1.4||z>150)continue;
+    if(z<1.4||z>150||!open(a,b))continue;
     const kind=chance(i,seed+23),k=1+q/900;
     if(kind<.24&&!herd(a,b)){
       // A shrub: a few rough clumps of leaves around a low center.

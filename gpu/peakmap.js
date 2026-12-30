@@ -20,7 +20,7 @@ export function peakMap(height,box=highGround(height)){
   const H=new Float32Array(w*h),da=(a1-a0)/(w-1),db=(b1-b0)/(h-1);
   for(let j=0;j<h;j++){const b=b0+j*db;for(let i=0;i<w;i++){const a=a0+i*da,z=height(a,b);
     // Finer ridges than the mesh carries, only on high ground, growing with height.
-    const k=Math.min(1,Math.max(0,(z-90)/220));H[j*w+i]=z+(k>0?k*(ridge(a/70+11,b/70+5,3)*20+ridge(a/26+3,b/26+9,2)*6):0);}}
+    const k=Math.min(1,Math.max(0,(z-70)/200));H[j*w+i]=z+(k>0?k*(ridge(a/70+11,b/70+5,3)*30+ridge(a/26+3,b/26+9,2)*9+ridge(a/11+7,b/11+1,1)*3):0);}}
   // A broad blur of the height, to tell ridges from hollows.
   const blur=(src,r)=>{const t=new Float32Array(w*h),o=new Float32Array(w*h);
     for(let j=0;j<h;j++){let s=0;for(let i=-r;i<=r;i++)s+=src[j*w+Math.min(w-1,Math.max(0,i))];for(let i=0;i<w;i++){t[j*w+i]=s/(2*r+1);s+=src[j*w+Math.min(w-1,i+r+1)]-src[j*w+Math.max(0,i-r)];}}
