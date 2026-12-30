@@ -188,7 +188,9 @@ export class WorldView{
     hazeNear.value=vivid?70:150;hazeFar.value=vivid?950:1500;hazeMost.value=vivid?.55:.72;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
-    take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
+    const at=w=>({...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
+    // Walkers outdoors, and people at work behind a tower's windows.
+    take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
     if(run.spec.world==='wild'){this.critters.pose(city,v.t,{unit:UNIT,night});this.clouds.pose(v.t,{night});}else{this.critters.hide();this.clouds.hide();}this.pipe.render();return take;
