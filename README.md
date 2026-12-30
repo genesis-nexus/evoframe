@@ -188,7 +188,7 @@ One planning call converts the brief to a validated specification. Optionally re
 
 Within a tab or a CLI process, an identical request to the same endpoint and model reuses the first valid reply instead of calling the provider again. Restarting a run, replaying it after changing the view or running the same AI comparison twice therefore costs no new calls. The cache holds up to 200 replies in memory, never stores keys and keeps no reply that failed validation. In the JavaScript API, pass `cache:false` in the model settings to ask again, and read `modelCache.hits` to count the calls saved.
 
-The CLI can keep that cache between runs. Add `--cache FILE` with `--model` and a repeated run replays from the file with no provider calls. Every run reports on standard error how many calls were new and how many were reused. The file holds prompts, endpoint URLs, model IDs and replies, never keys. Each saved reply is validated again before reuse, and one that fails is asked again.
+The CLI can keep that cache between runs. Add `--cache FILE` with `--model` and a repeated run replays from the file with no provider calls. Every run reports on standard error how many calls were new and how many were reused. A reply that fails validation still counts, because the provider may bill it. When the endpoint returns token usage, the run prints those totals instead of an estimate from text length. The file holds prompts, endpoint URLs, model IDs and replies, never keys. Each saved reply is validated again before reuse, and one that fails is asked again.
 
 ```sh
 node bin/simulate.js --model --proposals 4 "A city of 80 robots facing a power outage in month 4" --cache robots-cache.json --out robots.json

@@ -28,9 +28,12 @@ const memo=new Map(), MEMO_LIMIT=200;
 // Version 2 files can also carry advice saved by situation for long runs.
 export const MODEL_CACHE_VERSION='evoframe/model-cache-2';
 const cacheFormats=['evoframe/model-cache-1',MODEL_CACHE_VERSION];
-export const modelCache={hits:0,misses:0,sent:0,received:0,
+// calls counts every reply a provider returned, billed or not, including ones that failed
+// validation (rejected) and ones asked with cache:false. misses counts replies kept in the cache.
+// When an endpoint reports token usage, inputTokens and outputTokens add it up.
+export const modelCache={hits:0,misses:0,calls:0,rejected:0,sent:0,received:0,inputTokens:0,outputTokens:0,reported:0,
   get size(){return memo.size;},
-  clear(){memo.clear();this.hits=0;this.misses=0;this.sent=0;this.received=0;},
+  clear(){memo.clear();for(const k of ['hits','misses','calls','rejected','sent','received','inputTokens','outputTokens','reported'])this[k]=0;},
   // A saved cache lets a later process replay the same requests without calls.
   // Every reply is validated again when it is reused, so an edited file cannot bypass the checks.
   save(){return {format:MODEL_CACHE_VERSION,entries:[...memo]};},
@@ -83,6 +86,8 @@ async function request(settings,instruction,body,signal,check=x=>x) {
     if(!response.ok)throw Error('Model request returned HTTP '+response.status+'. Check your endpoint, model and key.');
     const data=await response.json();
     raw=data.choices?.[0]?.message?.content;
+    const u=data.usage,n=x=>Number.isFinite(x)&&x>=0?x:0;
+    if(u&&typeof u==='object'&&(n(u.prompt_tokens)||n(u.completion_tokens))){modelCache.inputTokens+=n(u.prompt_tokens);modelCache.outputTokens+=n(u.completion_tokens);modelCache.reported++;}
     if(typeof raw!=='string'||raw.length>50000)throw Error('The model returned no usable JSON.');
   }catch(e){
     if(ctrl.signal.aborted)throw Error(signal?.aborted?'Request cancelled.':'Model request timed out.');
@@ -90,9 +95,11 @@ async function request(settings,instruction,body,signal,check=x=>x) {
     throw e;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
   }
+  // Every returned reply counts toward the spend, including one that is then rejected.
+  modelCache.calls++;modelCache.sent+=instruction.length+body.length;modelCache.received+=raw.length;
   // Only replies that pass validation are kept, so a rejected answer can be retried.
-  const value=check(parseReply(raw));
-  modelCache.sent+=instruction.length+body.length;modelCache.received+=raw.length;
+  let value;
+  try{value=check(parseReply(raw));}catch(e){modelCache.rejected++;throw e;}
   if(cache){
     modelCache.misses++;memo.set(key,raw);
     if(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
