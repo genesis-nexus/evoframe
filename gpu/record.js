@@ -60,7 +60,14 @@ export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
-export const bloom=()=>{},glitter=bloom,heavens=bloom,openWater=()=>[],firmament=bloom,skyFor=bloom;
+export const bloom=()=>{},glitter=bloom,heavens=bloom,openWater=()=>[],firmament=bloom,skyFor=bloom,globe=()=>null;
+// Animals are small models at a screen point. The graphics card needs the floor point, the
+// direction, how far along its stride the animal is, and its size as the canvas would draw it.
+export const prop=(b,name,draw,angle=0,turns=48,{stride=null}={})=>({name,draw,angle,stride});
+export function drawProp(b,shots,x,y,{size=1}={}){
+  const p=point(x,y),cam=take.city?.cam;if(!p||!shots||!cam)return;
+  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
+}
 // Headings are measured from the first floor axis toward the far side of the second.
 export function stage(b,v,city,c,{show},ground=()=>0){
   const facing=(da,db)=>Math.atan2(-db,da),put=(name,draw,a,b,z,more)=>take.props.push({name,draw,a,b,z,...more});
@@ -91,7 +98,7 @@ export const hazeOf=()=>null,softStill=()=>null,stillArea={},stillFor=()=>null;
 
 // Runs the scene code for one moment and returns what it staged.
 export function record(draw){
-  marks=[];take={people:[],walkers:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
+  marks=[];take={people:[],walkers:[],animals:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
   const done=take;take=null;return done;
 }
 export { panorama };

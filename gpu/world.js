@@ -12,6 +12,7 @@ import { Painter,geometry } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
+import { GAIT,deer } from 'staged:wilds.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
@@ -97,14 +98,27 @@ export class WorldView{
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.
   props(list){
-    for(const p of this.pieces.values())p.used=0;
+    for(const p of this.pieces.values())if(!p.herd)p.used=0;
     for(const p of list){
       if(!this.pieces.has(p.name)){const m=model();p.draw(m);const painter=new Painter({unit:UNIT,size:512,density:6}),parts=painter.add(m,{name:p.name}),atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)];this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
       const piece=this.pieces.get(p.name);let copy=piece.copies[piece.used];
       if(!copy){copy=new THREE.Group();for(const [g,m] of piece.parts){const x=new THREE.Mesh(g,m);x.castShadow=x.receiveShadow=true;copy.add(x);}piece.copies.push(copy);this.scene.add(copy);}
       piece.used++;copy.position.copy(metres(p.a,p.b,p.z));copy.rotation.y=-(p.angle||0);copy.scale.setScalar(p.size??1);
     }
-    for(const p of this.pieces.values())p.copies.forEach((c,i)=>{c.visible=i<p.used;});
+    for(const p of this.pieces.values())if(!p.herd)p.copies.forEach((c,i)=>{c.visible=i<p.used;});
+  }
+  // Deer walk with their legs in step with the ground they cover. The canvas player keeps 16
+  // poses of a stride; here there are 64, so that a hoof never jumps.
+  animals(list){
+    for(const p of this.pieces.values())if(p.herd)p.used=0;
+    for(const x of list){
+      const name=x.name||'',stag=/^deers/.test(name),graze=/g1$/.test(name),step=x.stride===null||x.stride===undefined?null:Math.round(x.stride*64)%64,key='herd|'+(stag?'s':'d')+'|'+(step??(graze?'g':'s'));
+      if(!this.pieces.has(key)){const m=model();(/^deer/.test(name)?deer(step===null?null:step/64*GAIT,{grazing:step===null&&graze,antlers:stag}):x.draw)(m);const painter=new Painter({unit:UNIT}),parts=painter.add(m,{corners:true,name:key});this.pieces.set(key,{herd:true,parts:parts.map(g=>[geometry(g),g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
+      const piece=this.pieces.get(key);let copy=piece.copies[piece.used];
+      if(!copy){copy=new THREE.Group();for(const [g,m] of piece.parts){const y=new THREE.Mesh(g,m);y.castShadow=y.receiveShadow=true;copy.add(y);}piece.copies.push(copy);this.scene.add(copy);}
+      piece.used++;copy.position.copy(metres(x.a,x.b,x.z));copy.rotation.y=-(x.angle||0);copy.scale.setScalar(x.size||1);
+    }
+    for(const p of this.pieces.values())if(p.herd)p.copies.forEach((c,i)=>{c.visible=i<p.used;});
   }
   // The canvas player's eye: the same place, height and lens, with the horizon where it was.
   aim(cam,settings={}){
@@ -128,7 +142,7 @@ export class WorldView{
     this.aim(city.cam,settings);
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
-    this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.pipe.render();return take;
+    this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);this.pipe.render();return take;
   }
   async warm(run,time,settings){this.render(run,time,settings);await this.renderer.compileAsync?.(this.scene,this.camera).catch(()=>{});this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));}
   // Drag to look around from the same spot, scroll to come closer through the lens.

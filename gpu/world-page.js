@@ -21,6 +21,7 @@ $('title').textContent=run.spec.title;$('seek').max=last+.98;$('seek').oninput=e
 addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();playing=!playing;}});
 async function begin(force){
   const phone=matchMedia('(pointer: coarse)').matches&&Math.min(innerWidth,innerHeight)<620;view=new WorldView(canvas,{force,phone});await view.start();view.size(...pixels());
+  for(const k of ['yaw','tilt','zoom'])if(hash.has(k))view.look[k]=+hash.get(k);
   await view.warm(run,time,{clock:time*SECONDS});view.steer();ready=true;$('wait').hidden=true;$('backend').textContent=view.backend;document.body.dataset.ready=view.backend;
 }
 begin(hash.has('webgl')?'webgl':undefined).catch(error=>{console.error(error?.stack||error);$('wait').children[0].textContent='This browser could not start the 3D view';$('wait').children[1].textContent=String(error?.message||error).slice(0,200);document.body.dataset.ready='failed';});

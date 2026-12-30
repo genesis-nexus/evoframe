@@ -26,7 +26,7 @@ const free=(a,b,q=0)=>Math.min(lake(a,b),river(a,b))>.1+q;
 // left fore, right hind and right fore in turn. Hind legs bend at the hock, forelegs at
 // the knee, so the hooves rise and fold under as they would.
 export const GAIT=16;
-function deer(phase,{grazing=0,antlers=false}={}){
+export function deer(phase,{grazing=0,antlers=false}={}){
   const coat=surface('plain','#96613a',{grain:.3}),pale=surface('plain','#d9bc94',{grain:.2}),dark=surface('plain','#3a2a22'),bone=surface('plain','#cdb691');
   const p=phase===null?null:phase/GAIT,bob=p===null?0:Math.sin(p*TAU*2)*.22;
   return m=>{
@@ -67,7 +67,7 @@ function herdAt(i,home,spread,t){
   const x=Math.min(u/walk,1),gone=PACE*walk*(lap+x-Math.sin(x*TAU)/TAU),moving=u<walk;
   const q=L.start+L.turn*gone/L.r,a=L.cx+Math.cos(q)*L.r,b=L.cy+Math.sin(q)*L.r*.8;
   const angle=Math.atan2(Math.cos(q)*.8*L.turn,-Math.sin(q)*L.turn);
-  return {a,b,angle,phase:moving&&x>.02&&x<.98?Math.floor(((gone/STRIDE)%1+1)%1*GAIT)%GAIT:null,graze:!moving&&Math.sin(clock*.23+i*1.7)>-.35};
+  return {a,b,angle,phase:moving&&x>.02&&x<.98?Math.floor(((gone/STRIDE)%1+1)%1*GAIT)%GAIT:null,stride:((gone/STRIDE)%1+1)%1,graze:!moving&&Math.sin(clock*.23+i*1.7)>-.35};
 }
 const design=plan('wilds',(c)=>{
   const d=draughtsman(),light={...lightOf(c,cam,9.6),lamp:[0,0,0],spill:[[0,0,0],[0,0,0],[0,0,0]]};
@@ -105,11 +105,12 @@ export function wilds(b,v,w,h){
   // The herd. Some graze, some wander, and all of them face the way they go.
   const count=clamp(Math.ceil(state.people/v.start*15),state.people>0?1:0,52);
   for(let i=0;i<count;i++){
-    const home=[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],spread=26+Math.floor(i/5)*17,{a,b:y,angle,phase,graze}=herdAt(i,home,spread,t);
+    const home=[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],spread=26+Math.floor(i/5)*17,{a,b:y,angle,phase,stride,graze}=herdAt(i,home,spread,t);
     if(terrain(a,y)<(city.light.flood?.z??-99))continue;
     const stag=i%6===1,z=zoomAt(y),[X,Y]=place(city,a,y,terrain(a,y)),size=z*(.86+hash(i,8)*.26)*(i%7===4?.68:1);
-    if(X<-w-40||X>w+40)continue;
-    show(a,y,()=>{const sun=sunAt(a,y,terrain(a,y)+6);glow(X-1.5*size,Y+.4*size,10*size,4*size,alpha('#0c1420',.42*(1-night*.5)));drawProp(b,prop(b,'deer'+(stag?'s':'')+(phase??'g'+(graze?1:0)),deer(phase,{grazing:phase===null&&graze,antlers:stag}),angle,16,{cam:side,size,light:props}),X,Y,{night,size,sun});},{r:4});
+    // Off the sides of the view, judged from the floor point.
+    if(Math.abs(cam.x(a,y))>w+40)continue;
+    show(a,y,()=>{const sun=sunAt(a,y,terrain(a,y)+6);glow(X-1.5*size,Y+.4*size,10*size,4*size,alpha('#0c1420',.42*(1-night*.5)));drawProp(b,prop(b,'deer'+(stag?'s':'')+(phase??'g'+(graze?1:0)),deer(phase,{grazing:phase===null&&graze,antlers:stag}),angle,16,{cam:side,size,light:props,stride:phase===null?null:stride}),X,Y,{night,size,sun});},{r:4});
   }
   city.troupe={zoom:(a,q)=>zoomAt(q),print:(name,draw,x,y,k,{sun=1}={})=>drawProp(b,prop(b,name,draw,0,1,{cam:side,size:k,light:props}),x,y,{night,size:k,sun}),
     animal:(a,q,i,{angle,walk,travel=t,graze=false})=>show(a,q,()=>{const [X,Y]=place(city,a,q,terrain(a,q)),z=zoomAt(q),size=z*(.9+hash(i,8)*.24),phase=walk?Math.floor(((travel*1.4%1)+1)%1*GAIT):null;glow(X-1.5*size,Y+.4*size,10*size,4*size,alpha('#0c1420',.42*(1-night*.5)));drawProp(b,prop(b,'deer'+(i%3===1?'s':'')+(phase??'g'+Number(graze)),deer(phase,{grazing:graze&&phase===null,antlers:i%3===1}),angle,16,{cam:side,size,light:props}),X,Y,{night,size,sun:sunAt(a,q,terrain(a,q)+6)});},{r:4})};
