@@ -13,7 +13,7 @@ import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
-import { Weather,drown,swell } from './weather.js';
+import { Weather,soak,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
@@ -101,7 +101,7 @@ export class WorldView{
     const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i])});});
     const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
     // Flood water covers whatever stands below its level.
-    for(const m of [...solid.flat(),...corner,leaf,dirt])if(m?.colorNode)m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
+    for(const m of [...solid.flat(),...corner,leaf,dirt])soak(m);
     const mesh=(g,parent,own)=>{
       let material=g.kind==='atlas'&&own?own[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}

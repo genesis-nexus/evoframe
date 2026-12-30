@@ -117,7 +117,7 @@ export function fury(v,list,{indoors=false,still=false}={}){
     b.poly([...side(1.5,0,.3),...side(1.5,1,.3).reverse()],alpha(shade(dust),.5));b.poly([...side(1,0,.2),...side(1,1,.2).reverse()],'#0b0806');b.line(side(1,0,.3),alpha('#f2dcb8',.34*(1-night*.7)),.9);
   }
   // Falling stars come one by one. Each keeps its crater for a while.
-  const falling=()=>{const out=[],every=1.25;for(let j=0;j<6;j++){const n=Math.floor(t/every)-j+1,born=n*every+hash(n,1)*.8,after=t-born;if(after<-1.1||hash(n,7)>.35+.65*stars)continue;const p=site.spots[Math.floor(hash(n,2)*site.spots.length)];out.push({n,after,at:[p[0]+(hash(n,3)-.5)*70,p[1]+(hash(n,4)-.5)*50],size:.7+hash(n,5)*.9});}return out;};
+  const falling=(span=6)=>{const out=[],every=1.25;for(let j=0;j<span;j++){const n=Math.floor(t/every)-j+1,born=n*every+hash(n,1)*.8,after=t-born;if(after<-1.1||hash(n,7)>.35+.65*stars)continue;const p=site.spots[Math.floor(hash(n,2)*site.spots.length)];out.push({n,after,at:[p[0]+(hash(n,3)-.5)*70,p[1]+(hash(n,4)-.5)*50],size:.7+hash(n,5)*.9});}return out;};
   // Fire runs from tree to tree. Behind the front they stand charred.
   let burning=null;
   // For the graphics card: where the funnel stands and how far it has risen, and the trees
@@ -129,7 +129,8 @@ export function fury(v,list,{indoors=false,still=false}={}){
   // have struck, from the same numbers the canvas draws them with.
   own.cracks=height=>{if(!(quake>.02)||indoors)return [];const grown=beat.age<1?smooth(0,.22,beat.age):1,k=grown*Math.min(1,quake);
     return [{pts:fissure(height,site.crack,k,10.5),w:10.5},...site.crack.slice(1,-1).map(([a,q],i)=>({pts:fissure(height,[[a,q],[a+(hash(i,4)-.5)*120,q+34+hash(i,2)*50],[a+(hash(i,5)-.5)*210,q+80+hash(3,i)*60]],grown*.8*Math.min(1,quake),5),w:5}))].filter(c=>c.pts.length>=3);};
-  own.meteors=()=>stars>.02&&!indoors?falling():[];
+  // Strikes from the last half minute or so, so what they hit stays broken a while.
+  own.meteors=()=>stars>.02&&!indoors?falling(24):[];
   function blaze(city){
     if(burning)return burning;const d=find('wildfire'),[a0,b0]=site.fire,front=60+smooth(0,1,d.age/Math.max(1,d.span))*560,water=city.light.flood?.z??-1e9;
     return burning=city.objects.filter(o=>o.tree&&o.when!==-1).map(o=>{const a=(o.area[0]+o.area[2])/2,q=(o.area[1]+o.area[3])/2,z=city.floorAt?.(a,q)??0,r=Math.hypot(a-a0,q-b0)+hash(a,q)*70,[x,y]=place(city,a,q,z),s=city.cam.focal/city.cam.away(a,q);return {o,a,q,x,y,s,state:z<water||hash(q,a)<.12?'safe':r>front?'safe':r>front-190?'fire':'burnt',heat:clamp(Math.min((front-r)/40,(r-front+190)/70),0,1)*Math.min(1,d.k*1.6)};});
