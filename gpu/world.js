@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,cameraPosition,clamp,dot,float,fog,length,max,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,screenUV,smoothstep,bumpMap,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,abs,attribute,cameraPosition,clamp,dot,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,screenUV,smoothstep,bumpMap,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
 import { stageAt } from './staging.js';
@@ -18,7 +18,7 @@ import { GAIT,deer } from 'staged:wilds.js';
 export const UNIT=10.4/1.75;
 const FLAT=new Set(['street','paving','grass']);
 const metres=(a,b,z=0)=>new THREE.Vector3(a/UNIT,z/UNIT,b/UNIT);
-const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.12);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.18),0,1);};
+const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.18),0,1);};
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
 
 // ---- Materials ---------------------------------------------------------------
@@ -31,12 +31,20 @@ function pictured(atlas,two){
   m.emissiveNode=l.rgb.mul(l.rgb).mul(glowing.mul(6).add(.15));return m;
 }
 // Grass, rock and sand keep their color at every corner, and a fine grain lies over it.
-// On steep ground, rock shows its layers and cracks, with relief that catches the sun.
+// On steep ground, rock shows its layers and gullies, with relief that catches the sun.
 function earth(){
-  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,steep=smoothstep(.86,.62,normalWorld.y),grain=noise(p.x.mul(1.7),p.z.mul(1.7)).mul(.16).add(noise(p.x.mul(6.1),p.z.mul(6.1)).mul(.1)).add(.87);
-  const layers=noise(p.x.mul(.035).add(p.y.mul(.21)),p.z.mul(.035).add(p.y.mul(.19))),crag=noise(p.x.mul(.16),p.z.mul(.16).add(p.y.mul(.3))),rock=float(.72).add(layers.mul(.34)).add(crag.mul(.24));
-  m.colorNode=vec4(attribute('paint','vec3').mul(grain).mul(mix(float(1),rock,steep)),1);m.roughnessNode=float(.93);
-  m.normalNode=bumpMap(layers.mul(2.2).add(crag.mul(1.4)).mul(steep).add(grain.mul(.15)),float(1.6));return m;
+  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),steep=smoothstep(.86,.62,normalWorld.y),grain=noise(p.x.mul(1.7),p.z.mul(1.7)).mul(.16).add(noise(p.x.mul(6.1),p.z.mul(6.1)).mul(.1)).add(.87);
+  const layers=noise(p.x.mul(.035).add(p.y.mul(.21)),p.z.mul(.035).add(p.y.mul(.19))),crag=noise(p.x.mul(.16),p.z.mul(.16).add(p.y.mul(.3)));
+  // Rock shows strata, gullies that run down the face, and a warm or cool cast from face to face.
+  const gully=smoothstep(.62,.9,noise(p.x.add(p.z).mul(.21),p.y.mul(.045))).mul(steep),cast=noise(p.x.mul(.018),p.z.mul(.018)),fleck=noise(p.x.mul(1.3).add(p.y.mul(.9)),p.z.mul(1.3).sub(p.y.mul(.7)));
+  const rock=float(.7).add(layers.mul(.34)).add(crag.mul(.24)).add(fleck.mul(.12)).sub(gully.mul(.26)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
+  // Snow: where the ground's own paint is white. Its edge is broken by the rock beneath and
+  // its surface carries drifts that catch the low sun.
+  const lum=dot(paint,vec3(.3,.59,.11)),grey=max(paint.x,max(paint.y,paint.z)).sub(min(paint.x,min(paint.y,paint.z))),snowy=smoothstep(.5,.78,lum).mul(smoothstep(.16,.05,grey));
+  const edge=smoothstep(.42,.62,snowy.add(noise(p.x.mul(.09),p.z.mul(.09)).sub(.5).mul(.55)).add(noise(p.x.mul(.4),p.z.mul(.4)).sub(.5).mul(.18)).sub(steep.mul(.18))),drift=noise(p.x.mul(.3).add(p.z.mul(.12)),p.z.mul(.9));
+  const ground=paint.mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,vec3(.25,.24,.235).mul(tint).mul(rock),snowy.mul(edge.oneMinus())),white=mix(vec3(.72,.79,.9),vec3(.9,.93,.98),smoothstep(.2,.8,drift.mul(.6).add(crag.mul(.4))));
+  m.colorNode=vec4(mix(bare,white,edge),1);m.roughnessNode=mix(float(.93),float(.7),edge);
+  m.normalNode=bumpMap(layers.mul(2.2).add(crag.mul(1.4)).sub(gully.mul(1.3)).add(fleck.mul(.4)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.5).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
 }
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
@@ -71,7 +79,8 @@ export class WorldView{
     this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
     setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});
-    scene.fogNode=fog(haze,rangeFogFactor(900,5200));this.finish();
+    // Distance turns blue and pale, as the air between does in a mountain valley.
+    scene.fogNode=fog(haze,rangeFogFactor(150,1500).mul(.72));this.finish();
   }
   finish(){
     const {scene,camera}=this,pipe=this.pipe=new THREE.RenderPipeline(this.renderer),main=pass(scene,camera,{samples:4}),color=main.getTextureNode(),glow=this.glow=bloom(color,.25,.6,.9);
@@ -91,7 +100,8 @@ export class WorldView{
     const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i]),corners:!!o.tree});});
     const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
     const mesh=(g,parent,own)=>{
-      let material=g.kind==='atlas'?own[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
+      // A part meant for a picture that came out empty is painted at its corners instead.
+      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
