@@ -18,7 +18,7 @@ export const shots=[
   {id:'ashport',time:7,run:()=>place('dystopia','future','ashport',{hour:17})},
   {id:'moon',time:7,run:()=>place('orbit','moon','tranquility')},
   {id:'venus',time:7,run:()=>place('orbit','venus','ishtar')},
-  {id:'night',time:7.12,run:()=>place('island','earth','kyoto',{hour:18})},
+  {id:'night',time:7.16,run:()=>place('island','earth','kyoto',{hour:18})},
   {id:'tower',time:7,view:{officeView:'tower'},run:()=>place('office','earth','colombo')},
   {id:'flood',time:8.5,run:()=>trouble('flood',8.5)},
   {id:'tornado',time:15.7,pace:.06,run:()=>trouble('tornado',15.7)},
@@ -56,13 +56,13 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   await enc.flush();if(failed)throw failed;muxer.finalize();const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
   log(name+': '+frames+' frames, '+Math.round((performance.now()-t0)/frames)+' ms each, '+(blob.size/1e6).toFixed(1)+' MB, '+config.codec);return blob;
 }
-async function send(name,blob){if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets){log('No asset store');return;}const a=await assets.upload(blob);log('SAVED '+name+' '+a.id+' '+a.sizeBytes);}
-const K=2,shot=(s,{seconds=9,fps=30}={})=>film(s.id,{frames:seconds*fps,fps,w:1920,h:1080,bitrate:7e6},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
+async function send(name,blob){if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets){log('No asset store');return;}const a=await assets.upload(blob);log('SAVED '+name+' '+a.id+' '+a.sizeBytes);self.saved?.(name);}
+const K=2,shot=(s,{seconds=9,fps=30}={})=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:1920,h:1080,bitrate:7e6},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
   const t=i/fps,time=s.time+t*(s.pace||0),settings={...FRAME,...s.view,clock:s.time*4.5+t};if(!ready){view.size(1920*K,1080*K);await settle(run,s.time,settings);ready=true;}
   view.render(run,time,settings);x.drawImage(canvas,0,0,1920,1080);
 };})());
 // The storm film: ten frames a round for 24.5 rounds, growth above and resilience below.
-const seasons=()=>{const lanes=islandComparison().lanes,N=246;let ready=false;return film('seasons',{frames:N,fps:24,w:1280,h:1440,bitrate:16e6,key:8},async(i,x)=>{
+const seasons=()=>{const lanes=islandComparison().lanes,N=246;let ready=false;return film('seasons',{frames:N,fps:24,w:1280,h:1440,bitrate:11e6,key:8},async(i,x)=>{
   if(!ready){view.size(1280*K,720*K);ready=true;for(const r of [0,6.2,12.2,18.2])await settle(lanes[1],r,{...FRAME,clock:r*4.5},12);}
   for(const [k,run] of lanes.entries()){
     const time=Math.min(i/10,run.frames.length-.001),settings={...FRAME,clock:time*4.5,settled:true};
@@ -74,3 +74,5 @@ let busy=false;const job=f=>async()=>{if(busy)return;busy=true;try{if(!view)awai
 $('stills').onclick=job(async()=>{for(const s of shots.filter(s=>wanted().includes(s.id))){const c=await still(s);const f=document.createElement('figure');f.append(c,s.id);$('sheet').append(f);await beat();}});
 const wanted=()=>{const w=$('only').value.trim().split(/[\s,]+/).filter(Boolean);return w.length?w:[...shots.map(s=>s.id),'seasons'];};
 $('films').onclick=job(async()=>{for(const id of wanted()){const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));}});
+// Opened for the website's owner, the page makes every film by itself.
+if(document.body.dataset.auto)$('films').click();
