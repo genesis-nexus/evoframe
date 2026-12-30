@@ -101,7 +101,7 @@ const design=plan('glowwood',(c)=>{
   const pool=water(c,(a,b)=>-wet(a,b),{calm:.8,drain:15}),wave=pool.paint;pool.paint=(...p)=>{S.er=S.eg=S.eb=0;wave(...p);if(!S.mirror)return;const [,,,,,,,a,b]=p,q=noise(a*.12,b*.2),k=Math.max(0,1-Math.max(0,-wet(a,b))/16);S.er=.02+.05*q*k;S.eg=.32*(.4+.9*q)*(.35+k);S.eb=.36*(.4+.9*q)*(.35+k);};
   const blocked=(a,b,r=0)=>wet(a,b)<5+r||sites.some(([x,y,s])=>Math.hypot(a-x,b-y)<34*s+r)||ways.some(w=>off(a,b,w)<9+r)||Math.hypot(a+34,(b+58)*1.1)<54+r;
   const ground=draughtsman().put([-9000,-9000,9000,640],m=>{
-    sheet(m,cam,terrain,own,{wide:.94,cols:140});sheet(m,cam,()=>0,pool,{near:150,far:1100,wide:.94,cols:130,skip:q=>q.every(p=>terrain(p[0],p[1])>1.4)});
+    sheet(m,cam,terrain,own,{wide:.94,cols:140,peaks:true});sheet(m,cam,()=>0,pool,{near:150,far:1100,wide:.94,cols:130,skip:q=>q.every(p=>terrain(p[0],p[1])>1.4)});
     for(let i=0;i<900;i++){const q=560*(2100/560)**(((i+.5)/900)**.8),[a,b]=cam.floor((chance(i,21)-.5)*2*(q*.84+20),q);if(blocked(a,b,6)||chance(i,22)>smooth(.34,.56,fbm(a*.006+2,b*.006))*.95+.05)continue;const z=terrain(a,b);if(z>200)continue;glowtree(m,a,b,z-.5,.75+chance(i,23)*.7,set(Math.floor(noise(a*.007,b*.007+3)*6)+(i%9===0?6:0)),i,1);}
     for(let i=0;i<150;i++){const q=230*(900/230)**chance(i,31),[a,b]=cam.floor((chance(31,i)-.5)*2*(q*.74+20),q),w=wet(a,b);if(w<-2||w>13||blocked(a,b)&&w>5)continue;boulder(m,a,b,at(a,b),1+chance(i,5)**2*5,c.rock,i);}
 
@@ -120,6 +120,8 @@ const design=plan('glowwood',(c)=>{
 export function glowwood(b,v,w,h){
   const {t,state,night,storm}=v,{glow,oval,poly,ctx}=b,c=climateOf(v.pal,v.env),light=clamp(state.stock/100,0,1),calm=clamp(state.health/100,0,1);
   const life=clamp(.2+.35*calm+.5*light,0,1),city=raise(b,v,'alien|'+c.key,design(c)),dim=Math.max(night,c.oria?.42*life:0),grown=o=>clamp(state.structures-o.grow+1,0,1);
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
   const breath=.86+.14*Math.sin(t*.8),{show,sunAt,...scene}=compose(b,v,city,{night,ember:c.oria?(1-night)*.4*life*breath:0,power:o=>o.pod!==undefined?(state.people?.3+.7*light:.1):life*breath,growth:grown,
     keep:o=>o.from?clamp((state.structures-o.from+1)*1.6-o.part,0,1):clamp((life*1.1-o.when)*8,0,1),

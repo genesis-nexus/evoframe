@@ -35,6 +35,20 @@ The main player draws every outdoor place with `WorldView`: the island, the alpi
 
 The player builds with no install: `bin/inline.js` takes Three.js from `vendor/three/three.js`, three.js 0.188.0 in one minified module, and makes the 3D modules only when the player first needs them, so the worker never reads them. `node vendor.js` writes that copy again after a change of version in `package.json`, and `node vendor.js --check`, part of `npm run check` here, says whether the copy in the repository is the one it makes. `vendor/three/VERSION` holds the version and the copy's SHA-256, which the root tests compare.
 
+## The look of the nature worlds
+
+The alpine valley, Tidehaven and Glowwood share a finish past what their climate gives, made of parts any outdoor world can take. A world opts in with an entry in `looks.js`; the others keep the view as it was.
+
+| Part | File |
+| --- | --- |
+| Per-world settings: stronger sun, less flat sky light, blue air between near and far, a peak map, clouds | `looks.js` |
+| A detailed map of a world's high ground, made once at load (slope with finer ridges, and ridges against hollows), which the ground's shader reads for sharp ridges, facets and snow on ledges | `peakmap.js`, read by `earth()` in `world.js` |
+| Rock laid from three sides with facets and ledges, snow with a broken edge, scree below it, light warm toward the sun and cool away | `earth()` in `world.js` |
+| Cumulus heaps beyond the peaks, placed along the world's own camera | `clouds.js` |
+| Pines, leafy trees with leaf sprays, shrubs, grass, flowers and stones | `trees.js` |
+| Foxes, rabbits, ducks and birds that the run does not count (valley only) | `critters.js` |
+| Finer ground mesh where a scene's ground sheet passes `peaks:true` | `sheet` in `record.js` |
+
 ## How it works
 
 | Part | File |

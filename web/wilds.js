@@ -115,7 +115,7 @@ export function wilds(b,v,w,h){
   const {t,state,night,storm}=v,{glow,line,ctx}=b,c=climateOf(v.pal,v.env);
   const city=raise(b,v,'wild|'+c.key,design(c)),feed=clamp(state.stock/100,0,1),life=clamp(state.health/100,0,1),props=city.props??=shine(city.light);
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
-  city.floorAt=terrain;city.stones=stones;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
+  city.floorAt=city.heightAt=terrain;city.stones=stones;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
   scene.ground();
   glitter(b,cam,ripples??=openWater(cam,terrain,{count:170,near:260,far:1000,wide:.5}),t,night);
   // The outflow keeps moving: small soft highlights drift downstream and catch the light
