@@ -26,7 +26,7 @@ const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clam
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
 
 // ---- Materials ---------------------------------------------------------------
-const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0),hazeNear=uniform(150),hazeFar=uniform(1500),hazeMost=uniform(.72);
+const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0),hazeNear=uniform(150),hazeFar=uniform(1500),hazeMost=uniform(.72),rimTint=uniform(new THREE.Color(0,0,0)),mossTint=uniform(new THREE.Color(0,0,0));
 // Walls, roofs, boats and fields: the picture painted by their own paint functions.
 function pictured(atlas,two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide}),c=texture(atlas.color,uv()),l=texture(atlas.light,uv());
@@ -69,6 +69,10 @@ function earth(peaks){
   const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
   // Below the snow's edge lies a band of scree: broken grey stone between snow and grass.
   const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
+  // At night in some worlds the peaks take a colored edge light, and low ground glows with specks
+  // of moss; both are dark elsewhere.
+  const rim=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).mul(smoothstep(8,30,p.y)),moss=smoothstep(.8,.9,noise(p.x.mul(2.2),p.z.mul(2.2))).mul(smoothstep(.45,.6,noise(p.x.mul(.12),p.z.mul(.12)))).mul(smoothstep(6,1,p.y)).mul(steep.oneMinus());
+  m.emissiveNode=rimTint.mul(rim).add(mossTint.mul(moss));
   m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
   const bumped=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));m.normalNode=peaks?bumped.add(transformNormalToView(up).sub(normalView)).normalize():bumped;return m;
 }
@@ -180,14 +184,14 @@ export class WorldView{
     for(const [id,p] of this.places)p.group.visible=id===city.id;
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
-    sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
+    sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night*look.glow;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
     this.sun.color.setRGB(...light.sun);
     // In a world with a look of its own the sun leads and the sky only fills, so every ridge
     // and hollow shows its relief, as in a painted landscape.
     this.sun.intensity=PI*day*(.62+look.sun);this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-look.sky*day);this.moon.intensity=.3*night;
-    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
+    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=(.12+.3*night)*look.bloom;rimTint.value.setRGB(...look.rim.map(x=>x*night));mossTint.value.setRGB(...look.moss.map(x=>x*night));
     // In such a world the air turns blue sooner, so ridge stands behind ridge.
     [hazeNear.value,hazeFar.value,hazeMost.value]=look.haze;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
