@@ -55,6 +55,10 @@ The one-step score undervalues health and reserves because they pay off later, t
 
 A spec with a horizon records as `evoframe/5`, and a comparison as `evoframe/comparison-4`, so older players reject it instead of replaying it with other rules. Specs without one keep their format and results.
 
+### Saved recordings
+
+`test/fixtures/formats.json` holds one small recording in every format the importer reads, with the states each one reached when it was made. `test/format-goldens.test.js` replays them and names the first lane, turn and value that moved. A new format fails the test until it has a recording. Add it with `node bin/goldens.js --update`, which rewrites the file, so only run it together with a version change that keeps older recordings replaying as before.
+
 ## Evaluation
 
 All candidates see the same climate, event intensities and draw for stochastic population rounding. Each world has its own transition equations in `src/engine.js`. The base score is 50. Three weighted contributions reward the fractional change in population multiplied by 280, the change in supply points and the change in health points.
