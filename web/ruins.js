@@ -8,7 +8,7 @@ const stone=(wall,more)=>surface('ruin',wall,{lit:.07,...more});
 export const R={
   umber:stone('#6b5a50'),ash:stone('#6f6c6c',{bay:7}),slate:stone('#565a63',{bay:9}),clay:stone('#7a5c4b',{bay:7.4}),soot:stone('#4a4547',{bay:8.6}),
   mega:stone('#5c5358',{bay:5.4,open:.7,lit:.16}),far:stone('#6a5d58',{bay:9,lit:.05}),
-  gut:surface('gut','#7d6c60'),slabs:surface('plain','#7a6e66',{grain:.5}),rubble:surface('plain','#75685d',{grain:.7}),dark:surface('plain','#2f2b2d',{grain:.4}),
+  gut:surface('gut','#7d6c60'),slabs:surface('plain','#7a6e66',{grain:.5,land:true}),rubble:surface('plain','#75685d',{grain:.7,land:true}),dark:surface('plain','#2f2b2d',{grain:.4}),
   rust:surface('metal','#74432c',{gloss:.25}),iron:surface('metal','#4a4a50',{gloss:.4}),rebar:surface('metal','#5a3a2a',{gloss:.2})
 };
 // Adds a part that was modeled on its own, turned, tilted and scaled. `lift` also moves

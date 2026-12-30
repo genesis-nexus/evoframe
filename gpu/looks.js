@@ -16,7 +16,7 @@ export const LOOKS={
   alien:{sun:.22,sky:.36,haze:[60,900,.6],peaks:true,clouds:4},
   city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},
-  dystopia:{sun:.2,sky:.05,haze:[120,1400,.72],peaks:false,clouds:0,bare:true},
+  dystopia:{sun:.22,sky:-.12,haze:[120,1400,.72],peaks:false,clouds:0,bare:true},
   orbit:{sun:.24,sky:.4,haze:[90,1600,.45],peaks:true,clouds:0},
   office:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:0}
 };

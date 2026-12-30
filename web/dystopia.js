@@ -23,7 +23,7 @@ function duskOf(h){
   return {...dusk,sun:cast(dusk.sun),sky:dusk.sky.map((x,i)=>x*(.5+.5*k)*hue[i]*(cold?1.6:1.1)),horizon:cast(dusk.horizon),snow:cold,loose:['tornado','hurricane','wind','blizzard','earthquake'].includes(h.id),...(h.flood?{flood:{z:8*h.flood,deep:rgb('#2b2822'),shallow:rgb('#57503f')}}:{}),fog:{...fog,length:fog.length*air,near:fog.near*(.4+.6*air),day:cast(fog.day).map(x=>x*(cold?1.5:1.1)),high:cast(fog.high).map(x=>x*1.1),glow:cast(fog.glow)}};
 }
 const near={...dusk,fog:null,lamp:[.04,.022,.014]};
-const wasteland=surface('waste','#6e5a4a',{accents:['#48454a'],land:true});
+const wasteland=surface('waste','#6e5a4a',{accents:['#48454a']});
 const zoomAt=b=>FOCAL/(EYE[1]-b);
 // The ground rolls gently and rises into drifts of rubble away from the road.
 const flat=(a,b)=>clamp(Math.min(Math.abs(a)-46,Math.abs(b-216)-26,Math.max(Math.abs(a)-150,Math.abs(b-330)-92))/60,0,1);
