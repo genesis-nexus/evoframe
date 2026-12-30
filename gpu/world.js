@@ -16,6 +16,7 @@ import { GAIT,deer } from 'staged:wilds.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
+const FLAT=new Set(['street','paving','grass']);
 const metres=(a,b,z=0)=>new THREE.Vector3(a/UNIT,z/UNIT,b/UNIT);
 const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.12);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.18),0,1);};
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
@@ -80,21 +81,25 @@ export class WorldView{
   // Builds a place once for each look: its ground, water, woods and every object, painted.
   place(city){
     if(this.places.has(city.id))return this.places.get(city.id);
-    const group=new THREE.Group(),painter=new Painter({unit:UNIT,size:this.phone?2048:4096}),ground=model();city.ground.draw(ground);
-    const open=painter.add(ground,{corners:true,name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':''});
+    const group=new THREE.Group(),painter=new Painter({unit:UNIT,size:this.phone?2048:4096}),land=new Painter({unit:UNIT,size:this.phone?2048:4096}),ground=model();city.ground.draw(ground);
+    // Buildings near the eye get more of the picture than those far away.
+    const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
+    // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
+    // model, as on the outskirts of a city, get a picture of their own.
+    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
-    const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return painter.add(m,{name:'o'+i,corners:!!o.tree});});
-    const atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)],corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
-    const mesh=(g,parent)=>{
-      let material=g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
+    const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i]),corners:!!o.tree});});
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
+    const mesh=(g,parent,own)=>{
+      let material=g.kind==='atlas'?own[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
-    for(const g of open)mesh(g,group);
-    const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own);group.add(own);return own;});
+    for(const g of open)mesh(g,group,solid[0]);
+    const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);group.add(own);return own;});
     const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
-    const made={group,parts,city,atlas};this.places.set(city.id,made);
-    if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});this.places.delete(id);}
+    const made={group,parts,city,pictures};this.places.set(city.id,made);
+    if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}this.places.delete(id);}
     return made;
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.

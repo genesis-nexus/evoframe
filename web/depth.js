@@ -1,0 +1,47 @@
+import { load } from 'lazy:../gpu/world.js';
+import { dangers } from './scene.js';
+
+// The island, the alpine valley and the city are drawn by the graphics card with Three.js, in a
+// canvas laid over the player's own. The player's canvas still draws them while the
+// graphics card gets ready, where it has none, in a comparison of lanes and while a disaster
+// plays, which Three.js does not draw yet. The run and its moments are the same either way.
+export const deep=new Set(['island','wild','city']);
+// `#canvas` in the address, or data-depth="off" on the page, keeps the canvas for everything.
+const allowed=()=>typeof document==='object'&&document.body.dataset.depth!=='off'&&!/(^#|&)canvas\b/.test(location.hash)&&(typeof navigator==='object'&&'gpu' in navigator||!!document.createElement('canvas').getContext('webgl2'));
+export function depth(under,{ready=()=>{}}={}){
+  let view=null,state=allowed()?'idle':'off',shown=false,last=null;
+  const layer=document.createElement('canvas');layer.id='depth';layer.setAttribute('aria-hidden','true');under.after(layer);
+  const show=on=>{if(shown!==on){shown=on;layer.classList.toggle('shown',on);}};
+  async function start(run,time,settings){
+    state='starting';
+    try{
+      const {WorldView}=load(),phone=matchMedia('(pointer: coarse)').matches&&Math.min(innerWidth,innerHeight)<620;
+      view=new WorldView(layer,{phone});await view.start();view.size(under.width,under.height);
+      await view.warm(run,time,settings);
+      layer.addEventListener('webglcontextlost',()=>{state='failed';show(false);});
+      state='ready';document.body.dataset.depth=view.backend;ready();
+    }catch(error){console.warn('The 3D view could not start, so the canvas draws every place',error);state='failed';show(false);}
+  }
+  return {
+    get backend(){return state==='ready'?view.backend:null;},
+    get shown(){return shown;},
+    // A still of what is on the screen, for the world map. The picture of a graphics card
+    // canvas only lasts until the frame is shown, so it is drawn again and copied at once.
+    picture(){
+      if(!shown||!last)return null;
+      try{view.render(...last);const copy=document.createElement('canvas');copy.width=layer.width;copy.height=layer.height;copy.getContext('2d').drawImage(layer,0,0);return copy;}catch{return null;}
+    },
+    // Draws this moment if the graphics card can, and says whether it did.
+    draw(run,time,{zoom=1,panX=0,panY=0,...settings}){
+      const world=run.spec.world,frame=run.frames[Math.min(run.frames.length-1,Math.max(0,Math.floor(time)))];
+      const wanted=state!=='off'&&state!=='failed'&&!run.lanes&&deep.has(world)&&!dangers(run,frame,time).length;
+      if(!wanted){show(false);return false;}
+      // The look follows the player's own controls: a drag turns the eye, a scroll brings it closer.
+      if(view){const focal=1273;view.look={yaw:Math.max(-.6,Math.min(.6,panX/focal)),tilt:Math.max(-.25,Math.min(.25,panY/focal)),zoom:Math.min(3,zoom)};}
+      if(state==='idle')start(run,time,settings);
+      if(state!=='ready')return false;
+      try{view.size(under.width,under.height);view.render(run,time,settings);last=[run,time,settings];}catch(error){console.warn('The 3D view stopped, so the canvas draws again',error);state='failed';show(false);return false;}
+      show(true);return true;
+    }
+  };
+}

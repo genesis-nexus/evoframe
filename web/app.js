@@ -18,6 +18,7 @@ import { trials } from '../src/demos.js';
 import { isDisaster } from '../src/disasters.js';
 import { icon, fillIcons } from './icons.js';
 import { density, pacer, viewSettings } from './pacing.js';
+import { depth } from './depth.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,6 +43,8 @@ let restingUntil=0;
 // The pacer picks the frame rate and the sharpness of figures while a place loads and then
 // keeps them, so playback holds one steady look. A paused view is always drawn in full.
 const pace=pacer();
+// The graphics card draws the places it can, over the canvas, once it is ready.
+const deep=depth(canvas,{ready:()=>{dirty=true;}});
 fillIcons(document);
 function notify(message,timeout=4700){
   clearTimeout(toastTimer);$('toast').hidden=!message;$('toast').textContent=message;
@@ -74,6 +77,11 @@ function draw(){
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
+  if(!office&&deep.draw(run,time,{clock:time*generationSeconds,center,heightUnit,widthUnit,zoom,panX:dx,panY:dy,settled:!playing})){
+    // The pan and the zoom keep the same reach as on the canvas.
+    const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/widthUnit,H/heightUnit),W/1680,H/1330)*zoom,deep:true};
+    dirty=false;return;
+  }
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
@@ -523,7 +531,7 @@ function whereabouts(){
 }
 const atlas=mountAtlas({
   current:whereabouts,
-  view:()=>run.lanes||!camera||camera.waiting?null:canvas,
+  view:()=>run.lanes||!camera||camera.waiting?null:camera.deep?deep.picture():canvas,
   journal:id=>id===whereabouts()?{run,time}:journal.get(id),
   travel(p){
     const from=whereabouts();if(from)journal.set(from,{run,time});

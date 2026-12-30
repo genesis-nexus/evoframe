@@ -13,18 +13,21 @@ const reset=()=>{S.r=S.g=S.b=0;S.nu=S.nv=0;S.nn=1;S.sun=1;S.occ=1;S.glass=0;S.gl
 const srgb=x=>Math.round(255*Math.min(1,Math.max(0,x))**(1/2.2));
 
 export class Painter{
-  // `unit` is floor units in a metre. `density` is texels per floor unit on the picture.
+  // `unit` is floor units in a metre. `density` is texels per floor unit on the picture, and
+  // `detail` in add() raises or lowers it for one model, as for one close to the eye, or for
+  // each face when it is a function of the floor point. `corners` may also be a function of
+  // the material.
   constructor({unit,density=3.2,size=4096}){Object.assign(this,{unit,density,size,parts:[],faces:[],keys:new Map()});}
   // Adds a model. `corners` paints every surface at its corners, as for ground and woods.
   // `sort` may name a group for each material, to give it its own mesh.
-  add(m,{corners=false,sort=()=>'',name=''}={}){
+  add(m,{corners=false,sort=()=>'',name='',detail=1}={}){
     const {P,N,T,I,M,F,faces}=m,buckets=new Map();
     for(let t=0;t<M.length;t++){
       const mat=M[t],group=sort(mat);if(group===null)continue;
-      const kind=LEAVES.has(mat.kind)?'leaf':corners||OPEN.has(mat.kind)?'corner':'atlas',key=kind+'|'+group+'|'+(mat.two?2:1);
+      const kind=LEAVES.has(mat.kind)?'leaf':(typeof corners==='function'?corners(mat):corners)||OPEN.has(mat.kind)?'corner':'atlas',key=kind+'|'+group+'|'+(mat.two?2:1);
       if(!buckets.has(key))buckets.set(key,{kind,group,two:!!mat.two,name,P:[],N:[],C:[],E:[],U:[],I:[],seen:new Map()});
       const g=buckets.get(key),f=F[t];let face=null;
-      if(kind==='atlas'){const id=name+'|'+f;face=this.keys.get(id);if(!face){face={m,f,mat,info:faces[f],box:[1e9,1e9,-1e9,-1e9],tris:[],uses:[]};this.keys.set(id,face);this.faces.push(face);}face.tris.push(t);}
+      if(kind==='atlas'){const id=name+'|'+f;face=this.keys.get(id);if(!face){face={m,f,mat,info:faces[f],box:[1e9,1e9,-1e9,-1e9],tris:[],uses:[],detail:typeof detail==='function'?detail(P[I[t*3]*3],P[I[t*3]*3+1]):detail};this.keys.set(id,face);this.faces.push(face);}face.tris.push(t);}
       const at=[0,1,2].map(k=>{
         const i=I[t*3+k],tag=i+'|'+f+'|'+idOf(mat),own=g.seen.get(tag);if(own!==undefined)return own;
         const j=g.P.length/3,u=T[i*2],v=T[i*2+1];g.P.push(P[i*3]/this.unit,P[i*3+2]/this.unit,P[i*3+1]/this.unit);g.N.push(N[i*3],N[i*3+2],N[i*3+1]);
@@ -42,20 +45,21 @@ export class Painter{
   corner(mat,info,u,v,a,b,z,nz){reset();W.nz=nz;W.far=2400;mat.paint(u,v,info[0],info[1],info[2],info[3],mat,a,b,z);}
   // Packs every face onto the picture, paints it and returns the picture's two layers: color
   // with gloss, and the light that the surface gives off at night.
+  get empty(){return !this.faces.some(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);}
   finish(){
     let k=this.density;const pad=2,list=this.faces.filter(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);
-    const fit=k=>{let x=0,y=0,row=0;for(const f of [...list].sort((p,q)=>(q.box[3]-q.box[1])-(p.box[3]-p.box[1]))){const w=Math.ceil((f.box[2]-f.box[0])*k)+pad*2,h=Math.ceil((f.box[3]-f.box[1])*k)+pad*2;if(w>this.size)return false;if(x+w>this.size){x=0;y+=row;row=0;}f.at=[x,y,w,h];x+=w;row=Math.max(row,h);}return y+row<=this.size;};
+    const fit=k=>{let x=0,y=0,row=0;for(const f of [...list].sort((p,q)=>(q.box[3]-q.box[1])*q.detail-(p.box[3]-p.box[1])*p.detail)){const w=Math.ceil((f.box[2]-f.box[0])*k*f.detail)+pad*2,h=Math.ceil((f.box[3]-f.box[1])*k*f.detail)+pad*2;if(w>this.size)return false;if(x+w>this.size){x=0;y+=row;row=0;}f.at=[x,y,w,h];x+=w;row=Math.max(row,h);}return y+row<=this.size;};
     while(!fit(k))k*=.85;
     const size=this.size,color=new Uint8Array(size*size*4),light=new Uint8Array(size*size*4);
     for(const f of list){
-      const [x0,y0,w,h]=f.at,[u0,v0]=f.box,place=this.affine(f);
+      const [x0,y0,w,h]=f.at,[u0,v0]=f.box,place=this.affine(f),kk=k*f.detail;
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-        const u=u0+(i-pad+.5)/k,v=v0+(j-pad+.5)/k,[a,b,z]=place(u,v),q=((y0+j)*size+x0+i)*4;
+        const u=u0+(i-pad+.5)/kk,v=v0+(j-pad+.5)/kk,[a,b,z]=place(u,v),q=((y0+j)*size+x0+i)*4;
         reset();W.nz=f.nz;W.far=300;f.mat.paint(u,v,f.info[0],f.info[1],f.info[2],f.info[3],f.mat,a,b,z);
         const o=S.occ*(S.glass?.6:1);color[q]=srgb(S.r*o);color[q+1]=srgb(S.g*o);color[q+2]=srgb(S.b*o);color[q+3]=Math.round(255*Math.min(1,S.gloss));
         light[q]=srgb(S.er*.5);light[q+1]=srgb(S.eg*.5);light[q+2]=srgb(S.eb*.5);light[q+3]=S.glass?255:0;
       }
-      for(const [g,j,u,v] of f.uses){g.U[j*2]=(x0+pad+(u-u0)*k)/size;g.U[j*2+1]=(y0+pad+(v-v0)*k)/size;}
+      for(const [g,j,u,v] of f.uses){g.U[j*2]=(x0+pad+(u-u0)*kk)/size;g.U[j*2+1]=(y0+pad+(v-v0)*kk)/size;}
     }
     const texture=data=>{const t=new THREE.DataTexture(data,size,size);Object.assign(t,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,anisotropy:8,flipY:false,needsUpdate:true});return t;};
     this.density=k;return {color:texture(color),light:texture(light)};

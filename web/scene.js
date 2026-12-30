@@ -72,7 +72,7 @@ export function hazardIn(frame){
   return list.length?{id:list[0].effect,force:list[0].force,event:list[0]}:null;
 }
 // How strong each disaster is right now. It builds up, holds and fades within its span.
-function dangers(run,frame,time){
+export function dangers(run,frame,time){
   const ease=x=>{const k=clamp(x,0,1);return k*k*(3-2*k);};
   return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,k:ease(age/.22)*ease((span-age)/.26)};});
 }

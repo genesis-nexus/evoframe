@@ -27,7 +27,13 @@ Browsers with WebGPU use it, and the others fall back to WebGL 2 on their own. *
 | Who walks where | `record.js` takes down the walkers, boats, deer and objects that `web/tidehaven.js` and `web/wilds.js` stage, and how much of each object stands |
 | Page | `world.html` and `world-page.js` |
 
-To build on it: `WorldView` in `world.js` takes a canvas, `await view.start()`, then `view.render(run,time,{clock:time*4.5})` for each frame. Another outdoor scene joins by adding it to `staged` and `swapped` in `bundle.js`, as the island is.
+To build on it: `WorldView` in `world.js` takes a canvas, `await view.start()`, then `view.render(run,time,{clock:time*4.5})` for each frame. Another outdoor scene joins by adding it to `staged` and `swapped` in `swaps.js`, as the island is.
+
+## In the player
+
+The main player draws the island, the alpine valley and the city (Sunport) with `WorldView`, in a canvas over its own (`web/depth.js`). Its pan and zoom turn and narrow the same eye. The canvas still draws them while the graphics card starts, where neither WebGPU nor WebGL 2 is there, in a comparison of lanes and while a disaster plays. `#canvas` in the address, or `data-depth="off"` on the page, keeps the canvas for every place.
+
+The player builds with no install: `bin/inline.js` takes Three.js from `vendor/three/three.js`, three.js 0.188.0 in one minified module, and makes the 3D modules only when the player first needs them, so the worker never reads them. `node vendor.js` writes that copy again after a change of version in `package.json`, and `node vendor.js --check`, part of `npm run check` here, says whether the copy in the repository is the one it makes. `vendor/three/VERSION` holds the version and the copy's SHA-256, which the root tests compare.
 
 ## How it works
 
