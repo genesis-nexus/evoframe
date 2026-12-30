@@ -88,9 +88,11 @@ function earth(peaks,above,dry=false){
 }
 // Streets, paving and lawns of the ground: their picture from above where it reaches, with
 // the fine grain of the graphics card over it.
-function paved(ground){
+// `lit` keeps the glow painted at each corner. The open ground has none: its corners lie far
+// apart, so a lamp's pool would spread over them as a blotch.
+function paved(ground,lit=true){
   const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,grain=noise(p.x.mul(2.3),p.z.mul(2.3)).mul(.08).add(noise(p.x.mul(9),p.z.mul(9)).mul(.05)).add(.94);
-  m.colorNode=vec4(overlay(ground,attribute('paint','vec3'),UNIT).mul(grain),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
+  m.colorNode=vec4(overlay(ground,attribute('paint','vec3'),UNIT).mul(grain),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);if(lit)m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
 }
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
@@ -177,12 +179,12 @@ export class WorldView{
           if(p1>p0&&q1>q0){laid=groundMap(own,{area:[p0,q0,p1,q1],size:Math.round(size*Math.max(p1-p0,q1-q0)/Math.max(a1-a0,b1-b0)),snow:!!snow});this.jobs.push(laid);}}
       }
     }
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),lain=paved(laid);
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),level=paved(detail,false),lain=paved(laid);
     // Flood water covers whatever stands below its level.
-    for(const m of [...solid.flat(),...corner,leaf,dirt,flat,lain])soak(m);
+    for(const m of [...solid.flat(),...corner,leaf,dirt,flat,level,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
-      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='level'?flat:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
+      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='level'?level:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };

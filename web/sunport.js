@@ -1,5 +1,5 @@
 import { mix } from './district.js';
-import { carLength,traffic } from './traffic.js';
+import { carLength,carWidth,traffic } from './traffic.js';
 import { TAU } from './art.js';
 import { chance,noise,panorama,surface } from './architect.js';
 import { F,M,array,asphalt,bench,biodome,block,boat,bus,car,chimney,containers,crane,curb,dish,drum,foliage,grass,hoarding,lamppost,mast,materials,palm,paving,rotor,sail,sawtooth,silo,slab,terraces,van,vault,villa,yacht } from './blocks.js';
@@ -134,7 +134,7 @@ export function sunport(b,v,w,h){
   for(let i=0;i<8;i++){const n=['yacht','ferry','coral2'][i%3],f=t*(.02+.008*(i%4))+i*2.2,a=[-420,-640,-900,-240,-1300,60,-1900,-1100][i]+Math.sin(f)*120,q=shoreAt(a)+[110,190,300,150,420,170,640,120][i],dir=Math.cos(f)>0?0:Math.PI;if(inland(a,q)>-34||cam.away(a,q)<230)continue;show(a,q,()=>{for(let j=1;j<9;j++){const [X,Y]=place(city,a-(dir?-1:1)*j*6,q,-5.4),z=actors.zoom(a,q);oval(X,Y,(4+j*1.6)*z,(.8+j*.3)*z,alpha('#eafcff',.26*(1-j/9)*(1-night*.6)));}},{r:5,z:-5.4});actors.thing(n,models[n],a,q,{angle:dir,z:-5.4,lift:sway(i),r:6,size:1.5});}
   const kinds=['white','sun','coral','sea','van','sand','white','bus'],count=city.light.flood?0:clamp(Math.round(22*state.people/v.start),0,44);
   // Cars keep their distance: they queue behind slower ones and give way where roads meet.
-  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),kind=kinds[(i*3+n)%8];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(13+i%3*3)*(v.storm?.6:1),len:carLength(kind),width:9};}),moving=traffic('sunport|'+count+'|'+!!v.storm,fleet,t);
+  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),kind=kinds[(i*3+n)%8];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(13+i%3*3)*(v.storm?.6:1),len:carLength(kind),width:carWidth(kind)};}),moving=traffic('sunport|'+count+'|'+!!v.storm,fleet,t);
   for(let i=0;i<count;i++){
     const {a,b:q,heading:dir}=moving[i],kind=fleet[i].kind;if(cam.away(a,q)<215)continue;
     actors.thing(kind,models[kind],a,q,{angle:dir,turns:48,z:0,shade:9,r:3});if(night>.3){const A=a+Math.cos(dir)*13,B=q+Math.sin(dir)*13,z=actors.zoom(A,B),[X,Z]=place(city,A,B);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';glow(X,Z,13*z,5*z,alpha('#ffdf9a',.3*night));ctx.restore();},{r:2.9});}

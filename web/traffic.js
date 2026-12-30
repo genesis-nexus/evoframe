@@ -57,7 +57,7 @@ export function traffic(key,cars,t){
         const mine=(meet*SPAN)/Math.max(u,2),them=(theirs*SPAN)/Math.max(state[j].u,2);
         if(them<mine||them===mine&&j<i)gap=Math.min(gap,meet*SPAN-me.len/2-reach);
       }
-      const want=me.speed*Math.min(1,Math.max(0,(gap-2)/24));
+      const want=me.speed*Math.min(1,Math.max(0,(gap-5)/22));
       state[i].nu=u+Math.min(Math.max(want-u,-70*DT),14*DT);
     }
     for(const x of state){x.u=Math.max(0,x.nu);x.s+=x.u*DT;delete x.nu;}
@@ -88,5 +88,7 @@ export function herd(key,count,plan,t,{room=10}={}){
   const {a,b,k}=moment(key,make,step,t);
   return a.map((o,i)=>{const p=plan(i,t);return {...p,a:p.a+o.x+(b[i].x-o.x)*k,b:p.b+o.y+(b[i].y-o.y)*k};});
 }
-// How long a vehicle of each kind is, in floor units.
-export const carLength=kind=>/bus/.test(kind)?48:/van|hauler/.test(kind)?32:26;
+// How long a vehicle of each kind is, in floor units, as its model is drawn.
+export const carLength=kind=>/bus/.test(kind)?23:/rover/.test(kind)?21:/van|hauler/.test(kind)?15:13;
+// And how wide, with mirrors and wheels.
+export const carWidth=kind=>/rover|hauler/.test(kind)?13:/bus|van/.test(kind)?7:6;
