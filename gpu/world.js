@@ -146,7 +146,9 @@ export class WorldView{
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
     this.aim(city.cam,settings);
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
-    take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
+    const at=w=>({...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
+    // Walkers outdoors, and people at work behind a tower's windows.
+    take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);this.pipe.render();return take;
   }
   async warm(run,time,settings){this.render(run,time,settings);await this.renderer.compileAsync?.(this.scene,this.camera).catch(()=>{});this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));}

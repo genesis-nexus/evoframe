@@ -1,7 +1,7 @@
 import { load } from 'lazy:../gpu/world.js';
 import { dangers } from './scene.js';
 
-// Every outdoor place, from the island to the ruined city, is drawn by the graphics card with Three.js, in a
+// Every outdoor place, from the island to the ruined city and the office tower, is drawn by the graphics card with Three.js, in a
 // canvas laid over the player's own. The player's canvas still draws them while the
 // graphics card gets ready, where it has none, in a comparison of lanes and while a disaster
 // plays, which Three.js does not draw yet. The run and its moments are the same either way.
@@ -34,7 +34,7 @@ export function depth(under,{ready=()=>{}}={}){
     // Draws this moment if the graphics card can, and says whether it did.
     draw(run,time,{zoom=1,panX=0,panY=0,...settings}){
       const world=run.spec.world,frame=run.frames[Math.min(run.frames.length-1,Math.max(0,Math.floor(time)))];
-      const wanted=state!=='off'&&state!=='failed'&&!run.lanes&&deep.has(world)&&!dangers(run,frame,time).length;
+      const wanted=state!=='off'&&state!=='failed'&&!run.lanes&&(deep.has(world)||world==='office'&&settings.officeView==='tower')&&!dangers(run,frame,time).length;
       if(!wanted){show(false);return false;}
       // The look follows the player's own controls: a drag turns the eye, a scroll brings it closer.
       if(view){const focal=1273;view.look={yaw:Math.max(-.6,Math.min(.6,panX/focal)),tilt:Math.max(-.25,Math.min(.25,panY/focal)),zoom:Math.min(3,zoom)};}
