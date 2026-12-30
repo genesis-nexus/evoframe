@@ -58,7 +58,7 @@ export function overlay(ground,base,unit){
 export function lawn(color){
   const p=positionWorld,green=smoothstep(.04,.14,color.g.sub(max(color.r,color.b.mul(1.2)))).mul(smoothstep(.05,.12,color.g));
   const tuft=noise(p.x.mul(3.1),p.z.mul(3.1)).mul(.6).add(noise(p.x.mul(11),p.z.mul(11)).mul(.4)),patch=noise(p.x.mul(.27).add(7),p.z.mul(.27)),broad=noise(p.x.mul(.06),p.z.mul(.06).add(3));
-  const stripe=smoothstep(.2,.8,abs(sin(p.x.add(p.z.mul(.18)).mul(1.9)))).mul(smoothstep(.985,.998,normalWorld.y)).mul(.07);
+  const stripe=smoothstep(.2,.8,abs(sin(p.x.add(p.z.mul(.18)).mul(1.9)))).mul(smoothstep(.93,.97,normalWorld.y)).mul(.09);
   const shade=tuft.mul(.22).add(.86).add(stripe).sub(patch.mul(.12)),tint=mix(vec3(1.06,.98,.82),vec3(.86,1,1.05),broad);
   return mix(color,clamp(color.mul(tint).mul(shade),0,1),green);
 }

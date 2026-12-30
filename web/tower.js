@@ -50,7 +50,7 @@ function frame(m){
   for(let j=0;j<3;j++){m.turned(-40+j*30,-14,TOP+41,[[10,0],[10,5],[8,6]],matte,{sides:22});m.turned(-40+j*30,-14,TOP+46,[[7.4,0],[0,.4]],black,{sides:22});}graft(m,p=>dish(p,0,0,0,7),{a:56,b:-20,z:TOP+41});
   for(const [x,h] of [[-88,62],[92,44]]){m.bar([x,-30,TOP+11],[x,-30,TOP+11+h],1,steel,6);m.turned(x,-30,TOP+11+h,[[1.6,0],[1.6,1.6],[0,2.4]],M.beacon,{sides:8});}for(let i=0;i<10;i++)m.turned(-96+i*21.4,58,TOP+11,[[0,0],[5,2],[4.4,7],[0,10]],ivy[i%3],{sides:8,flat:true});
 }
-const side=surface('ribbon','#7d868e',{tint:'#2c4a58',lit:.35,floor:51,dull:true}),ivy=['#3f8a4c','#5aa552','#2f7044'].map(c=>surface('plain',c,{grain:.4}));
+const pane=surface('curtain','#9fb2bc',{tint:'#8aa9ba',metal:'#8f9aa4',floor:51,bay:27,signs:false,lit:0}),side=surface('ribbon','#7d868e',{tint:'#2c4a58',lit:.35,floor:51,dull:true}),ivy=['#3f8a4c','#5aa552','#2f7044'].map(c=>surface('plain',c,{grain:.4}));
 // Posts, handrails and corner columns in front of the rooms.
 function face(m){
   for(const x of [-W+2,-53,0,53,W-2])for(let i=0;i<7;i++){const z=BASE+i*LEVEL;m.box(x,66,z+6,1.6,1.6,LEVEL-6,steel);}
@@ -72,8 +72,11 @@ const design=plan('tower',(c,season)=>{
   });
   d.put([-W-19,-D-17,W+19,64,0],frame,{frame:true});for(let n=0;n<28;n++){const [x,z]=bayAt(n);d.put([x-26,-30,x+26,64,z],m=>bay(m,n),{soft:true,bay:n,tall:0});}
   d.put([-W-8,64.2,W+8,D+40,1],face,{});
+  // An empty floor shows its glass to the street, reflecting the sky; the glass gives way to the
+  // lit room once people move in.
+  for(let i=0;i<7;i++){const z=BASE+i*LEVEL;d.put([-W+3,64.6,W-3,65.4,z+6],m=>m.quad([-W+3,65,z+6],[W-3,65,z+6],[W-3,65,z+LEVEL],[-W+3,65,z+LEVEL],pane,{n:[0,1,0],uv:[0,0,2*W-6,LEVEL-6]}),{soft:true,empty:i,tall:0});}
   // The park across the boulevard: a pond, groups of trees, benches and flower beds.
-  const taken=[];for(let i=0;i<900&&taken.length<86;i++){const q=430*(1000/430)**chance(i,3),[a,b]=cam.floor((chance(3,i)-.5)*2*(q*.62+20),q);if(!lawnAt(a,b)||b<176||ways(a,b)<9||pondAt(a,b)<1.16||taken.some(p=>Math.hypot(a-p[0],b-p[1])<17)||noise(a*.012+4,b*.012)<.36)continue;taken.push([a,b]);const n=taken.length;d.put([a-7,b-7,a+7,b+7],m=>broadleaf(m,a,b,terrain(a,b)-.3,.66+chance(n,2)*.34,leaf[n%3],n),{tree:true});}
+  const taken=[];for(let i=0;i<1400&&taken.length<150;i++){const q=430*(1000/430)**chance(i,3),[a,b]=cam.floor((chance(3,i)-.5)*2*(q*.62+20),q);if(!lawnAt(a,b)||b<176||ways(a,b)<9||pondAt(a,b)<1.16||taken.some(p=>Math.hypot(a-p[0],b-p[1])<15)||noise(a*.012+4,b*.012)<.3)continue;taken.push([a,b]);const n=taken.length;d.put([a-7,b-7,a+7,b+7],m=>broadleaf(m,a,b,terrain(a,b)-.3,.66+chance(n,2)*.34,leaf[n%3],n),{tree:true});}
   for(let i=0;i<16;i++){const a=-300+i*41,b=176+chance(i,8)*150;if(ways(a,b)<10||pondAt(a,b)<1.3||taken.some(p=>Math.hypot(a-p[0],b-p[1])<14))continue;d.put([a-6,b-4,a+6,b+4],m=>{const z=terrain(a,b);m.prism(rounded(a,b,6,4,3,3),z-.5,z+1,stone,{smooth:true});for(let k=0;k<16;k++)blob(m,a+(chance(k,i)-.5)*9,b+(chance(i,k)-.5)*5,z+1.8,1.1,1.1,1,petals[(k+i)%4],[4,6]);});}
   for(const [a,b] of [[-60,196],[74,190],[150,232],[-170,226]])d.put([a-4,b-2,a+4,b+2],m=>bench(m,a,b,terrain(a,b)));
   d.put([-128,218,-88,258],m=>{const [a,b]=[-108,238],z=terrain(a,b);m.turned(a,b,z,[[18,0],[18,1.6],[16,2]],stone,{sides:24});for(let k=0;k<8;k++){const q=k/8*6.2832;m.bar([a+Math.cos(q)*14,b+Math.sin(q)*14,z+2],[a+Math.cos(q)*14,b+Math.sin(q)*14,z+15],.6,M.white,6);}m.turned(a,b,z+15,[[17,0],[17,1],[8,6],[2,9],[0,13]],M.copper,{sides:24});});
@@ -89,7 +92,7 @@ export function tower(b,v,w,h){
   // The ground's height, for views that model the high ground in detail.
   city.heightAt=terrain;
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
-  const P=(a,q,z)=>place(city,a,q,z),{show,sunAt,...scene}=compose(b,v,city,{night,ember:.46*(1-night),keep:o=>o.bay===undefined?1:clamp(count-o.bay,0,1),power:o=>o.bay!==undefined?power:o.frame?power*(.7+.3*night):night,after:(o,k)=>{
+  const P=(a,q,z)=>place(city,a,q,z),{show,sunAt,...scene}=compose(b,v,city,{night,ember:.46*(1-night),keep:o=>o.empty!==undefined?clamp(o.empty*4+1-count,0,1):o.bay===undefined?1:clamp(count-o.bay,0,1),power:o=>o.bay!==undefined?power:o.frame?power*(.7+.3*night):night,after:(o,k)=>{
     if(o.bay===undefined)return;
     // One figure stands in for the same desk on several floors.
     const [x,z]=bayAt(o.bay),i=o.bay>>2,j=o.bay%4,kind=(i*3+j*5+lane)%7,a=x+7,q=36,zoom=actors.zoom(a,q),X=x-10,screen=[P(X-7.9,26.4,z+20),P(X-7.9,41.6,z+20),P(X-7.9,41.6,z+29),P(X-7.9,26.4,z+29)];
