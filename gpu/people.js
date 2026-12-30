@@ -11,6 +11,7 @@ import { perform } from '../web/people.js';
 import { BONES,carry,dummy,forms,frames,holder,holding } from './rig.js';
 import { paintAtlas } from './atlas.js';
 import { K,FLOOR,dress,ease,lamplight,noise,sky } from './surfaces.js';
+import { soak } from './weather.js';
 
 const WIDE=(BONES+2)*3+4,MOOD=(BONES+2)*3,HELD=BONES;
 const paintsOf=kit=>new Map([...Object.entries(kit?.mat||{}),...Object.entries(props)].map(([name,m])=>[m.id,name==='face'?{rgb:m.rgb,gloss:m.gloss,paint:true,face:true}:m]));
@@ -89,7 +90,9 @@ export class Crowd{
     })();
     const base=texture(map),mood=varying(cell(MOOD)),more=varying(cell(MOOD+1)),paint=look?select(spot.w.greaterThan(.5),face(look,spot.xyz,mood,more),vec4(base.rgb,base.a.mul(255/150))):vec4(base.rgb,base.a.mul(255/150)),c=paint.toVar();
     dress(m,{color:c.rgb,gloss:c.a});m.alphaHash=false;
-    m.opacityNode=more.w;m.transparent=false;m.alphaTest=.02;return m;
+    m.opacityNode=more.w;m.transparent=false;m.alphaTest=.02;
+    // People in a flood stand in the water up to its level.
+    soak(m);return m;
   }
   group(key,build){
     if(this.groups.has(key))return this.groups.get(key);

@@ -81,7 +81,7 @@ function draw(){
   if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing})){
     // The pan and the zoom keep the same reach as on the canvas.
     const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/frame.widthUnit,H/frame.heightUnit),W/1680,H/1330)*zoom,deep:true};
-    dirty=false;return;
+    dirty=deep.fresh;return;
   }
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,

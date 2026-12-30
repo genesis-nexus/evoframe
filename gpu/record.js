@@ -6,6 +6,8 @@ import { paces } from '../web/stage.js';
 import { mix,schemes } from '../web/district.js';
 import { panorama } from '../web/architect.js';
 import { climateOf } from '../web/climate.js';
+import { fury as storm } from '../web/fury.js';
+import { arrange } from '../web/bakery.js';
 export { paces,mix,schemes };
 
 // A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
@@ -48,10 +50,11 @@ export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({i
 export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
 const plans=new Map();
 export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
-// A plan takes the climate and the season among its arguments, wherever they stand. A place
+// A plan takes the climate and the season among its arguments, wherever they stand. Its
+// objects are ranked as the canvas ranks them, which decides, for one, which buildings lean. A place
 // with a sky of its own, as the ruined city, takes the sky of its planet.
 export function raise(b,v,id,{name,args}){
-  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);const made=plans.get(name)(...args);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...made,objects:arrange(made.objects,made.cam)});}
   const city=spots.get(id);Object.assign(take,{v,city});return city;
 }
 // `levels` tells how much of each object stands: new houses rise, and fields, trees and
@@ -60,6 +63,8 @@ export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
   const queue=[];
   return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
     for(const draw of queue)draw();take.levels=city.objects.map(o=>o.soft?keep(o):o.grow?growth(o):1);
+    // A disaster tells how each object stands: burnt, burning, swaying or leaning.
+    if(v.fury)for(const o of city.objects)v.fury.pose(b,city,o);
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
@@ -96,7 +101,65 @@ export function coworker(b,x,y,id,t,more={}){const p=point(x,y);if(p)take.people
 export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.chairs.push({a:p[0],b:p[1],z:p[2],heading,swivel});}
 
 // ---- Everything that this view leaves out ----------------------------------
-export const fury=()=>undefined;
+// Takes every stroke and keeps none.
+const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
+// A disaster keeps its measures (the wind, the shaking ground, the lightning) for the graphics
+// card, which draws its own rain, sea and light. Everything it would paint does nothing here.
+// What a funnel has torn on its way: each object near the trail it has crossed, how hard it was
+// hit (0 to 1, growing for a moment after the funnel passes) and which way the wind threw it,
+// the scar along the ground and the wrecks to strew with debris.
+function sweep(weather,city){
+  const f=weather.funnel;weather.torn=new Map();weather.scar=[];weather.wrecks=[];if(!f?.trail)return;
+  const height=city.heightAt||city.floorAt||(()=>0),trail=f.trail,reach=f.thick*2.6,n=trail.length-1;
+  weather.scar=trail.map(([a,q])=>[a,q,height(a,q)]);
+  city.objects.forEach((o,i)=>{
+    if(!o.area)return;const [a0,b0,a1,b1]=o.area,a=(a0+a1)/2,q=(b0+b1)/2,half=Math.min(30,Math.max(a1-a0,b1-b0)/2);
+    let best=1e9,at=0,dir=[1,0];
+    for(let j=0;j<n;j++){const [p,r]=trail[j],[s,t]=trail[j+1],da=s-p,dq=t-r,l=da*da+dq*dq||1,u=Math.max(0,Math.min(1,((a-p)*da+(q-r)*dq)/l)),d=Math.hypot(a-p-u*da,q-r-u*dq);if(d<best){best=d;at=(j+u)/n;const m=Math.sqrt(l);dir=[da/m,dq/m];}}
+    if(best>reach+half||!(f.go>0))return;
+    const passed=Math.min(1,Math.max(0,(f.go-at*f.go)/.05)),hard=1-.55*Math.max(0,(best-reach*.35)/(reach*.65+half)),k=passed*Math.min(1,Math.max(.25,hard));
+    if(k<=.01)return;weather.torn.set(i,{k,dir,tree:!!o.tree});
+    if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k,o.tall??60]);
+  });
+}
+// What the other disasters break. A meteor wrecks and sets fire to what stands where it
+// lands; a quake brings down some of the buildings along its cracks; a hurricane blows down
+// trees. Each is told the same way as the tornado's damage (sweep).
+const chance=(i,j)=>{const x=Math.sin(i*12.9898+j*78.233)*43758.5453;return x-Math.floor(x);};
+function shatter(weather,city,height){
+  const centre=o=>{const [a0,b0,a1,b1]=o.area;return [(a0+a1)/2,(b0+b1)/2,Math.min(30,Math.max(a1-a0,b1-b0)/2)];};
+  const hit=(i,o,k,dir)=>{if(k<=.01||(weather.torn.get(i)?.k||0)>=k)return;weather.torn.set(i,{k,dir,tree:!!o.tree});const [a,q,half]=centre(o);if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k,o.tall??60]);else weather.wrecks.push([a,q,o.base??height(a,q),11,k*.8,14]);};
+  const level=id=>{const d=weather.list.find(x=>x.id===id);return d?d.k*Math.min(1.5,.55+.45*d.force):0;};
+  city.objects.forEach((o,i)=>{
+    if(!o.area||o.when===-1)return;const [a,q,half]=centre(o);
+    for(const m of weather.meteors){if(m.after<0)continue;const [x,y]=m.at,d=Math.hypot(a-x,q-y),r=40*m.size;if(d>r+half*.6)continue;
+      const k=Math.min(1,m.after/.5)*Math.min(1,1.3-.7*d/(r+half*.6)),l=d||1;hit(i,o,k,[(a-x)/l,(q-y)/l]);
+      // The building nearest the strike burns for a while, low among its ruins.
+      if(!o.tree&&k>.55&&m.after<16&&!weather.fires.some(f=>f.of===i||f.from===m.n))weather.fires.push({of:i,from:m.n,a,q,z:o.base??height(a,q),heat:Math.max(.25,1-m.after/16)*.8,tall:Math.min(o.tall??30,26)});}
+    if(!o.tree&&chance(i,3)<.6)for(const {pts} of weather.cracks){let best=1e9,dir=[1,0];for(let j=1;j<pts.length;j++){const d=Math.hypot(a-pts[j][0],q-pts[j][1]);if(d<best){best=d;const da=pts[j][0]-pts[j-1][0],dq=pts[j][1]-pts[j-1][1],l=Math.hypot(da,dq)||1;dir=[-dq/l,da/l];}}
+      if(best<40+half)hit(i,o,(.45+.4*chance(3,i))*Math.min(1,pts.length/12)*(1-.4*best/(40+half)),dir);}
+    // A hurricane blows down most trees and batters some small buildings.
+    const storm=level('hurricane');if(storm>.3){const k=Math.min(1,(storm-.3)*3);if(o.tree&&chance(i,7)<.7)hit(i,o,k,[.62,.78]);else if(!o.tree&&(o.tall??99)<45&&chance(i,8)<.25)hit(i,o,k*.5,[.62,.78]);}
+  });
+}
+export function fury(v,list,o={}){
+  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
+  // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
+  const pose=(b,city,o)=>{
+    if(!weather.fires.length&&!weather.seen){weather.seen=true;weather.fires=f.burning(city).filter(x=>x.state==='fire').map(({a,q,heat,o:tree})=>({a,q,z:city.floorAt?.(a,q)??0,heat,tall:tree.tall||40}));}
+    // The floor tells the disaster whether this place's pictures may sway, as on the canvas.
+    if(!weather.floored){weather.floored=true;f.floor(nothing,city);}
+    let turn=0,skew=0;const ctx={save(){},translate(){},rotate(r){turn+=r;},transform(a,b,c){skew+=-c;}};
+    const r=f.pose({ctx},city,o),i=city.objects.indexOf(o);if(r?.char)weather.char.set(i,r.char);if(turn||skew)weather.lean.set(i,{turn,skew});
+    if(!weather.swept){weather.swept=true;sweep(weather,city);
+      // A quake's cracks and the meteors' craters, with the ground's height at each point.
+      const height=city.heightAt||city.floorAt||(()=>0);
+      weather.cracks=(f.cracks?.(city.floorAt||(()=>0))||[]).map(({pts,w})=>({w,pts:pts.map(([a,q,r])=>[a,q,height(a,q),r])}));
+      weather.meteors=(f.meteors?.()||[]).map(m=>({...m,z:height(...m.at)})).filter(m=>m.z>-1);
+      shatter(weather,city,height);}
+  };
+  return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
+}
 export const tower=bloom;
 export const evolution=bloom;
 export const sunport=bloom;
@@ -116,7 +179,6 @@ export const hazeOf=()=>null;
 export const softStill=()=>null;
 // A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps
 // none. The graphics card draws the sky from the climate.
-const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
 export const picturePaper=(ctx,w,h)=>({width:w,height:h,getContext:()=>nothing});
 export const stillArea={};
 export const stillFor=()=>null;
