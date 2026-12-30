@@ -5,23 +5,16 @@ import { readFileSync } from 'node:fs';
 import { basename,dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inline } from '../bin/inline.js';
+import { swap } from './swaps.js';
 
 export const here=dirname(fileURLToPath(import.meta.url)),web=join(here,'../web');
-// The scene code is used a second time with a recorder in place of its brushes. Each entry
-// lists the imports that change; everything else stays the module of the canvas player.
-const staged=['scene.js','workplace.js','scene-assets.js'];
-const swapped={
-  'scene.js':['art.js','fury.js','landscape.js','previews.js','tower.js','evolution.js','sunport.js','wilds.js','tidehaven.js','colony.js','glowwood.js','metro.js','dystopia.js'],
-  'workplace.js':['cityscape.js','landscape.js','wilds.js','stage.js','district.js','people.js'],
-  'scene-assets.js':['cityscape.js']
-};
-const keep={'workplace.js':{'art.js':true}};
 const recorder={name:'recorder',setup(b){
   b.onResolve({filter:/^staged:/},a=>({path:join(web,a.path.slice(7)),namespace:'staged'}));
   b.onResolve({filter:/^\./,namespace:'staged'},a=>{
     const from=basename(a.importer),to=basename(a.path);
-    if(staged.includes(to))return {path:join(web,to),namespace:'staged'};
-    if(swapped[from]?.includes(to)&&!keep[from]?.[to])return {path:join(here,'record.js'),namespace:'file'};
+    const way=swap(from,to);
+    if(way==='staged')return {path:join(web,to),namespace:'staged'};
+    if(way==='record')return {path:join(here,'record.js'),namespace:'file'};
     return {path:resolve(web,a.path),namespace:'file'};
   });
   b.onLoad({filter:/.*/,namespace:'staged'},a=>({contents:readFileSync(a.path,'utf8'),loader:'js',resolveDir:web}));

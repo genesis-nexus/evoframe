@@ -5,6 +5,7 @@
 import { paces } from '../web/stage.js';
 import { mix,schemes } from '../web/district.js';
 import { panorama } from '../web/architect.js';
+import { climateOf } from '../web/climate.js';
 export { paces,mix,schemes };
 
 // A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
@@ -47,22 +48,46 @@ export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({i
 export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
 const plans=new Map();
 export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
+// A plan takes the climate and the season among its arguments, wherever they stand. A place
+// with a sky of its own, as the ruined city, takes the sky of its planet.
 export function raise(b,v,id,{name,args}){
-  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args[0],season:args[1],...plans.get(name)(...args)});}
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
   const city=spots.get(id);Object.assign(take,{v,city});return city;
 }
-export function compose(b,v,city,{growth=()=>1,after}){
+// `levels` tells how much of each object stands: new houses rise, and fields, trees and
+// walls come and go with the state of the run.
+export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
   const queue=[];
   return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
-    for(const draw of queue)draw();
+    for(const draw of queue)draw();take.levels=city.objects.map(o=>o.soft?keep(o):o.grow?growth(o):1);
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
-export const bloom=()=>{},glitter=bloom,heavens=bloom,openWater=()=>[],firmament=bloom,skyFor=bloom;
+export const bloom=()=>{};
+export const glitter=bloom;
+export const heavens=bloom;
+export const openWater=()=>[];
+export const firmament=bloom;
+export const skyFor=bloom;
+export const globe=()=>null;
+// Animals are small models at a screen point. The graphics card needs the floor point, the
+// direction, how far along its stride the animal is, and its size as the canvas would draw it.
+export const prop=(b,name,draw,angle=0,turns=48,{stride=null}={})=>({name,draw,angle,stride});
+export function drawProp(b,shots,x,y,{size=1}={}){
+  const p=point(x,y),cam=take.city?.cam;if(!p||!shots||!cam)return;
+  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
+}
 // Headings are measured from the first floor axis toward the far side of the second.
 export function stage(b,v,city,c,{show},ground=()=>0){
   const facing=(da,db)=>Math.atan2(-db,da),put=(name,draw,a,b,z,more)=>take.props.push({name,draw,a,b,z,...more});
-  return city.actors={facing,zoom:()=>1,sight:()=>[.49,0],props:{},wet:()=>false,person(){},walk(){},
+  // Outdoors, people walk between floor points as in web/stage.js, at the same places and
+  // paces, and the graphics card draws them where they are.
+  const person=(a,q,id,{tall=10.4,z,...more}={})=>show(a,q,()=>take.walkers.push({a,b:q,z:z??ground(a,q),id,t:v.t+id,tall,alpha:b.state.alpha,...more}));
+  const walk=(p,q,id,swing,more={})=>{
+    const k=.5+.5*Math.sin(swing),speed=Math.cos(swing),da=q[0]-p[0],db=q[1]-p[1],e=Math.min(1,Math.max(0,(speed+.2)/.4)),turn=e*e*(3-2*e),tall=more.tall??10.4,len=Math.hypot(da,db),cycles=paces(len,tall);
+    person(p[0]+da*k,p[1]+db*k,id,{heading:facing(da,db)+Math.PI*(1-turn),phase:(speed>=0?k:2-k)*cycles,pace:Math.min(1,Math.abs(speed)*2.4),action:'walk',...more});
+  };
+  return city.actors={facing,zoom:()=>1,sight:()=>[.49,0],props:{},wet:()=>false,person,walk,
     thing:(name,draw,a,q,{angle=0,z,size=1,lift=0}={})=>show(a,q,()=>put(name,draw,a,q,(z??ground(a,q))+lift,{angle,size,alpha:b.state.alpha})),
     print:(name,draw,x,y,k,{angle=0}={})=>{const p=point(x,y);if(p)put(name,draw,p[0],p[1],p[2]+p[4],{angle,size:k,right:p[3],alpha:b.state.alpha});}};
 }
@@ -71,12 +96,35 @@ export function coworker(b,x,y,id,t,more={}){const p=point(x,y);if(p)take.people
 export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.chairs.push({a:p[0],b:p[1],z:p[2],heading,swivel});}
 
 // ---- Everything that this view leaves out ----------------------------------
-export const fury=()=>undefined,tower=bloom,evolution=bloom,sunport=bloom,wilds=bloom,tidehaven=bloom,colony=bloom,glowwood=bloom,metro=bloom,dystopia=bloom;
-export const hazeOf=()=>null,softStill=()=>null,stillArea={},stillFor=()=>null;
+export const fury=()=>undefined;
+export const tower=bloom;
+export const evolution=bloom;
+export const sunport=bloom;
+export const wilds=bloom;
+export const tidehaven=bloom;
+export const colony=bloom;
+export const glowwood=bloom;
+export const metro=bloom;
+export const dystopia=bloom;
+// Places outdoors build their ground, water and trees with the real landscape code.
+export { blob,boulder,broadleaf,fbm,peaks,pine,ridge,smooth,soil,water,woods } from '../web/landscape.js';
+import { sheet as plain } from '../web/landscape.js';
+// The graphics card can see further in and around, so ground and water get twice the rows
+// and columns of the canvas player's mesh.
+export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,...more}={})=>plain(m,cam,height,mat,{...more,cols:cols*2,ratio:1+(ratio-1)/2});
+export const hazeOf=()=>null;
+export const softStill=()=>null;
+// A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps
+// none. The graphics card draws the sky from the climate.
+const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
+export const picturePaper=(ctx,w,h)=>({width:w,height:h,getContext:()=>nothing});
+export const stillArea={};
+export const stillFor=()=>null;
 
 // Runs the scene code for one moment and returns what it staged.
 export function record(draw){
-  marks=[];take={people:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
+  marks=[];take={people:[],walkers:[],animals:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
   const done=take;take=null;return done;
 }
 export { panorama };
+export { route } from '../web/cityscape.js';

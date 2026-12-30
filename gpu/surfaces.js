@@ -6,7 +6,8 @@ import { Fn,If,Loop,abs,attribute,clamp,dot,exp,float,floor,fract,fwidth,int,max
 import { S,W,noise as value } from '../web/architect.js';
 
 // Floor units in a metre, and the height of the floor above the harbor.
-export const K=50*Math.SQRT1_2,FLOOR=60;
+export const K=50*Math.SQRT1_2;
+export const FLOOR=60;
 export const metres=(a,b,z=FLOOR)=>new THREE.Vector3(a/K,(z-FLOOR)/K,b/K);
 
 // ---- Noise -----------------------------------------------------------------

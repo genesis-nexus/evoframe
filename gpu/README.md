@@ -16,6 +16,25 @@ Open `dist/office-3d.html`. Drag to turn, scroll or pinch to come closer, right-
 
 Browsers with WebGPU use it, and the others fall back to WebGL 2 on their own. **Speed → Graphics** or `#webgl` at the end of the address forces WebGL 2, and `#week=8.4&team=2` opens a moment.
 
+## The island and the alpine valley
+
+`node build-world.js island` writes `dist/island-3d.html`: Tidehaven, the village on the bay, drawn the same way. `node build-world.js wild` writes `dist/wild-3d.html`, the alpine valley, where the herd walks with 64 poses to a stride instead of 16. It simulates the island's own demo in the page, with the canvas player's seed. Drag to look around from the canvas player's eye, scroll to come closer, double-click to go back. `#gen=8.5` opens a moment, `#still` starts paused, `#clean` hides the controls, `#zoom=2&yaw=-.3&tilt=-.1` turns the camera and `#webgl` forces WebGL 2.
+
+| Part | File |
+| --- | --- |
+| The place and the view | `world.js`: ground, water, woods and every object of the island's plan, light, shadow, haze and a camera at the canvas player's eye |
+| Paint | `paint.js` paints walls, roofs, boats and fields onto one picture with their own paint functions in `web/`, and grass, water and leaves at their corners |
+| Who walks where | `record.js` takes down the walkers, boats, deer and objects that `web/tidehaven.js` and `web/wilds.js` stage, and how much of each object stands |
+| Page | `world.html` and `world-page.js` |
+
+To build on it: `WorldView` in `world.js` takes a canvas, `await view.start()`, then `view.render(run,time,{clock:time*4.5})` for each frame. Another outdoor scene joins by adding it to `staged` and `swapped` in `swaps.js`, as the island is.
+
+## In the player
+
+The main player draws every outdoor place with `WorldView`: the island, the alpine valley, Sunport, Meridian City, Ashport, the Mars colony, Glowwood and the office tower, in a canvas over its own (`web/depth.js`). Its pan and zoom turn and narrow the same eye. The canvas still draws them while the graphics card starts, where neither WebGPU nor WebGL 2 is there, in a comparison of lanes and while a disaster plays. `#canvas` in the address, or `data-depth="off"` on the page, keeps the canvas for every place.
+
+The player builds with no install: `bin/inline.js` takes Three.js from `vendor/three/three.js`, three.js 0.188.0 in one minified module, and makes the 3D modules only when the player first needs them, so the worker never reads them. `node vendor.js` writes that copy again after a change of version in `package.json`, and `node vendor.js --check`, part of `npm run check` here, says whether the copy in the repository is the one it makes. `vendor/three/VERSION` holds the version and the copy's SHA-256, which the root tests compare.
+
 ## How it works
 
 | Part | File |
@@ -31,6 +50,6 @@ Browsers with WebGPU use it, and the others fall back to WebGL 2 on their own. *
 
 ## What to know before building on it
 
-- Only the office floor exists here. The tower view and the seven other worlds still need their own scenes, and disasters are not drawn yet.
+- The office floor, the island and the alpine valley exist here. The tower view and five other worlds still need their scenes, and disasters, smoke, birds and the lighthouse beam are not drawn yet.
 - Two devices can round light differently, so pictures are not pixel-identical across machines. The recorded decisions and the staging are.
 - Coming closer than about 2 metres shows that hands and hair were made for a distance.

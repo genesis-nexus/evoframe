@@ -10,7 +10,8 @@ import { inland,terrain,town } from '../web/harbor.js';
 import { REACH,SPAN,skyPictures } from '../web/climate.js';
 import { K,FLOOR,chance,ease,noise,sky } from './surfaces.js';
 
-export const EYE=[636,636,320],SCALE=6;
+export const EYE=[636,636,320];
+export const SCALE=6;
 const HALF=1400,YAW=Math.PI/4;
 // Sees every direction that the camera may turn to, with the detail of the original view.
 const wide={eye:EYE,yaw:YAW,right:[Math.cos(YAW),-Math.sin(YAW)],toward:[Math.sin(YAW),Math.cos(YAW)],away:(a,b)=>Math.hypot(EYE[0]-a,EYE[1]-b),
@@ -120,17 +121,18 @@ const step2=(x,edge)=>float(1).sub(smoothstep(edge,float(edge).add(max(fwidth(x)
 // ---- The sky ---------------------------------------------------------------
 // Undoes the film curve of the canvas player, so that a picture can be lit once more.
 export const unfilm=v=>{const y=Math.min(.985,Math.max(0,v))**2.1,a=2.51-2.43*y,b=.03-.59*y;return (-b+Math.sqrt(b*b+.56*a*y))/(2*a)/1.12;};
-export function heavens(c){
-  const material=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:false,fog:false}),job=skyPictures(c,1273);let r;do r=job.next();while(!r.done);const {clouds,w,h}=r.value,way=positionWorld.sub(cameraPosition).normalize();
+// `yaw` and `focal` are those of the canvas view whose sky this is.
+export function heavens(c,{yaw=Math.PI/4,focal=1273,far=4000}={}){
+  const material=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:false,fog:false}),job=skyPictures(c,focal),[rx,rz]=[Math.cos(yaw),-Math.sin(yaw)],[tx,tz]=[Math.sin(yaw),Math.cos(yaw)];let r;do r=job.next();while(!r.done);const {clouds,w,h}=r.value,way=positionWorld.sub(cameraPosition).normalize();
   const e=clamp(way.y.div(max(vec2(way.x,way.z).length(),.05)),0,8),low=exp(e.negate().mul(c.light.snow?5:6.4)),night=tone(c.night).mul(low.mul(1.5).add(low.oneMinus().mul(.42)));
   let day=mix(tone(c.top),tone(c.low),low),dark=night;
   if(clouds){
     const make=data=>{const f=new Uint16Array(data.length);for(let i=0;i<data.length;i++)f[i]=THREE.DataUtils.toHalfFloat(i%4===3?data[i]/255:unfilm(data[i]/255));const t=new THREE.DataTexture(f,w,h,THREE.RGBAFormat,THREE.HalfFloatType);Object.assign(t,{wrapS:THREE.MirroredRepeatWrapping,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,needsUpdate:true});return t;};
-    const angle=way.x.mul(-Math.SQRT1_2).add(way.z.mul(Math.SQRT1_2)).atan(way.x.mul(-Math.SQRT1_2).add(way.z.mul(-Math.SQRT1_2)).add(1e-5)),uv=vec2(angle.div(SPAN/1273).add(.5),e.div(REACH).oneMinus()),k=smoothstep(REACH,REACH*.8,e);
+    const angle=way.x.mul(-rx).add(way.z.mul(-rz)).atan(way.x.mul(-tx).add(way.z.mul(-tz)).add(1e-5)),uv=vec2(angle.div(SPAN/focal).add(.5),e.div(REACH).oneMinus()),k=smoothstep(REACH,REACH*.8,e);
     const [p,q]=clouds.map(d=>texture(make(d),uv).level(0));day=mix(day,p.rgb,p.a.mul(k));dark=mix(dark,q.rgb,q.a.mul(k));
   }
   // Stars come out at night, above the haze.
   const cell=way.mul(210),star=smoothstep(.9965,1,chance(cell.x.add(cell.y.mul(37)),cell.z.add(cell.y.mul(91)))).mul(ease(.05,.5,e)).mul(c.stars||.8);
   material.colorNode=vec4(mix(day,dark.add(star.mul(.6)),sky.night),1);
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),material);mesh.scale.setScalar(4000);mesh.frustumCulled=false;mesh.renderOrder=-10;mesh.name='sky';return mesh;
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),material);mesh.scale.setScalar(far);mesh.frustumCulled=false;mesh.renderOrder=-10;mesh.name='sky';return mesh;
 }

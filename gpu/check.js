@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { importRun } from '../src/trace.js';
+import { packs,parsePrompt,simulate } from '../src/engine.js';
+import { located } from '../src/environment.js';
 import { here,script } from './bundle.js';
 const dir=mkdtempSync(join(tmpdir(),'evoframe-gpu-'));
 try{
@@ -16,4 +18,19 @@ try{
     assert.equal(plain(a),plain(b),'the same moment is staged the same way');assert.ok(a.people.every(p=>[p.a,p.b,p.z,p.heading].every(Number.isFinite)));moments++;people+=a.people.length;
   }
   assert.equal(JSON.stringify(run),before,'drawing leaves the recorded decisions untouched');console.log('Staged '+moments+' moments with '+people+' figures. The run stayed unchanged.');
+  // The island: the same moment twice, walkers on the ground and every object accounted for.
+  const island=simulate(located(parsePrompt(packs.island.demo))),was=JSON.stringify(island);let walkers=0;
+  for(let t=0;t<island.frames.length;t+=.5){
+    const settings={clock:t*4.5},a=stageAt(island,t,settings),b=stageAt(island,t,settings),plain=x=>JSON.stringify([x.walkers,x.props.map(({draw,...p})=>p),x.levels]);
+    assert.equal(plain(a),plain(b),'the same island moment is staged the same way');assert.equal(a.levels.length,a.city.objects.length);
+    assert.ok(a.walkers.every(w=>[w.a,w.b,w.z,w.heading].every(Number.isFinite)));walkers+=a.walkers.length;
+  }
+  assert.equal(JSON.stringify(island),was);console.log('Staged the island '+island.frames.length*2+' times with '+walkers+' walkers. The run stayed unchanged.');
+  // The alpine valley: the herd stands on the ground and keeps its place in its stride.
+  const valley=simulate(located(parsePrompt(packs.wild.demo))),then=JSON.stringify(valley);let deer=0;
+  for(let t=0;t<valley.frames.length;t+=.5){
+    const a=stageAt(valley,t,{clock:t*4.5}),b=stageAt(valley,t,{clock:t*4.5}),plain=x=>JSON.stringify([x.animals.map(({draw,...p})=>p),x.levels]);
+    assert.equal(plain(a),plain(b),'the same valley moment is staged the same way');assert.ok(a.animals.every(d=>[d.a,d.b,d.z,d.angle,d.size].every(Number.isFinite)&&(d.stride===null||d.stride>=0&&d.stride<1)));deer+=a.animals.length;
+  }
+  assert.ok(deer>0,'the herd is on the meadow');assert.equal(JSON.stringify(valley),then);console.log('Staged the valley '+valley.frames.length*2+' times with '+deer+' deer. The run stayed unchanged.');
 }finally{rmSync(dir,{recursive:true,force:true});}
