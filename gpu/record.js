@@ -5,6 +5,7 @@
 import { paces } from '../web/stage.js';
 import { mix,schemes } from '../web/district.js';
 import { panorama } from '../web/architect.js';
+import { climateOf } from '../web/climate.js';
 export { paces,mix,schemes };
 
 // A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
@@ -47,9 +48,10 @@ export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({i
 export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
 const plans=new Map();
 export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
-// A plan takes the climate and the season among its arguments, wherever they stand.
+// A plan takes the climate and the season among its arguments, wherever they stand. A place
+// with a sky of its own, as the ruined city, takes the sky of its planet.
 export function raise(b,v,id,{name,args}){
-  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top)||climateOf(v.pal,v.env),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
   const city=spots.get(id);Object.assign(take,{v,city});return city;
 }
 // `levels` tells how much of each object stands: new houses rise, and fields, trees and
@@ -112,6 +114,10 @@ import { sheet as plain } from '../web/landscape.js';
 export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,...more}={})=>plain(m,cam,height,mat,{...more,cols:cols*2,ratio:1+(ratio-1)/2});
 export const hazeOf=()=>null;
 export const softStill=()=>null;
+// A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps
+// none. The graphics card draws the sky from the climate.
+const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
+export const picturePaper=(ctx,w,h)=>({width:w,height:h,getContext:()=>nothing});
 export const stillArea={};
 export const stillFor=()=>null;
 

@@ -1,11 +1,11 @@
 import { load } from 'lazy:../gpu/world.js';
 import { dangers } from './scene.js';
 
-// The island, the alpine valley and the city are drawn by the graphics card with Three.js, in a
+// Every outdoor place, from the island to the ruined city, is drawn by the graphics card with Three.js, in a
 // canvas laid over the player's own. The player's canvas still draws them while the
 // graphics card gets ready, where it has none, in a comparison of lanes and while a disaster
 // plays, which Three.js does not draw yet. The run and its moments are the same either way.
-export const deep=new Set(['island','wild','city']);
+export const deep=new Set(['island','wild','city','metro','dystopia','orbit','alien']);
 // `#canvas` in the address, or data-depth="off" on the page, keeps the canvas for everything.
 const allowed=()=>typeof document==='object'&&document.body.dataset.depth!=='off'&&!/(^#|&)canvas\b/.test(location.hash)&&(typeof navigator==='object'&&'gpu' in navigator||!!document.createElement('canvas').getContext('webgl2'));
 export function depth(under,{ready=()=>{}}={}){
