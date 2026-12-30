@@ -260,6 +260,8 @@ sh mac/build.sh
 open "mac/build/Evoframe Wallpaper.app"
 ```
 
+The build also makes the 3D wallpaper from `gpu/` when its packages install, and then island and alpine valley runs play in 3D from the player's own high camera. Other places, and comparisons, play in the canvas player.
+
 Click the sparkles icon in the menu bar and choose **Choose a Run…**. Pick a `Replay.json` you saved from the player, or a `Watch.html` from `~/Evoframe-Runs`. The menu also pauses playback, shows captions, fills every display and opens the app at login. A build from source runs on the Mac that built it. The **Wallpaper app** workflow also builds a copy for download, which macOS treats as from an unidentified developer.
 
 To use a run with another wallpaper app, or to watch it full screen in a browser, write it out as one page.
