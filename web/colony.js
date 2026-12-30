@@ -1,4 +1,5 @@
 import { S,chance,noise,paintS,panorama,rgb,surface } from './architect.js';
+import { carLength,traffic } from './traffic.js';
 import { M,containers } from './blocks.js';
 import { graft } from './ruins.js';
 import { climateOf,lightOf } from './climate.js';
@@ -75,7 +76,8 @@ export function colony(b,v,w,h){
   }),actors=stage(b,v,city,c,{show,sunAt},height);
   scene.ground();
   // Rovers follow the road and leave dust behind.
-  for(let i=0;i<3;i++){const s=(t*(15-i*2)+i*310)%loop.total,[a,q,dir]=loop(s),name=i===1?'hauler':'rover';actors.thing(name,cars[name],a,q,{angle:dir,turns:32,shade:15,r:7});if(kind!=='moon')show(a,q-1,()=>{for(let k=1;k<9;k++){const [x,y]=place(city,...loop(s-k*7-6).slice(0,2),height(a,q)+1+k*.6),z=actors.zoom(a,q);glow(x,y,(4+k*2.4)*z,(2+k*1.2)*z,alpha(c.sand,.3*(1-k/9)*(1-night*.6)));}},{r:5});}
+  const rovers=[0,1,2].map(i=>({path:loop,at:i*310,speed:15-i*2,len:carLength(i===1?'hauler':'rover'),width:9})),moving=traffic('colony|'+kind,rovers,t);
+  for(let i=0;i<3;i++){const {s}=moving[i],[a,q,dir]=loop(s),name=i===1?'hauler':'rover';actors.thing(name,cars[name],a,q,{angle:dir,turns:32,shade:15,r:7});if(kind!=='moon')show(a,q-1,()=>{for(let k=1;k<9;k++){const [x,y]=place(city,...loop(s-k*7-6).slice(0,2),height(a,q)+1+k*.6),z=actors.zoom(a,q);glow(x,y,(4+k*2.4)*z,(2+k*1.2)*z,alpha(c.sand,.3*(1-k/9)*(1-night*.6)));}},{r:5});}
   // Crews walk between the domes, the farms and the ship.
   const paths=[[[-196,126],[-60,126]],[[-30,126],[110,126]],[[120,126],[226,120]],[[-180,158],[-60,158]],[[-20,158],[118,158]],[[196,100],[256,20]],[[-236,190],[-196,160]],[[-240,60],[-196,120]],[[40,104],[44,60]],[[-90,112],[-88,20]],[[210,160],[330,176]],[[232,-52],[262,-14]],[[-70,250],[70,250]]];
   const crew=clamp(Math.ceil(9*state.people/v.start),state.people>0?1:0,30);

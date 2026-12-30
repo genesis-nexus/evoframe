@@ -1,4 +1,5 @@
 import { mix } from './district.js';
+import { carLength,traffic } from './traffic.js';
 import { S,noise,panorama,surface } from './architect.js';
 import { F,M,asphalt,awnings,bench,beacon,blade,block,boat,bus,campanile,car,coach,crane,curb,earth,drum,foliage,grass,hall,hoarding,lamppost,market,materials,paving,pier,rect,sail,slab,terraces,van,viaduct,yacht,ziggurat } from './blocks.js';
 import { graft } from './ruins.js';
@@ -145,8 +146,9 @@ export function metro(b,v,w,h){
   }
   // Traffic thickens and slows down when transit fails.
   const kinds=['taxi','white','black','taxi','blue','van','red','white','mint','taxi','black','bus'],flow=(.3+.7*transit)*(storm?.6:1),count=city.light.flood?0:Math.round(64-24*transit);
+  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%roads.length],n=Math.floor(i/roads.length),per=Math.ceil(count/roads.length),kind=kinds[(i*5+n)%12];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(15+i%roads.length%3*3)*flow,len:carLength(kind),width:9};}),moving=traffic('metro|'+count+'|'+flow.toFixed(3),fleet,t);
   for(let i=0;i<count;i++){
-    const path=roads[i%roads.length],n=Math.floor(i/roads.length),per=Math.ceil(count/roads.length),s=path.total*(n/per+hash(i,4)*.6/per)+t*(15+i%roads.length%3*3)*flow,[a,q,dir]=path(s),kind=kinds[(i*5+n)%12];
+    const {a,b:q,heading:dir}=moving[i],kind=fleet[i].kind;
     if(cam.away(a,q)<215)continue;actors.thing(kind,models[kind],a,q,{angle:dir,turns:48,z:0,shade:9,r:3});if(night>.3){const A=a+Math.cos(dir)*13,B=q+Math.sin(dir)*13,z=actors.zoom(A,B),[X,Z]=place(city,A,B);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';glow(X,Z,13*z,5*z,alpha('#ffdf9a',.3*night));ctx.restore();},{r:2.9});}
   }
   // The scramble crossing. Twelve groups set off together from each corner.

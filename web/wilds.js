@@ -1,4 +1,5 @@
 import { chance,level,noise,panorama,rgb,small,surface } from './architect.js';
+import { herd } from './traffic.js';
 import { climateOf,lightOf } from './climate.js';
 import { bloom,compose,draughtsman,drawProp,place,plan,prop,raise } from './cityscape.js';
 import { blob,boulder,broadleaf,fbm,glitter,globe,heavens,openWater,peaks,pine,sheet,smooth,soil,water,woods } from './landscape.js';
@@ -83,7 +84,7 @@ function roam(i,home,spread){
   }
   return loops.get(i);
 }
-function herdAt(i,home,spread,t){
+export function herdAt(i,home,spread,t){
   const L=roam(i,home,spread),walk=L.period*L.walk,clock=t+L.offset,lap=Math.floor(clock/L.period),u=clock-lap*L.period;
   // Each walk eases in and out, and covers PACE × walk.
   const x=Math.min(u/walk,1),gone=PACE*walk*(lap+x-Math.sin(x*TAU)/TAU),moving=u<walk;
@@ -123,8 +124,10 @@ export function wilds(b,v,w,h){
   if(!c.light.snow){ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<120;i++){const q=(hash(i,9)+t*(.016+.006*hash(i,4)))%1,y=30+q*430,a=riverAt(y)+(hash(i,3)-.5)*26,[X,Y]=place(city,a,y,0),k=zoomAt(y),sheen=Math.max(0,Math.sin(t*(1.1+hash(i,5))+i*2.3));if(Math.abs(X)<w+20&&sheen>.15)glow(X,Y,(2.2+3*hash(i,6))*k,.55*k,alpha('#eafcff',.16*sheen*Math.sin(q*Math.PI)*(1-night*.6)));}ctx.restore();}
   // The herd. Some graze, some wander, and all of them face the way they go.
   const count=clamp(Math.ceil(state.people/v.start*15),state.people>0?1:0,52);
+  // Each deer keeps its own room: one that comes close steps aside, then goes back to its walk.
+  const walks=herd('wild|'+count,count,(i,time)=>herdAt(i,[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],26+Math.floor(i/5)*17,time),t,{room:9});
   for(let i=0;i<count;i++){
-    const home=[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],spread=26+Math.floor(i/5)*17,{a,b:y,angle,phase,stride,graze}=herdAt(i,home,spread,t);
+    const {a,b:y,angle,phase,stride,graze}=walks[i];
     if(terrain(a,y)<(city.light.flood?.z??-99))continue;
     const stag=i%6===1,z=zoomAt(y),[X,Y]=place(city,a,y,terrain(a,y)),size=z*(.86+hash(i,8)*.26)*(i%7===4?.68:1);
     // Off the sides of the view, judged from the floor point.

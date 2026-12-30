@@ -1,4 +1,5 @@
 import { mix } from './district.js';
+import { carLength,traffic } from './traffic.js';
 import { TAU } from './art.js';
 import { chance,noise,panorama,surface } from './architect.js';
 import { F,M,array,asphalt,bench,biodome,block,boat,bus,car,chimney,containers,crane,curb,dish,drum,foliage,grass,hoarding,lamppost,mast,materials,palm,paving,rotor,sail,sawtooth,silo,slab,terraces,van,vault,villa,yacht } from './blocks.js';
@@ -105,7 +106,7 @@ const design=plan('sunport',(zones,k,season)=>{
 const sunny=[F.cream,white,F.blush,F.sand,F.ivory,white],tops=[M.white,M.terracotta,M.gravel,M.lawn],planks=surface('plain','#b98f62',{grain:.35}),gay=['#e8503f','#f3ead6','#f2b632','#2f9a94','#e88aa0'].map(q=>surface('plain',q));
 const mills=[[-420,-900],[-180,-980],[80,-900],[330,-820],[-760,-760],[560,-560]],shoals=[[-900,260],[-1180,120],[-1460,-60],[-1500,420],[-1900,150]];
 const models={white:car('#eef0ef'),sun:car('#f2b632'),coral:car('#e8694a'),sea:car('#4fa9a6'),sand:car('#d8c39a'),van:van('#f3efe6'),bus:bus('#2f9a94'),yacht:yacht(),coral2:yacht('#f3a27d'),ferry:boat('#f6f3ea','#e07a4a'),crane:crane('#e2a52c')};
-const roads=[[72,5.4,1],[72,-5.4,-1],[216,5.4,1],[216,-5.4,-1]].map(([q,o,dir])=>{const p=q+o,l=[[-p,-p],[p,-p],[p,p],[-p,p]];return route(dir>0?l:l.reverse(),dir>0?13:7);}).concat([[[77,-66],[210,-66],[210,66],[77,66]],[[-66,77],[66,77],[66,210],[-66,210]]].map(p=>route(p,8)));
+const roads=[[72,5.4,1],[72,-5.4,-1],[216,5.4,1],[216,-5.4,-1]].map(([q,o,dir])=>{const p=q+o,l=[[-p,-p],[p,-p],[p,p],[-p,p]];return route(dir>0?l:l.reverse(),dir>0?13:7);}).concat([[[77,-66],[210,-66],[210,66],[77,66]],[[-66,77],[66,77],[66,210],[-66,210]]].map(p=>route(p.reverse(),8)));
 let ripples=null;
 export function sunport(b,v,w,h){
   const {t,state,night,run,pal}=v,{oval,glow,line,ctx}=b,zones=run.spec.design.zones;
@@ -132,8 +133,10 @@ export function sunport(b,v,w,h){
   for(let i=0;i<14;i++){const p=[40,-120][i%2],side=i%4<2?1:-1,q=303+Math.floor(i/4)*22;if(q>372)continue;actors.thing(['yacht','coral2','ferry'][i%3],models[['yacht','coral2','ferry'][i%3]],p+side*13,q,{angle:side>0?Math.PI:0,turns:16,z:-5.4,lift:sway(i),r:3,size:.92,shade:11});}
   for(let i=0;i<8;i++){const n=['yacht','ferry','coral2'][i%3],f=t*(.02+.008*(i%4))+i*2.2,a=[-420,-640,-900,-240,-1300,60,-1900,-1100][i]+Math.sin(f)*120,q=shoreAt(a)+[110,190,300,150,420,170,640,120][i],dir=Math.cos(f)>0?0:Math.PI;if(inland(a,q)>-34||cam.away(a,q)<230)continue;show(a,q,()=>{for(let j=1;j<9;j++){const [X,Y]=place(city,a-(dir?-1:1)*j*6,q,-5.4),z=actors.zoom(a,q);oval(X,Y,(4+j*1.6)*z,(.8+j*.3)*z,alpha('#eafcff',.26*(1-j/9)*(1-night*.6)));}},{r:5,z:-5.4});actors.thing(n,models[n],a,q,{angle:dir,z:-5.4,lift:sway(i),r:6,size:1.5});}
   const kinds=['white','sun','coral','sea','van','sand','white','bus'],count=city.light.flood?0:clamp(Math.round(22*state.people/v.start),0,44);
+  // Cars keep their distance: they queue behind slower ones and give way where roads meet.
+  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),kind=kinds[(i*3+n)%8];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(13+i%3*3)*(v.storm?.6:1),len:carLength(kind),width:9};}),moving=traffic('sunport|'+count+'|'+!!v.storm,fleet,t);
   for(let i=0;i<count;i++){
-    const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),[a,q,dir]=path(path.total*(n/per+hash(i,4)*.6/per)+t*(13+i%3*3)*(v.storm?.6:1)),kind=kinds[(i*3+n)%8];if(cam.away(a,q)<215)continue;
+    const {a,b:q,heading:dir}=moving[i],kind=fleet[i].kind;if(cam.away(a,q)<215)continue;
     actors.thing(kind,models[kind],a,q,{angle:dir,turns:48,z:0,shade:9,r:3});if(night>.3){const A=a+Math.cos(dir)*13,B=q+Math.sin(dir)*13,z=actors.zoom(A,B),[X,Z]=place(city,A,B);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';glow(X,Z,13*z,5*z,alpha('#ffdf9a',.3*night));ctx.restore();},{r:2.9});}
   }
   // Pedestrians follow the sidewalks and paths.

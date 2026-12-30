@@ -1,4 +1,5 @@
 import { chance,noise,panorama,rgb,surface } from './architect.js';
+import { carLength,traffic } from './traffic.js';
 import { F,M,bench,car,bus,chamfer,dish,foliage,lamppost,paving,rect,rounded,van } from './blocks.js';
 import { graft } from './ruins.js';
 import { bloom,compose,draughtsman,place,plan,raise } from './cityscape.js';
@@ -85,6 +86,8 @@ const design=plan('tower',(c,season)=>{
   return {ground,objects:d.objects,half:520,y:0,cam,light,survey:{sun:light.dir,cell:5,fine:1300,close:[20,60,330]}};
 });
 const models={white:car('#e6e8ea'),amber:car('#f0b429',{taxi:true}),blue:car('#2f6f9f'),red:car('#c03a2b'),van:van('#eceae4'),bus:bus('#2f8f86')},kinds=['white','amber','blue','bus','red','white','van','amber'];
+// The boulevard's two lanes, each a straight run that starts again at the far end.
+const east=s=>[((s%1300)+1300)%1300-650,142,0],west=s=>[650-((s%1300)+1300)%1300,152,Math.PI];
 let ripples=null;
 export function tower(b,v,w,h){
   const {rect:fill,line,poly,glow:shine,ctx}=b,{lane,state,t,night}=v,[key,pale]=schemes[lane],c=climateOf(v.pal,v.env);
@@ -102,7 +105,8 @@ export function tower(b,v,w,h){
   city.landAt=terrain;scene.ground();
   glitter(b,cam,ripples??=openWater(cam,(a,q)=>inland(a,q)>-20?9:terrain(a,q)+9,{count:110,near:1500,far:6200,wide:.5,seed:8}),t,night);
   // Traffic on the boulevard and the streets beside the square.
-  if(!city.light.flood)for(let i=0;i<14;i++){const way=i%2?1:-1,q=147-way*5,a=(((i*127+way*t*(17+i%3*3))%1300)+1300)%1300-650,kind=kinds[i%8];actors.thing(kind,models[kind],a,q,{angle:way>0?0:Math.PI,turns:4,z:0,shade:9,r:3});if(night>.3){const [x,y]=P(a+way*12,q,0);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';shine(x,y,14,4,alpha('#ffdf9a',.35*night));ctx.restore();},{r:2.8});}}
+  const fleet=Array.from({length:14},(_,i)=>({path:i%2?east:west,at:(i%2?1:-1)*i*127,speed:17+i%3*3,len:carLength(kinds[i%8]),width:9})),moving=city.light.flood?[]:traffic('tower',fleet,t);
+  if(!city.light.flood)for(let i=0;i<14;i++){const way=i%2?1:-1,q=147-way*5,{a}=moving[i],kind=kinds[i%8];actors.thing(kind,models[kind],a,q,{angle:way>0?0:Math.PI,turns:4,z:0,shade:9,r:3});if(night>.3){const [x,y]=P(a+way*12,q,0);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';shine(x,y,14,4,alpha('#ffdf9a',.35*night));ctx.restore();},{r:2.8});}}
   // Colleagues come and go, and neighbors cross the square.
   if(count>0)for(let i=0;i<9;i++){const s=i%2?1:-1,q=112+(i%4)*5,from=s*(6+i*7),to=s*(52+i*9);actors.walk([from,q],[to,q+(i%3)*3],4+i,t*.3+i*1.9,{tall:11.5,outfit:'street',mood:state.health,carry:[null,'laptop','phone','mug'][(i*2+lane)%4]});}
   for(let i=0;i<12;i++){const p=trails[i%4],k=(i>>2)%(p.length-1),len=Math.hypot(p[k+1][0]-p[k][0],p[k+1][1]-p[k][1]);actors.walk(p[k],p[k+1],i+9,t*16/len+i*2.1,{tall:11.5,z:terrain(...p[k]),outfit:'street',carry:[null,'phone',null,'mug'][i%4]});}
