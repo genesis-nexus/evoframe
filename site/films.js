@@ -39,17 +39,21 @@ async function still(s,w=640,h=360){
   const run=runOf(s);canvas.width||0;view.size(w*2,h*2);const settings={...FRAME,...s.view,clock:s.time*4.5};await settle(run,s.time,settings,30);view.render(run,s.time,settings);
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(canvas,0,0,w,h);return c;
 }
+// Films are kept at an even quality. The graphics card's own encoder leaves out small moves for
+// a few frames and then catches up, which shows as a stutter in calm water.
 async function encoderFor(w,h,fps,bitrate){
+  const even={codec:'vp09.00.51.08',width:w,height:h,framerate:fps,bitrateMode:'quantizer',latencyMode:'quality'};
+  try{if((await VideoEncoder.isConfigSupported(even)).supported)return even;}catch{}
   for(const codec of ['hvc1.1.6.L153.B0','avc1.640033']){const c={codec,width:w,height:h,framerate:fps,bitrate,...(codec[0]==='h'?{hevc:{format:'hevc'}}:{})};try{if((await VideoEncoder.isConfigSupported(c)).supported)return c;}catch{}}
   throw Error('No encoder');
 }
 async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   const out=new OffscreenCanvas(w,h),x=out.getContext('2d',{alpha:false});x.imageSmoothingQuality='high';
-  const config=await encoderFor(w,h,fps,bitrate),muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:config.codec[0]==='h'?'hevc':'avc',width:w,height:h,frameRate:fps},fastStart:'in-memory'});
+  const config=await encoderFor(w,h,fps,bitrate),muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:{v:'vp9',h:'hevc',a:'avc'}[config.codec[0]],width:w,height:h,frameRate:fps},fastStart:'in-memory'});
   let failed=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{failed=e;}});enc.configure(config);
   const t0=performance.now();
   for(let i=0;i<frames&&!failed;i++){
-    await draw(i,x);const f=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%key===0});f.close();
+    await draw(i,x);const f=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,config.bitrateMode==='quantizer'?{keyFrame:i===0,vp9:{quantizer:38}}:{keyFrame:i%key===0});f.close();
     while(enc.encodeQueueSize>4)await wait(2);
     if(i%20===0){$('now').textContent=name+' '+i+'/'+frames;await wait(0);}
   }
@@ -57,9 +61,9 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   log(name+': '+frames+' frames, '+Math.round((performance.now()-t0)/frames)+' ms each, '+(blob.size/1e6).toFixed(1)+' MB, '+config.codec);return blob;
 }
 async function send(name,blob){if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets){log('No asset store');return;}const a=await assets.upload(blob);log('SAVED '+name+' '+a.id+' '+a.sizeBytes);self.saved?.(name);}
-const K=2,shot=(s,{seconds=9,fps=30}={})=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:1920,h:1080,bitrate:7e6},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
-  const t=i/fps,time=s.time+t*(s.pace||0),settings={...FRAME,...s.view,clock:s.time*4.5+t};if(!ready){view.size(1920*K,1080*K);await settle(run,s.time,settings);ready=true;}
-  view.render(run,time,settings);x.drawImage(canvas,0,0,1920,1080);
+const K=2,big=[1920,1080],small=[1280,720],shot=(s,{seconds=9,fps=30}={},[W,H]=shots.indexOf(s)>10?small:big)=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:W,h:H,bitrate:3e7},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
+  const t=i/fps,time=s.time+t*(s.pace||0),settings={...FRAME,...s.view,clock:s.time*4.5+t};if(!ready){view.size(W*K,H*K);await settle(run,s.time,settings);ready=true;}
+  view.render(run,time,settings);x.drawImage(canvas,0,0,W,H);
 };})());
 // The storm film: ten frames a round for 24.5 rounds, growth above and resilience below.
 const seasons=()=>{const lanes=islandComparison().lanes,N=246;let ready=false;return film('seasons',{frames:N,fps:24,w:1280,h:1440,bitrate:11e6,key:8},async(i,x)=>{
@@ -74,8 +78,8 @@ let busy=false;const job=f=>async()=>{if(busy)return;busy=true;try{if(!view)awai
 $('stills').onclick=job(async()=>{for(const s of shots.filter(s=>wanted().includes(s.id))){const c=await still(s);const f=document.createElement('figure');f.append(c,s.id);$('sheet').append(f);await beat();}});
 const wanted=()=>{const w=$('only').value.trim().split(/[\s,]+/).filter(Boolean);return w.length?w:[...shots.map(s=>s.id),'seasons'];};
 // Films that are saved already are left out when the page has to start again.
-const done=()=>{try{return JSON.parse(localStorage.getItem('films-v5')||'[]');}catch{return [];}};
-$('films').onclick=job(async()=>{for(const id of wanted()){if(done().includes(id)){self.saved?.(id);continue;}const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));try{localStorage.setItem('films-v5',JSON.stringify([...done(),id]));}catch{}}});
+const done=()=>{try{return JSON.parse(localStorage.getItem('films-v6')||'[]');}catch{return [];}};
+$('films').onclick=job(async()=>{for(const id of wanted()){if(done().includes(id)){self.saved?.(id);continue;}const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));try{localStorage.setItem('films-v6',JSON.stringify([...done(),id]));}catch{}}});
 // Opened for the website's owner, the page makes every film by itself.
 if(document.body.dataset.only)$('only').value=document.body.dataset.only;
 if(document.body.dataset.auto)$('films').click();
