@@ -108,7 +108,7 @@ export class WorldView{
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
     for(const g of open)mesh(g,group,solid[0]);
-    const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);group.add(own);return own;});
+    const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);return own;});
     const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
     const made={group,parts,city,pictures};this.places.set(city.id,made);
     if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}this.places.delete(id);}
@@ -167,6 +167,14 @@ export class WorldView{
     });
     // What a tornado has hit: trees lie flat the way the wind threw them, and buildings tilt,
     // sink a little and turn dull with dust and broken walls. Debris lies round them (weather.js).
+    // A hurricane bends a park's trees down the wind: the whole park leans over from the ground
+    // up, so crowns lie low and its lawn stays where it is.
+    const gale=take.weather?.list?.find(d=>d.id==='hurricane'),blown=gale?Math.min(1,Math.max(0,gale.k*Math.min(1.5,.55+.45*gale.force)-.3)*3)*.85:0;
+    place.parts.forEach((part,i)=>{
+      const o=city.objects[i];if(!part.userData.leafy||o.tree||!(blown>0)||take.weather?.torn?.has(i)){if(part.userData.bent){part.userData.bent=false;part.matrixAutoUpdate=true;}return;}
+      const [a0,b0,a1,b1]=o.area||[0,0,0,0],y0=metres(0,0,o.base??city.floorAt?.((a0+a1)/2,(b0+b1)/2)??0).y,sx=.62*1.7*blown,sz=.78*1.7*blown,c=1-.6*blown;
+      part.userData.bent=true;part.matrixAutoUpdate=false;part.matrix.set(1,sx,0,-sx*y0, 0,c,0,y0*(1-c), 0,sz,1,-sz*y0, 0,0,0,1);part.matrixWorldNeedsUpdate=true;
+    });
     const torn=take.weather?.torn,up=new THREE.Vector3(0,1,0);
     place.parts.forEach((part,i)=>{
       const t=torn?.get(i);if(!t){if(part.userData.torn){part.userData.torn=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.torn=true;

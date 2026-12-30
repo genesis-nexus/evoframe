@@ -109,7 +109,7 @@ export function soak(m){
   // Long glints across the ripples, as the sky catches on moving water.
   const streak=noise(p.x.mul(.45).add(flood.time.mul(.3)),p.z.mul(4.5).sub(flood.time.mul(.5))),glint=smoothstep(.6,.78,streak).mul(smoothstep(.35,.7,r)).mul(.7);
   m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
-  m.roughnessNode=mix(m.roughnessNode??float(.9),r.mul(.08).add(.03),wet);
+  m.roughnessNode=mix(m.roughnessNode??float(.9),r.mul(.15).add(.32),wet);
   // Under water every face turns to the sky, tilted a little by the ripples, so curbs and
   // walls below the surface disappear into one level sheet.
   const up=transformNormalToView(vec3(r.sub(.5).mul(.18),1,noise(p.x.mul(3.7).sub(flood.time.mul(.6)),p.z.mul(3.1)).sub(.5).mul(.18)).normalize());
@@ -208,7 +208,7 @@ export class Weather{
     });
     // Flood water at its level (drown).
     flood.level.value=water?M(0,0,water.z).y:-1e6;flood.time.value=time;
-    if(water){flood.deep.value.setRGB(...water.deep).multiplyScalar(.45+.55*day);flood.shallow.value.setRGB(...water.shallow).multiplyScalar(.45+.55*day);flood.sky.value.setRGB(.42,.48,.54).multiplyScalar(.1+.32*day);}
+    if(water){flood.deep.value.setRGB(...water.deep).multiplyScalar(.3+.38*day);flood.shallow.value.setRGB(...water.shallow).multiplyScalar(.28+.34*day);flood.sky.value.setRGB(.4,.45,.5).multiplyScalar(.05+.17*day);}
   }
   // What the funnel leaves behind it, and what it carries round inside it.
   damage(weather,time,day){
