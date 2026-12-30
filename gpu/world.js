@@ -143,7 +143,7 @@ export class WorldView{
     const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
     // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
     // model, as on the outskirts of a city, get a picture of their own.
-    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'||m.land?'ground':'',detail:(a,b)=>near(far(a,b))});
+    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'||m.land?'ground':'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
     // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
     // a mesh of its own.
@@ -157,7 +157,7 @@ export class WorldView{
       const [ea,eb]=city.cam.eye;a0=Math.max(Math.min(a0,ea)-40,ea-1700);a1=Math.min(Math.max(a1,ea)+40,ea+1700);b0=Math.max(Math.min(b0,eb)-40,eb-1700);b1=Math.min(Math.max(b1,eb)+40,eb+1700);
       if(a1>a0&&b1>b0){
         const size=this.phone?1024:1536,kinds=new Set([...FLAT,'ground']);
-        detail=groundMap([{m:ground,keep:x=>kinds.has(x.kind)}],{area:[a0,b0,a1,b1],size,snow:!!snow});this.jobs.push(detail);
+        detail=groundMap([{m:ground,keep:x=>kinds.has(x.kind)||!!x.land}],{area:[a0,b0,a1,b1],size,snow:!!snow});this.jobs.push(detail);
         // Objects come and go, so what lies on the ground gets a picture apart from the ground's.
         const own=models.map((m,i)=>({m,keep:x=>low[i].has(x)})).filter((x,i)=>low[i].size);
         if(own.length){let [p0,q0,p1,q1]=[1e9,1e9,-1e9,-1e9];for(const {m} of own)for(let j=0;j<m.P.length;j+=3){p0=Math.min(p0,m.P[j]);q0=Math.min(q0,m.P[j+1]);p1=Math.max(p1,m.P[j]);q1=Math.max(q1,m.P[j+1]);}

@@ -40,7 +40,7 @@ const design=plan('colony',(c,kind)=>{
       if(near<=0||b<-260||b>420)return;const q=rut(a,b),n=noise(a*.5,b*.5);
       if(q<11){const tread=Math.min(Math.abs(q-3.4),Math.abs(q-5.6));to([dust[0]*.72,dust[1]*.72,dust[2]*.72],smooth(11,7,q+n*3)*.55);if(tread<1.1){to([dust[0]*.45,dust[1]*.45,dust[2]*.45],.6);S.nv+=((a*1.4)%1-.5)*.6;}}
       const camp=Math.hypot((a-0)/210,(b-60)/130);if(camp<1.2)to([dust[0]*.9,dust[1]*.9,dust[2]*.9],smooth(1.2,.7,camp+n*.2)*.35);
-    }}),{wide:.94,cols:140});
+    }}),{wide:.94,cols:140,peaks:true});
     if(kind==='venus')sheet(m,cam,billow,cloud,{near:240,wide:.94,cols:110,skip:q=>q.every(p=>brink(p[0],p[1])<1&&height(p[0],p[1])>p[2]+3)});
     for(let i=0;i<230;i++){const q=230*(1500/230)**chance(i,11),[a,b]=cam.floor((chance(11,i)-.5)*2*(q*.74+20),q),e=Math.hypot((a-10)/300,(b-80)/150);if(e<1.05&&chance(i,2)<.93||rut(a,b)<14||lots.some(([x,y,r])=>Math.hypot(a-x,b-y)<r+17)||rows.some(([x,y,w])=>Math.abs(a-x)<w+12&&Math.abs(b-y)<17))continue;boulder(m,a,b,height(a,b),.8+chance(i,5)**3*(e<1.05?2:9),c.rock,i);}
     // Tunnels join the first domes.
@@ -66,6 +66,8 @@ const cars={rover:rover('#e9e4d8'),hauler:rover('#d9d2c4',{cargo:true}),airship:
 export function colony(b,v,w,h){
   const {t,state,night,storm,frame,phase}=v,{glow,line,ctx,rect}=b,c=climateOf(v.pal,v.env),kind=c.name==='moon'?'moon':c.name==='venus'?'venus':'mars',height=lands[kind];
   const city=raise(b,v,'orbit|'+kind+c.key,design(c,kind)),air=clamp(state.stock/100,0,1),extra=v.env?Math.max(0,state.people/v.start-1)*2:0;
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=lands[kind];
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
   const {show,sunAt,...scene}=compose(b,v,city,{night,growth:o=>clamp(state.structures+extra-o.grow+1,0,1),keep:o=>clamp((air*1.05-o.when)*10,0,1),
     power:o=>state.people===0?0:o.home===undefined?1:air<.12||state.health<34&&o.home%2===1?.12:1,
