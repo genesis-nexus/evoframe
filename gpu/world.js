@@ -10,6 +10,7 @@ import { stageAt } from './staging.js';
 import { Crowd } from './people.js';
 import { Critters } from './critters.js';
 import { Clouds } from './clouds.js';
+import { peakMap } from './peakmap.js';
 import { Painter,geometry } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
@@ -24,7 +25,7 @@ const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clam
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
 
 // ---- Materials ---------------------------------------------------------------
-const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0);
+const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0),hazeNear=uniform(150),hazeFar=uniform(1500),hazeMost=uniform(.72);
 // Walls, roofs, boats and fields: the picture painted by their own paint functions.
 function pictured(atlas,two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide}),c=texture(atlas.color,uv()),l=texture(atlas.light,uv());
@@ -37,8 +38,16 @@ function pictured(atlas,two){
 // steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
-function earth(){
-  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z)),steep=smoothstep(.86,.6,normalWorld.y);
+function earth(peaks){
+  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+  // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
+  let up=normalWorld,cavity=float(0);
+  if(peaks){
+    const at=vec2(p.x.mul(UNIT).sub(peaks.a0).div(peaks.a1-peaks.a0),p.z.mul(UNIT).sub(peaks.b0).div(peaks.b1-peaks.b0)),inside=smoothstep(0,.02,min(min(at.x,at.x.oneMinus()),min(at.y,at.y.oneMinus()))),look=texture(peaks.map,at).level(0);
+    const mapped=vec3(look.r,max(float(0),float(1).sub(look.r.mul(look.r)).sub(look.g.mul(look.g))).sqrt(),look.g),k=inside.mul(smoothstep(8,30,p.y));
+    up=mix(normalWorld,mapped,k).normalize();cavity=look.b.mul(k);
+  }
+  const steep=smoothstep(.86,.6,up.y);
   const tri=(s,o=0)=>noise(p.z.mul(s).add(o),p.y.mul(s)).mul(ws.x).add(noise(p.x.mul(s),p.y.mul(s).add(o)).mul(ws.z)).add(noise(p.x.mul(s).add(o),p.z.mul(s)).mul(ws.y));
   const grain=tri(1.7).mul(.16).add(tri(6.1,3).mul(.1)).add(.87);
   // Layers run level across a face, warped a little; facets and flecks break them up.
@@ -52,13 +61,15 @@ function earth(){
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
-  const broken=snowy.add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
-  const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(normalWorld.y.mul(.35)).add(crag.mul(.25))));
+  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
+  const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
-  const lit=dot(normalWorld,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
-  m.colorNode=vec4(mix(bare,white,edge).mul(mix(vec3(1),shade,high)),1);m.roughnessNode=mix(float(.93),float(.68),edge);
-  m.normalNode=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
+  const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
+  // Below the snow's edge lies a band of scree: broken grey stone between snow and grass.
+  const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
+  m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
+  const bumped=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));m.normalNode=peaks?bumped.add(transformNormalToView(up).sub(normalView)).normalize():bumped;return m;
 }
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
@@ -96,7 +107,7 @@ export class WorldView{
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
     setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.clouds=new Clouds(scene,{metres,unit:UNIT});
     // Distance turns blue and pale, as the air between does in a mountain valley.
-    scene.fogNode=fog(haze,rangeFogFactor(150,1500).mul(.72));this.finish();
+    scene.fogNode=fog(haze,rangeFogFactor(hazeNear,hazeFar).mul(hazeMost));this.finish();
   }
   finish(){
     const {scene,camera}=this,pipe=this.pipe=new THREE.RenderPipeline(this.renderer),main=pass(scene,camera,{samples:4}),color=main.getTextureNode(),glow=this.glow=bloom(color,.25,.6,.9);
@@ -114,7 +125,7 @@ export class WorldView{
     const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
     const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i]),corners:!!o.tree});});
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth(city.stones?peakMap(city.floorAt):null);
     const mesh=(g,parent,own)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
       let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
@@ -172,7 +183,9 @@ export class WorldView{
     // shows its relief, as in a painted landscape.
     const vivid=run.spec.world==='wild'?1:0;this.sun.intensity=PI*day*(.62+.3*vivid);this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-.45*vivid*day);this.moon.intensity=.3*night;
-    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;this.glow.threshold.value=.9+2.6*day;
+    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
+    // In the mountain valley the air turns blue sooner, so ridge stands behind ridge.
+    hazeNear.value=vivid?70:150;hazeFar.value=vivid?950:1500;hazeMost.value=vivid?.55:.72;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
