@@ -48,6 +48,14 @@ function leaves(){
   const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,n=noise(p.x.mul(2.3),p.z.mul(2.3).add(p.y.mul(1.7))).mul(.3).add(noise(p.x.mul(9),p.y.mul(9).add(p.z.mul(5))).mul(.22)).add(.66);
   m.colorNode=vec4(attribute('paint','vec3').mul(n),1);m.roughnessNode=float(.82);return m;
 }
+// A building that a tornado has hit: its own colors, dulled by dust and darkened in broken
+// patches. One such material is kept for each material it replaces.
+const bruised=new Map();
+function battered(m){
+  if(!m?.colorNode)return m;if(bruised.has(m))return bruised.get(m);
+  const x=m.clone(),p=positionWorld,broken=smoothstep(.55,.7,noise(p.x.mul(.9).add(p.y.mul(.6)),p.z.mul(.9).sub(p.y.mul(.4)))),dust=vec4(.64,.58,.5,1).mul(float(1).sub(broken.mul(.55)));
+  x.colorNode=m.colorNode.mul(dust);bruised.set(m,x);return x;
+}
 // What is left of a tree after a fire.
 const soot=(()=>{const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld;m.colorNode=vec4(vec3(.07,.06,.05).mul(noise(p.x.mul(3),p.z.mul(3).add(p.y.mul(2))).mul(.6).add(.7)),1);m.roughnessNode=float(1);return m;})();
 // Water: its own color for depth and foam, waves that move with the run's clock, and the
@@ -152,7 +160,16 @@ export class WorldView{
       const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0);
       turn.setFromAxisAngle(axis,angle);part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));
     });
-    place.parts.forEach((part,i)=>{const burnt=(char?.get(i)||0)>.5;if(part.userData.burnt===burnt)return;part.userData.burnt=burnt;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=burnt?soot:x.userData.own;});});
+    // What a tornado has hit: trees lie flat the way the wind threw them, and buildings tilt,
+    // sink a little and turn dull with dust and broken walls. Debris lies round them (weather.js).
+    const torn=take.weather?.torn,up=new THREE.Vector3(0,1,0);
+    place.parts.forEach((part,i)=>{
+      const t=torn?.get(i);if(!t){if(part.userData.torn){part.userData.torn=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.torn=true;
+      const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0),way=new THREE.Vector3(t.dir[0],0,t.dir[1]),hinge=new THREE.Vector3().crossVectors(up,way).normalize();
+      const spin=(Math.sin(i*12.9898)*43758.5453)%1,angle=t.tree?t.k*(1.25+.25*spin):t.k*(.07+.06*Math.abs(spin));turn.setFromAxisAngle(hinge,angle);
+      part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*metres(0,0,2.5).y;
+    });
+    place.parts.forEach((part,i)=>{const look=(char?.get(i)||0)>.5?'burnt':(torn?.get(i)?.k||0)>.35?'torn':'own';if((part.userData.look??'own')===look)return;part.userData.look=look;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=look==='burnt'?soot:look==='torn'?battered(x.userData.own):x.userData.own;});});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);
     this.sun.color.setRGB(...light.sun);this.sun.intensity=PI*day*.62;this.sun.shadow.autoUpdate=day>.01;

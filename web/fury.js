@@ -117,7 +117,8 @@ export function fury(v,list,{indoors=false,still=false}={}){
   let burning=null;
   // For the graphics card: where the funnel stands and how far it has risen, and the trees
   // that burn. The canvas draws both from the same numbers.
-  if(twister>.03){const d=find('tornado'),[a,q]=along(site.path,clamp((d.age+.04)/(d.span*1.02),0,1));own.funnel={a,q,up:smooth(0,.22,d.age)*smooth(0,.16,d.span-d.age),thick:12.5+8*d.force,wet};}
+  // The trail is the path that the funnel has already crossed, so the damage it leaves can be drawn.
+  if(twister>.03){const d=find('tornado'),go=clamp((d.age+.04)/(d.span*1.02),0,1),[a,q]=along(site.path,go);own.funnel={a,q,up:smooth(0,.22,d.age)*smooth(0,.16,d.span-d.age),thick:12.5+8*d.force,wet,go,trail:Array.from({length:33},(_,i)=>along(site.path,go*i/32))};}
   own.burning=city=>fire>.02?blaze(city):[];
   function blaze(city){
     if(burning)return burning;const d=find('wildfire'),[a0,b0]=site.fire,front=60+smooth(0,1,d.age/Math.max(1,d.span))*560,water=city.light.flood?.z??-1e9;
