@@ -32,29 +32,40 @@ function pictured(atlas,two){
   m.emissiveNode=l.rgb.mul(l.rgb).mul(glowing.mul(6).add(.15));return m;
 }
 // Grass, rock and sand keep their color at every corner, and a fine grain lies over it.
-// On steep ground, rock shows its layers and gullies, with relief that catches the sun.
+// Texture is laid from three sides and blended by the slope, so it never smears down a
+// steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
+// edge and lies on in the gullies.
+const sunWay=uniform(new THREE.Vector3(0,1,0));
 function earth(){
-  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),steep=smoothstep(.86,.62,normalWorld.y),grain=noise(p.x.mul(1.7),p.z.mul(1.7)).mul(.16).add(noise(p.x.mul(6.1),p.z.mul(6.1)).mul(.1)).add(.87);
-  const layers=noise(p.x.mul(.035).add(p.y.mul(.21)),p.z.mul(.035).add(p.y.mul(.19))),crag=noise(p.x.mul(.16),p.z.mul(.16).add(p.y.mul(.3)));
-  // Rock shows strata, gullies that run down the face, and a warm or cool cast from face to face.
-  const gully=smoothstep(.62,.9,noise(p.x.add(p.z).mul(.21),p.y.mul(.045))).mul(steep),cast=noise(p.x.mul(.018),p.z.mul(.018)),fleck=noise(p.x.mul(1.3).add(p.y.mul(.9)),p.z.mul(1.3).sub(p.y.mul(.7)));
-  const rock=float(.7).add(layers.mul(.34)).add(crag.mul(.24)).add(fleck.mul(.12)).sub(gully.mul(.26)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
-  // Snow: where the ground's own paint is white. Its edge is broken by the rock beneath and
-  // its surface carries drifts that catch the low sun.
-  const lum=dot(paint,vec3(.3,.59,.11)),grey=max(paint.x,max(paint.y,paint.z)).sub(min(paint.x,min(paint.y,paint.z))),snowy=smoothstep(.5,.78,lum).mul(smoothstep(.16,.05,grey));
-  const edge=smoothstep(.42,.62,snowy.add(noise(p.x.mul(.09),p.z.mul(.09)).sub(.5).mul(.55)).add(noise(p.x.mul(.4),p.z.mul(.4)).sub(.5).mul(.18)).sub(steep.mul(.18))),drift=noise(p.x.mul(.3).add(p.z.mul(.12)),p.z.mul(.9));
-  const ground=paint.mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,vec3(.25,.24,.235).mul(tint).mul(rock),snowy.mul(edge.oneMinus())),white=mix(vec3(.72,.79,.9),vec3(.9,.93,.98),smoothstep(.2,.8,drift.mul(.6).add(crag.mul(.4))));
-  m.colorNode=vec4(mix(bare,white,edge),1);m.roughnessNode=mix(float(.93),float(.7),edge);
-  m.normalNode=bumpMap(layers.mul(2.2).add(crag.mul(1.4)).sub(gully.mul(1.3)).add(fleck.mul(.4)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.5).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
+  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=attribute('paint','vec3'),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z)),steep=smoothstep(.86,.6,normalWorld.y);
+  const tri=(s,o=0)=>noise(p.z.mul(s).add(o),p.y.mul(s)).mul(ws.x).add(noise(p.x.mul(s),p.y.mul(s).add(o)).mul(ws.z)).add(noise(p.x.mul(s).add(o),p.z.mul(s)).mul(ws.y));
+  const grain=tri(1.7).mul(.16).add(tri(6.1,3).mul(.1)).add(.87);
+  // Layers run level across a face, warped a little; facets and flecks break them up.
+  const warp=tri(.06,5),layers=noise(p.y.mul(.5).add(warp.mul(3)),p.x.add(p.z).mul(.015)),crag=tri(.22,7).mul(.65).add(tri(.85,9).mul(.35)),fleck=tri(2.4,11);
+  const gully=smoothstep(.6,.88,noise(p.z.mul(.1),p.y.mul(.03)).mul(ws.x).add(noise(p.x.mul(.1),p.y.mul(.03).add(4)).mul(ws.z)).add(noise(p.x.mul(.2),p.z.mul(.2)).mul(ws.y))).mul(steep),cast=noise(p.x.mul(.018),p.z.mul(.018));
+  const rock=float(.62).add(layers.mul(.3)).add(crag.mul(.34)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
+  // Snow: where the ground's own paint is white, with an edge broken at two scales.
+  // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
+  // and below the edge the grass or rock comes back at full color, with no pale band.
+  const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
+  const broken=snowy.add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
+  const ground=paint.mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.7,.78,.9),vec3(.93,.95,.99),smoothstep(.15,.85,drift.mul(.5).add(normalWorld.y.mul(.5))));
+  // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
+  // cool and blue on those that turn away, so each ridge stands out from the next.
+  const lit=dot(normalWorld,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.62,.7,.86),vec3(1.1,1.05,.98),smoothstep(-.25,.65,lit));
+  m.colorNode=vec4(mix(bare,white,edge).mul(mix(vec3(1),shade,high)),1);m.roughnessNode=mix(float(.93),float(.68),edge);
+  m.normalNode=bumpMap(crag.mul(1.8).add(layers.mul(.9)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.45).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
 }
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
   m.colorNode=vec4(attribute('paint','vec3'),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
 }
-// Leaves turn their own way, so their shade varies with a slow and a quick grain.
+// Leaves turn their own way, so their shade varies with a slow and a quick grain, and small
+// leafy bumps break each clump's light into sun and shade. Tops catch more of the sky.
 function leaves(){
   const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,n=noise(p.x.mul(2.3),p.z.mul(2.3).add(p.y.mul(1.7))).mul(.3).add(noise(p.x.mul(9),p.y.mul(9).add(p.z.mul(5))).mul(.22)).add(.66);
-  m.colorNode=vec4(attribute('paint','vec3').mul(n),1);m.roughnessNode=float(.82);return m;
+  const leafy=noise(p.x.mul(5.5).add(p.y.mul(2.1)),p.z.mul(5.5).sub(p.y.mul(3.3))),sun=mix(float(.8),float(1.12),normalWorld.y.mul(.5).add(.5));
+  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);m.normalNode=bumpMap(leafy.add(n.mul(.5)),float(.7));return m;
 }
 // Water: its own color for depth and foam, waves that move with the run's clock, and the
 // haze of the sky on it at a glancing angle.
@@ -152,7 +163,7 @@ export class WorldView{
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
-    const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);
+    const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
     this.sun.color.setRGB(...light.sun);this.sun.intensity=PI*day*.62;this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night);this.moon.intensity=.3*night;
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;

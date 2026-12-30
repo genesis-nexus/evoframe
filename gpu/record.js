@@ -110,8 +110,10 @@ export { blob,boulder,fbm,peaks,ridge,smooth,soil,water } from '../web/landscape
 export { broadleaf,pine,woods } from './trees.js';
 import { sheet as plain } from '../web/landscape.js';
 // The graphics card can see further in and around, so ground and water get twice the rows
-// and columns of the canvas player's mesh.
-export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,...more}={})=>plain(m,cam,height,mat,{...more,cols:cols*2,ratio:1+(ratio-1)/2});
+// and columns of the canvas player's mesh. A place with `peaks` gets three times the columns,
+// and rows about 8 units apart out where the mountains stand, because a steep face spans
+// little depth and coarse rows would leave it as long smeared triangles.
+export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,peaks=false,...more}={})=>{const r=1+(ratio-1)/2;return plain(m,cam,height,mat,{...more,cols:cols*(peaks?3:2),ratio:r,step:d=>d>5200?1.4:peaks&&d>950&&d<3700?1.0045:d>900?1+(r-1)*1.45:r});};
 export const hazeOf=()=>null;
 export const softStill=()=>null;
 export const stillArea={};
