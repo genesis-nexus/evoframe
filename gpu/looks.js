@@ -17,7 +17,7 @@ export const LOOKS={
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},
   dystopia:{sun:.14,sky:.3,haze:[120,1400,.72],peaks:false,clouds:0},
   orbit:{sun:.24,sky:.4,haze:[90,1600,.45],peaks:true,clouds:0},
-  office:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5}
+  office:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:0}
 };
 // What a world without a look of its own keeps: the view as it was.
 export const PLAIN={sun:0,sky:0,haze:[150,1500,.72],peaks:false,clouds:0};
