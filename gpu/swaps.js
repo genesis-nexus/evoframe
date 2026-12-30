@@ -1,11 +1,12 @@
 // The scene code is used a second time with a recorder in place of its brushes. Each entry
 // lists the imports that change; everything else stays the module of the canvas player.
 // Both bundlers read this: bin/inline.js for the player and gpu/bundle.js for the previews.
-export const staged=['scene.js','workplace.js','scene-assets.js','tidehaven.js','wilds.js'];
+export const staged=['scene.js','workplace.js','scene-assets.js','tidehaven.js','wilds.js','sunport.js'];
 export const swapped={
   'scene.js':['art.js','fury.js','landscape.js','previews.js','tower.js','evolution.js','sunport.js','colony.js','glowwood.js','metro.js','dystopia.js'],
   'wilds.js':['cityscape.js','landscape.js'],
   'tidehaven.js':['cityscape.js','landscape.js','wilds.js','stage.js'],
+  'sunport.js':['cityscape.js','landscape.js','wilds.js','stage.js'],
   'workplace.js':['cityscape.js','landscape.js','wilds.js','stage.js','district.js','people.js'],
   'scene-assets.js':['cityscape.js']
 };

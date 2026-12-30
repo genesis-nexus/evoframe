@@ -47,8 +47,9 @@ export const insignia=(b,x,y,s,lane,color)=>{if(b.state.text)take.labels.push({i
 export function draughtsman(){const objects=[];return {objects,put(area,draw,more={}){objects.push({area:[...area.slice(0,4),area[4]??0],draw,...more});return objects.at(-1);}};}
 const plans=new Map();
 export const plan=(name,make)=>{plans.set(name,make);return (...args)=>({name,args});};
+// A plan takes the climate and the season among its arguments, wherever they stand.
 export function raise(b,v,id,{name,args}){
-  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args[0],season:args[1],...plans.get(name)(...args)});}
+  if(!spots.has(id)){if(spots.size>8)spots.delete(spots.keys().next().value);spots.set(id,{id,climate:args.find(a=>a?.light&&a.top),season:args.find(a=>typeof a==='string'),...plans.get(name)(...args)});}
   const city=spots.get(id);Object.assign(take,{v,city});return city;
 }
 // `levels` tells how much of each object stands: new houses rise, and fields, trees and
@@ -120,3 +121,4 @@ export function record(draw){
   const done=take;take=null;return done;
 }
 export { panorama };
+export { route } from '../web/cityscape.js';

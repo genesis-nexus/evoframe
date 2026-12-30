@@ -120,7 +120,7 @@ export function sunport(b,v,w,h){
       if(o.mill)spin(a+o.mill[0]+5.6,q+o.mill[1],64,1,o.zone);
       if(o.smoke&&supplied)for(let n=0;n<7;n++){const f=(n/7+t*.11)%1,[x,y]=place(city,a+o.smoke[0],q+o.smoke[1],69),z=actors.zoom(a,q);glow(x+(f*40+Math.sin(t+n)*3)*z,y-f*52*z,(7+f*18)*z,(6+f*13)*z,alpha(mix('#ffffff','#5a648c',night),.62*(1-f)*Math.min(1,f*7)));}
     }});
-  const actors=stage(b,v,city,k,{show,sunAt},terrain),spin=(a,q,z,size,n)=>{const [x,y]=place(city,a,q,z),f=Math.floor((((t*(v.storm?.5:.22)+n*.3)*3)%1)*16);if(Math.abs(x)<w+60)actors.print('rotor'+f,rotor(f/16),x,y,actors.zoom(a,q)*size);};
+  const actors=stage(b,v,city,k,{show,sunAt},terrain),spin=(a,q,z,size,n)=>{const [x,y]=place(city,a,q,z),f=Math.floor((((t*(v.storm?.5:.22)+n*.3)*3)%1)*16);if(Math.abs(cam.x(a,q))<w+60)actors.print('rotor'+f,rotor(f/16),x,y,actors.zoom(a,q)*size);};
   scene.ground();
   mills.forEach(([a,q],i)=>spin(a+5.6,q,terrain(a,q)+103,1.5,i));shoals.forEach(([a,q],i)=>spin(a+5.6,q,89,1.5,i+3));
   glitter(b,cam,ripples??=openWater(cam,(a,q)=>terrain(a,q)+5.4,{count:260,near:260,far:4200,wide:.7,seed:5}),t,night,{power:v.storm?1.6:1.2});
