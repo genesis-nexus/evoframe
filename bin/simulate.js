@@ -87,7 +87,9 @@ async function main(){
     if(fallback.length)console.error('Used offline direction for '+fallback.length+' scenes ('+fallback[0].scene.reason+').');
   }
   if(asks){
-    console.error('Model calls: '+modelCache.misses+' new, '+modelCache.hits+' reused. About '+Math.round(modelCache.sent/4)+' input and '+Math.round(modelCache.received/4)+' output tokens.');
+    const c=modelCache,tokens=c.reported===c.calls&&c.calls?'The provider reported '+c.inputTokens+' input and '+c.outputTokens+' output tokens.':
+      'About '+Math.round(c.sent/4)+' input and '+Math.round(c.received/4)+' output tokens'+(c.reported?' (the provider reported '+c.inputTokens+' and '+c.outputTokens+' for '+c.reported+' of them)':'')+'.';
+    console.error('Model calls: '+c.calls+' new'+(c.rejected?' ('+c.rejected+' rejected)':'')+', '+c.hits+' reused. '+tokens);
     if(claudeUsage.calls)console.error('Claude Code reported '+claudeUsage.input+' input, '+claudeUsage.cached+' cached and '+claudeUsage.output+' output tokens'+(claudeUsage.cost?', listed at $'+claudeUsage.cost.toFixed(4)+' (a plan sign-in counts this against plan usage instead)':'')+'.');
     if(opt.cache!==undefined)atomic(opt.cache,{...modelCache.save(),format:MODEL_CACHE_VERSION,advice:[...memory].map(([k,v])=>[k,v.weights||v])});
   }
