@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { movieHTML } from '../bin/assistant.js';
-import { savedRunData, wallpaperHTML } from '../bin/wallpaper.js';
+import { in3D, savedRunData, wallpaper3D, wallpaperHTML } from '../bin/wallpaper.js';
 import { packs, parsePrompt, recipe, simulate } from '../src/engine.js';
 import { located } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
@@ -56,4 +56,17 @@ test('the wallpaper keeps one camera and draws at full sharpness',async()=>{
   const views=[1.2,5.5,11.8].map(t=>{const c=canvas();try{drawFrame(c,run,t,{steady:true,clock:t*4.5});}catch{}return JSON.stringify(c.calls.find(([k])=>k==='setTransform')?.[1]);});
   assert.ok(views[0]);
   assert.equal(new Set(views).size,1);
+});
+
+test('island, alpine valley and Glowwood runs play in 3D, and every other run in the canvas player',()=>{
+  const wild=recipe(simulate(located(parsePrompt(packs.wild.demo))),true);
+  assert.equal(in3D(wild),true);
+  assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.island.demo))),true)),true);
+  assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.alien.demo))),true)),true);
+  assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.office.demo))),true)),false);
+  assert.equal(in3D({...wild,lanes:[]}),false);
+  const page=wallpaper3D(wild,'<html><head></head><body data-mode="wallpaper"><!--EVOFRAME_REPLAY--></body></html>');
+  assert.equal(savedRunData(page).spec.world,'wild');
+  assert.match(page,/connect-src 'none'/);
+  assert.throws(()=>wallpaper3D(wild,'<html><body></body></html>'),/out of date/);
 });

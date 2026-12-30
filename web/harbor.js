@@ -18,8 +18,8 @@ const urban=(a,b)=>inland(a,b)>20&&hills(a,b)<4&&Math.hypot(a,b)<2300+300*noise(
 // turns an area into open green, and `mark` paints paths there.
 export function town(m,cam,c,leaf,{free=()=>false,low=()=>1e9,reach=1,near=210,park:green=()=>false,mark}={}){
   const pave=paving('#c2b9aa',{accent:'#a8775c'}),lawn=grass(c.grass),street=asphalt(streets(-34,8),{}),wild=soil(c,{tall:900,seed:5,mark,green}),cold=c.light.snow;
-  const floor=surface('street','#4a4e57',{bare:cold,paint(...p){const a=p[7],b=p[8];if(urban(a,b)&&!green(a,b)){street.paint(...p.slice(0,6),street,a,b);if(cold){const n=.35+.4*smooth(.4,.7,noise(a*.2,b*.2));S.r+=(.62-S.r)*n;S.g+=(.67-S.g)*n;S.b+=(.74-S.b)*n;}}else wild.paint(...p);}});floor.tone=wild.tone;
-  sheet(m,cam,terrain,floor,{near,wide:.92,cols:110});sheet(m,cam,()=>-9,water(c,(a,b)=>-9-terrain(a,b),{calm:.45}),{near,wide:.92,cols:96,skip:q=>q.every(p=>terrain(p[0],p[1])>-6)});
+  const floor=surface('street','#4a4e57',{bare:cold,land:true,paint(...p){const a=p[7],b=p[8];if(urban(a,b)&&!green(a,b)){street.paint(...p.slice(0,6),street,a,b);if(cold){const n=.35+.4*smooth(.4,.7,noise(a*.2,b*.2));S.r+=(.62-S.r)*n;S.g+=(.67-S.g)*n;S.b+=(.74-S.b)*n;}}else wild.paint(...p);}});floor.tone=wild.tone;
+  sheet(m,cam,terrain,floor,{near,wide:.92,cols:110,peaks:true});sheet(m,cam,()=>-9,water(c,(a,b)=>-9-terrain(a,b),{calm:.45}),{near,wide:.92,cols:96,skip:q=>q.every(p=>terrain(p[0],p[1])>-6)});
   const growth=(a,b)=>{const g=(x,y,r)=>Math.exp(-((a-x)**2+(b-y)**2)/(r*r));return 38+230*g(-760,-420,300)+190*g(-520,-900,240)+150*g(-1200,120,320)+60*g(-300,-300,260);};
   for(let i=-24;i<=8;i++)for(let j=-24;j<=8;j++){
     const a=i*98,b=j*98,far=cam.away(a,b)*reach,x=cam.x(a,b);if(!(far>60)||Math.abs(x)>760+30000/far||free(a,b))continue;

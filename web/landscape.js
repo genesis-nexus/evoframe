@@ -57,8 +57,8 @@ export function water(c,depth,{calm=1,tint,drain}={}){
   }});mat.even=true;return mat;
 }
 // A mesh that is fine near the eye and coarse far away. `skip` drops cells.
-export function sheet(m,cam,height,mat,{near=120,far=26000,cols=128,wide=.86,ratio=1.021,skip}={}){
-  const rows=[];for(let d=near,s=ratio;d<far;d*=s,s=d>5200?1.4:d>900?1+(ratio-1)*1.45:ratio)rows.push(d);rows.push(far);
+export function sheet(m,cam,height,mat,{near=120,far=26000,cols=128,wide=.86,ratio=1.021,step,skip}={}){
+  const rows=[];for(let d=near,s=ratio;d<far;d*=s,s=step?step(d):d>5200?1.4:d>900?1+(ratio-1)*1.45:ratio)rows.push(d);rows.push(far);
   const f=m.face(1,1,0,1),pts=rows.map(d=>Array.from({length:cols+1},(_,i)=>{const [a,b]=cam.floor((i/cols-.5)*2*(d*wide+46),d);return [a,b,height(a,b)];})),id=pts.map(r=>r.map(()=>-1));
   const at=(j,i)=>{if(id[j][i]<0){const [a,b,z]=pts[j][i],e=Math.max(1.2,rows[j]*.004),gx=(height(a+e,b)-height(a-e,b))/(2*e),gy=(height(a,b+e)-height(a,b-e))/(2*e),l=Math.hypot(gx,gy,1);id[j][i]=m.vertex([a,b,z],[-gx/l,-gy/l,1/l],a,b);}return id[j][i];};
   for(let j=1;j<rows.length;j++)for(let i=0;i<cols;i++){
@@ -68,8 +68,8 @@ export function sheet(m,cam,height,mat,{near=120,far=26000,cols=128,wide=.86,rat
 }
 // ---- Trees -----------------------------------------------------------------
 const coats=new Map(),coat=(kind,color,more)=>{const key=kind+color;if(!coats.has(key))coats.set(key,surface(kind,color,more));return coats.get(key);};
-const needle=color=>coat('needle',color,{paint(u,v,L,H,base,s,o,a,b,z){const n=noise(a*1.7+z,b*1.7),k=noise(a*.5+z*.6,b*.5);paintS(o.wall,.5+.62*n+.34*(k-.5));S.nu=(n-.5)*.9;S.nv=(noise(b*2.1,a*2.1+z)-.5)*.9;S.occ=.55+.45*Math.min(1,v/Math.max(1,H)*1.5);}});
-const canopy=color=>coat('canopy',color,{paint(u,v,L,H,base,s,o,a,b,z){const n=noise(a*1.5+z*1.1,b*1.5-z*.7),q=noise(a*3.4-z,b*3.4+z*2),k=noise(a*.28,b*.28+z*.2);paintS(o.wall,.44+.5*n+.36*q+.42*(k-.5));S.nu=(n-.5)*1.2+(q-.5)*.8;S.nv=(noise(b*1.7+z,a*1.7)-.5)*1.3;S.occ=.5+.3*n+.25*q;}});
+export const needle=color=>coat('needle',color,{paint(u,v,L,H,base,s,o,a,b,z){const n=noise(a*1.7+z,b*1.7),k=noise(a*.5+z*.6,b*.5);paintS(o.wall,.5+.62*n+.34*(k-.5));S.nu=(n-.5)*.9;S.nv=(noise(b*2.1,a*2.1+z)-.5)*.9;S.occ=.55+.45*Math.min(1,v/Math.max(1,H)*1.5);}});
+export const canopy=color=>coat('canopy',color,{paint(u,v,L,H,base,s,o,a,b,z){const n=noise(a*1.5+z*1.1,b*1.5-z*.7),q=noise(a*3.4-z,b*3.4+z*2),k=noise(a*.28,b*.28+z*.2);paintS(o.wall,.44+.5*n+.36*q+.42*(k-.5));S.nu=(n-.5)*1.2+(q-.5)*.8;S.nv=(noise(b*1.7+z,a*1.7)-.5)*1.3;S.occ=.5+.3*n+.25*q;}});
 // `lod` 0 is a full tree, 1 a simple one, 2 a shape for distant woods.
 export function pine(m,a,b,z,s,color,seed=1,lod=0){
   const mat=needle(color),tall=(24+chance(seed,3)*9)*s,tiers=lod===2?1:lod?4:7,sides=lod===2?6:lod?8:16;

@@ -1,4 +1,5 @@
 import { mix } from './district.js';
+import { carLength,carWidth,traffic } from './traffic.js';
 import { TAU } from './art.js';
 import { chance,noise,panorama,surface } from './architect.js';
 import { F,M,array,asphalt,bench,biodome,block,boat,bus,car,chimney,containers,crane,curb,dish,drum,foliage,grass,hoarding,lamppost,mast,materials,palm,paving,rotor,sail,sawtooth,silo,slab,terraces,van,vault,villa,yacht } from './blocks.js';
@@ -65,12 +66,12 @@ const districts={
 const additions=[(m,a,b,z)=>slab(m,a,b,z,13,15,52,F.clay),(m,a,b,z)=>terraces(m,a,b,z,15,74,F.smoke,null,F.azure),(m,a,b,z)=>drum(m,a,b,z,14,56,F.ivory,M.gold),(m,a,b,z)=>block(m,a,b,z,15,15,44,F.blush,{seed:31}),(m,a,b,z)=>sail(m,a,b,z,14,16,62,F.teal,M.gold),(m,a,b,z)=>block(m,a,b,z,15,15,36,F.brick,{seed:33,extras:'tank'})];
 const design=plan('sunport',(zones,k,season)=>{
   const d=draughtsman(),leaf=foliage[season],pave=paving('#d3c6ae',{accent:'#c08a63'}),lawn=grass(k.grass),street=asphalt(streets(-4,1,144,72),{width:11,tone:'#565a62',lampEvery:36}),light={...lightOf(k,cam),lamp:[.18,.1,.05],spill:[[.2,.09,.05],[.05,.16,.16],[.2,.12,.05]]};
-  const beach=surface('plain',k.sand),wild=soil(k,{tall:900,seed:3,mark(a,b,z,near,to){const s=inland(a,b);if(s<46&&z<9)to(beach.wall,smooth(46,34,s+(noise(a*.12,b*.12)-.5)*9));}}),floor=surface('street','#565a62',{bare:k.light.snow,paint(...p){const a=p[7],b=p[8];built(a,b)<0&&b<234?street.paint(...p.slice(0,6),street,a,b):wild.paint(...p);}});floor.tone=wild.tone;
+  const beach=surface('plain',k.sand),wild=soil(k,{tall:900,seed:3,mark(a,b,z,near,to){const s=inland(a,b);if(s<46&&z<9)to(beach.wall,smooth(46,34,s+(noise(a*.12,b*.12)-.5)*9));}}),floor=surface('street','#565a62',{bare:k.light.snow,land:true,paint(...p){const a=p[7],b=p[8];built(a,b)<0&&b<234?street.paint(...p.slice(0,6),street,a,b):wild.paint(...p);}});floor.tone=wild.tone;
   const soft=['park','housing','clinic','lab'],front=[],rear=[];
   for(let i=-3;i<=2;i++)for(let j=-3;j<=1;j++)if(Math.abs(i)>1||Math.abs(j)>1){const a=i*PITCH,b=j*PITCH,far=cam.away(a,b);if(far<235||Math.abs(cam.x(a,b))>820)continue;(i>=-1&&j>=-1?front:rear).push([a,b,far,Math.floor(hash(i+5,j+9)*900),i>1?22:j===1&&i<-1?74:[34,52,28,60][Math.floor(hash(j+3,i+4)*4)],hash(i,j)<.22]);}
   const garden=(m,a,b,seed,n=16,far=0)=>{for(let q=0;q<n;q++){const x=a+(hash(q,seed)-.5)*104,y=b+(hash(seed,q)-.5)*104;q%3===0&&k.palms?palm(m,x,y,1.3,1.05+hash(q,1)*.3,q+seed):broadleaf(m,x,y,1.3,.62+hash(q,3)*.3,leaf[q%3],q+seed,far>620?1:0);}};
   const ground=draughtsman().put([-9000,-9000,236,236],m=>{
-    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:128});sheet(m,cam,()=>-5.4,water(k,(a,b)=>-5.4-terrain(a,b),{calm:.5}),{near:210,wide:.92,cols:120,skip:q=>q.every(p=>terrain(p[0],p[1])>-3.4)});
+    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:128,peaks:true});sheet(m,cam,()=>-5.4,water(k,(a,b)=>-5.4-terrain(a,b),{calm:.5}),{near:210,wide:.92,cols:120,skip:q=>q.every(p=>terrain(p[0],p[1])>-3.4)});
     for(const [a,b,far,seed,tall,park] of rear){quarter(m,a,b,tall,seed,{far,half:60,park,pave:park?lawn:pave,walls:sunny,roofs:tops});if(park)garden(m,a,b,seed,22,far);}
     // Villas climb the hills, and turbines and solar fields use the open slopes.
     let homes=0;for(let i=0;i<2600&&homes<150;i++){const q=760*(2500/760)**chance(i,61),[a,b]=cam.floor((chance(61,i)-.5)*2*(q*.76+20),q),z=terrain(a,b);if(inland(a,b)<60||built(a,b)<30||z<6||z>170||fbm(a*.006,b*.006+3)<.45)continue;const w=9+chance(i,2)*6;m.prism([[a-w-2,b-w-2],[a+w+2,b-w-2],[a+w+2,b+w+2],[a-w-2,b+w+2]],z-14,z+1,M.white);villa(m,a,b,z+1,w,w*.8,12+chance(2,i)*9,warmth[i%4],i);homes++;}
@@ -105,12 +106,14 @@ const design=plan('sunport',(zones,k,season)=>{
 const sunny=[F.cream,white,F.blush,F.sand,F.ivory,white],tops=[M.white,M.terracotta,M.gravel,M.lawn],planks=surface('plain','#b98f62',{grain:.35}),gay=['#e8503f','#f3ead6','#f2b632','#2f9a94','#e88aa0'].map(q=>surface('plain',q));
 const mills=[[-420,-900],[-180,-980],[80,-900],[330,-820],[-760,-760],[560,-560]],shoals=[[-900,260],[-1180,120],[-1460,-60],[-1500,420],[-1900,150]];
 const models={white:car('#eef0ef'),sun:car('#f2b632'),coral:car('#e8694a'),sea:car('#4fa9a6'),sand:car('#d8c39a'),van:van('#f3efe6'),bus:bus('#2f9a94'),yacht:yacht(),coral2:yacht('#f3a27d'),ferry:boat('#f6f3ea','#e07a4a'),crane:crane('#e2a52c')};
-const roads=[[72,5.4,1],[72,-5.4,-1],[216,5.4,1],[216,-5.4,-1]].map(([q,o,dir])=>{const p=q+o,l=[[-p,-p],[p,-p],[p,p],[-p,p]];return route(dir>0?l:l.reverse(),dir>0?13:7);}).concat([[[77,-66],[210,-66],[210,66],[77,66]],[[-66,77],[66,77],[66,210],[-66,210]]].map(p=>route(p,8)));
+const roads=[[72,5.4,1],[72,-5.4,-1],[216,5.4,1],[216,-5.4,-1]].map(([q,o,dir])=>{const p=q+o,l=[[-p,-p],[p,-p],[p,p],[-p,p]];return route(dir>0?l:l.reverse(),dir>0?13:7);}).concat([[[77,-66],[210,-66],[210,66],[77,66]],[[-66,77],[66,77],[66,210],[-66,210]]].map(p=>route(p.reverse(),8)));
 let ripples=null;
 export function sunport(b,v,w,h){
   const {t,state,night,run,pal}=v,{oval,glow,line,ctx}=b,zones=run.spec.design.zones;
   const supplied=state.stock>28&&!v.dry,power=supplied?1:.14,health=clamp(state.health/100,0,1);
   const k=climateOf(pal,v.env),season=k.light.snow?'bare':k.leafy||(pal.autumn?'autumn':k.name==='blossom'?'blossom':k.oria?'night':'green'),city=raise(b,v,'city|'+k.key+'|'+zones.join(),design(zones,k,season));
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,k,cam,night,()=>firmament(b,v,cam,k,night));
   const {show,sunAt,...scene}=compose(b,v,city,{night,power,growth:o=>clamp(state.structures-o.grow+1,0,1),
     keep:o=>o.until?clamp((o.until-.5-state.structures)*4,0,1):o.when<0?1:clamp((health*1.1-o.when*.8)*8,0,1),
@@ -130,8 +133,10 @@ export function sunport(b,v,w,h){
   for(let i=0;i<14;i++){const p=[40,-120][i%2],side=i%4<2?1:-1,q=303+Math.floor(i/4)*22;if(q>372)continue;actors.thing(['yacht','coral2','ferry'][i%3],models[['yacht','coral2','ferry'][i%3]],p+side*13,q,{angle:side>0?Math.PI:0,turns:16,z:-5.4,lift:sway(i),r:3,size:.92,shade:11});}
   for(let i=0;i<8;i++){const n=['yacht','ferry','coral2'][i%3],f=t*(.02+.008*(i%4))+i*2.2,a=[-420,-640,-900,-240,-1300,60,-1900,-1100][i]+Math.sin(f)*120,q=shoreAt(a)+[110,190,300,150,420,170,640,120][i],dir=Math.cos(f)>0?0:Math.PI;if(inland(a,q)>-34||cam.away(a,q)<230)continue;show(a,q,()=>{for(let j=1;j<9;j++){const [X,Y]=place(city,a-(dir?-1:1)*j*6,q,-5.4),z=actors.zoom(a,q);oval(X,Y,(4+j*1.6)*z,(.8+j*.3)*z,alpha('#eafcff',.26*(1-j/9)*(1-night*.6)));}},{r:5,z:-5.4});actors.thing(n,models[n],a,q,{angle:dir,z:-5.4,lift:sway(i),r:6,size:1.5});}
   const kinds=['white','sun','coral','sea','van','sand','white','bus'],count=city.light.flood?0:clamp(Math.round(22*state.people/v.start),0,44);
+  // Cars keep their distance: they queue behind slower ones and give way where roads meet.
+  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),kind=kinds[(i*3+n)%8];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(13+i%3*3)*(v.storm?.6:1),len:carLength(kind),width:carWidth(kind)};}),moving=traffic('sunport|'+count+'|'+!!v.storm,fleet,t);
   for(let i=0;i<count;i++){
-    const path=roads[i%6],n=Math.floor(i/6),per=Math.ceil(count/6),[a,q,dir]=path(path.total*(n/per+hash(i,4)*.6/per)+t*(13+i%3*3)*(v.storm?.6:1)),kind=kinds[(i*3+n)%8];if(cam.away(a,q)<215)continue;
+    const {a,b:q,heading:dir}=moving[i],kind=fleet[i].kind;if(cam.away(a,q)<215)continue;
     actors.thing(kind,models[kind],a,q,{angle:dir,turns:48,z:0,shade:9,r:3});if(night>.3){const A=a+Math.cos(dir)*13,B=q+Math.sin(dir)*13,z=actors.zoom(A,B),[X,Z]=place(city,A,B);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';glow(X,Z,13*z,5*z,alpha('#ffdf9a',.3*night));ctx.restore();},{r:2.9});}
   }
   // Pedestrians follow the sidewalks and paths.

@@ -163,9 +163,10 @@ export function dystopia(b,v,w,h){
   const blaze=(a,q,s)=>show(a,q,()=>{const z=zoomAt(q)*s,[x,y]=place(city,a,q,terrain(a,q));ctx.save();ctx.globalCompositeOperation='lighter';glow(x,y-7*z,(46+3*Math.sin(t*9+a))*z,24*z,alpha('#ff7a24',.3+.2*dark));ctx.restore();drawProp(b,prop(b,'lens-barrel',models.barrel,0,1,{cam:side,size:z,light:near}),x,y,{night:dark,size:z,sun:.5});for(let k=0;k<5;k++){const H=(9+Math.sin(t*9+k*2+a)*3.4)*z,o=(k-2)*1.1*z,X=x+Math.sin(t*7+k)*1.6*z;poly([[x+o-1.8*z,y-6*z],[x+o-1.2*z,y-6*z-H*.5],[X+o*.4,y-6*z-H],[x+o+1.4*z,y-6*z-H*.45],[x+o+1.8*z,y-6*z]],['#ff5a1a','#ff8d2b','#ffd36a','#ffb53a','#ff6a1f'][k]);}
     for(let k=0;k<7;k++){const f=(k/7+t*.3)%1;oval(x+Math.sin(t*2+k*3)*6*z*f,y-(8+f*46)*z,.35*z,.35*z,alpha('#ffb45a',1-f));}});
   fires.forEach(f=>blaze(...f));
-  // Hover traffic follows the avenue. Haulers bring supplies.
+  // Hover traffic follows the avenue in lanes and levels; two that share both fly half the
+  // avenue apart, so none passes through another. Haulers bring supplies.
   if(!v.dry)for(let i=0;i<Math.round(5+17*power);i++){
-    const out=i%2,s=(hash(i,3)*1150+t*(46+i%4*9))%1150,q=out?430-s:-720+s,a=(out?18:-18)+(i%3-1)*9,z=58+(i%4)*17+Math.sin(t*.7+i)*2,[x,y]=place(city,a,q,z),k=zoomAt(q),far=Math.exp(-Math.max(0,EYE[1]-q-300)/1100);
+    const out=i%2,s=((hash(i%12,3)+Math.floor(i/12)*.5)*1150+t*(46+i%4*9))%1150,q=out?430-s:-720+s,a=(out?18:-18)+(i%3-1)*9,z=58+(i%4)*17+Math.sin(t*.7+i)*2,[x,y]=place(city,a,q,z),k=zoomAt(q),far=Math.exp(-Math.max(0,EYE[1]-q-300)/1100);
     show(a,q,()=>{const X=x-(out?1:-1)*0,c=out?'#ff4238':'#dff2ff';if(k>.75)drawProp(b,prop(b,'lens-hover',models.hover,out?-Math.PI/2:Math.PI/2,8,{cam:side,size:k,light:near}),X,y,{night:dark,size:k,fade:Math.min(1,far*1.4),sun:.5});ctx.save();ctx.globalCompositeOperation='lighter';for(const e of [-1.5,1.5])glow(X+e*k,y-k,5.4*k+.8,3.4*k+.8,alpha(c,(.45+.5*dark)*far));ctx.restore();},{z});
   }
   for(let i=0;i<4;i++){const out=i%2,s=(hash(i,9)*760+t*9*(.3+.7*power))%760,q=out?470-s:-290+s,a=out?11:-10,k=zoomAt(q),[x,y]=place(city,a,q,terrain(a,q));show(a,q,()=>drawProp(b,prop(b,'lens-hauler',models.hauler,out?-Math.PI/2:Math.PI/2,8,{cam:side,size:k,light:near}),x,y,{night:dark,size:k,sun:.35}));}

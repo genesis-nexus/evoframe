@@ -1,4 +1,5 @@
 import { chance,level,noise,panorama,rgb,small,surface } from './architect.js';
+import { herd } from './traffic.js';
 import { climateOf,lightOf } from './climate.js';
 import { bloom,compose,draughtsman,drawProp,place,plan,prop,raise } from './cityscape.js';
 import { blob,boulder,broadleaf,fbm,glitter,globe,heavens,openWater,peaks,pine,sheet,smooth,soil,water,woods } from './landscape.js';
@@ -15,10 +16,32 @@ const lake=(a,b)=>Math.hypot((a+70+34*Math.sin(b*.012))/(238+44*Math.sin(b*.02+1
 const riverAt=b=>-176-78*Math.sin((b-30)*.0085)-(b-30)*.42;
 const river=(a,b)=>b<-10?9:(Math.abs(a-riverAt(b))-(17+(b>300?6:0)))/46;
 export function terrain(a,b){
-  const wet=Math.min(lake(a,b),river(a,b)),rise=smooth(250,900,Math.abs(a+20)-Math.max(0,-b)*.06),back=smooth(-260,-760,b),hills=rise*(74+90*fbm(a*.004+4,b*.004))+back*(30+80*fbm(a*.003,b*.003+7));
-  const roll=4.5+11*fbm(a*.009+2,b*.009)+noise(a*.05,b*.05)*1.6,shore=smooth(-.02,.36,wet);
+  const lk=lake(a,b),rv=river(a,b),wet=Math.min(lk,rv),rise=smooth(250,900,Math.abs(a+20)-Math.max(0,-b)*.06),back=smooth(-260,-760,b),hills=rise*(74+90*fbm(a*.004+4,b*.004))+back*(30+80*fbm(a*.003,b*.003+7));
+  const roll=4.5+11*fbm(a*.009+2,b*.009)+noise(a*.05,b*.05)*1.6,shore=Math.min(smooth(-.02,.36,lk),smooth(-.02,.85,rv));
+  // The river's banks slope gently for about 40 units, so they never stand as a wall.
   return (wet<0?Math.max(-9,wet*26):0)+shore*(roll+hills)+summits(a,b);
 }
+// Boulders along the lake and the river. The 3D view keeps its foxes off them.
+let rocks=null;
+function stones(){
+  if(rocks)return rocks;rocks=[];
+  for(let i=0;i<150;i++){const a=(chance(i,2)-.5)*900,b=-300+chance(2,i)*820,w=Math.min(lake(a,b),river(a,b));if(w>.24||w<-.05)continue;rocks.push({a,b,r:1.4+chance(i,7)**2*7,i});}
+  return rocks;
+}
+// Where the trees near the eye stand, and the new growth and forage on the meadow. The
+// scene draws them there, and the herd keeps its walks clear of them.
+let standing=null;
+function loners(){
+  if(standing)return standing;standing=[];
+  for(let i=0;i<760&&standing.length<150;i++){
+    const q=190*(700/190)**chance(i,41),[a,b]=cam.floor((chance(41,i)-.5)*2*(q*.74+20),q);if(!free(a,b,.14)||meadow(a,b)>.12||q<205&&Math.abs(a)<92)continue;if(fbm(a*.01+8,b*.01)<.36+.1*chance(i,3))continue;
+    standing.push({a,b,s:1.05+chance(i,9)*.6,i,n:standing.length});
+  }
+  return standing;
+}
+const GROWTH=[[330,80],[392,190],[300,330],[120,96],[196,60],[428,300],[70,392],[368,410],[250,30]];
+const FORAGE=Array.from({length:26},(_,i)=>[56+chance(i,51)*380,44+chance(51,i)*390]);
+const clearOf=(a,b,room)=>loners().every(t=>Math.hypot(a-t.a,b-t.b)>7*t.s+room)&&GROWTH.every(([x,y])=>Math.hypot(a-x,b-y)>15+room)&&FORAGE.every(([x,y])=>Math.hypot(a-x,b-y)>9+room);
 const meadow=(a,b)=>smooth(24,70,a)*smooth(470,400,a)*smooth(20,70,b)*smooth(470,400,b);
 const free=(a,b,q=0)=>Math.min(lake(a,b),river(a,b))>.1+q;
 // A deer in one of 16 poses of a walk, or standing (phase null). In the walk each leg
@@ -52,7 +75,7 @@ const STRIDE=7.4,PACE=4.4,loops=new Map();
 function roam(i,home,spread){
   if(!loops.has(i)){
     // Small loops spread around the herd's home, so that deer rarely walk through each other.
-    const q=i*2.4,ok=(a,b)=>a>40&&a<452&&b>34&&b<462&&free(a,b,.12);
+    const q=i*2.4,ok=(a,b)=>a>40&&a<452&&b>34&&b<462&&free(a,b,.12)&&clearOf(a,b,11);
     let cx=home[0]+Math.cos(q)*spread,cy=home[1]+Math.sin(q)*spread*.8;
     for(let k=0;k<12&&!ok(cx,cy);k++){cx+=(home[0]-cx)*.25;cy+=(home[1]-cy)*.25;}
     let r=11+hash(i,12)*15;const safe=r=>Array.from({length:28},(_,k)=>k/28*TAU).every(q=>ok(cx+Math.cos(q)*r,cy+Math.sin(q)*r*.8));
@@ -61,7 +84,7 @@ function roam(i,home,spread){
   }
   return loops.get(i);
 }
-function herdAt(i,home,spread,t){
+export function herdAt(i,home,spread,t){
   const L=roam(i,home,spread),walk=L.period*L.walk,clock=t+L.offset,lap=Math.floor(clock/L.period),u=clock-lap*L.period;
   // Each walk eases in and out, and covers PACE × walk.
   const x=Math.min(u/walk,1),gone=PACE*walk*(lap+x-Math.sin(x*TAU)/TAU),moving=u<walk;
@@ -72,18 +95,15 @@ function herdAt(i,home,spread,t){
 const design=plan('wilds',(c)=>{
   const d=draughtsman(),light={...lightOf(c,cam,9.6),lamp:[0,0,0],spill:[[0,0,0],[0,0,0],[0,0,0]]};
   const ground=draughtsman().put([-9000,-9000,9000,700],m=>{
-    sheet(m,cam,terrain,soil(c,{tall:420,seed:2,mark(a,b,z,near,to){const g=meadow(a,b);if(g>0&&near>.1&&!c.barren){const k=noise(a*.18,b*.5);if(k>.62)to(rgb(c.meadow),g*.5);}}}),{wide:.92,cols:136});
+    sheet(m,cam,terrain,soil(c,{tall:420,seed:2,mark(a,b,z,near,to){const g=meadow(a,b);if(g>0&&near>.1&&!c.barren){const k=noise(a*.18,b*.5);if(k>.62)to(rgb(c.meadow),g*.5);}}}),{wide:.92,cols:136,peaks:true});
     sheet(m,cam,()=>0,water(c,(a,b)=>-terrain(a,b),{calm:.9,drain:7.4}),{wide:.92,cols:110,far:1400,skip:q=>q.every(p=>terrain(p[0],p[1])>1.6)});
     // Woods climb the slopes, and stones line the shore.
     woods(m,cam,c,terrain,(a,b,q)=>{if(!free(a,b,.12)||q<640)return 0;const z=terrain(a,b);return z>270?0:smooth(.36,.5,fbm(a*.007+8,b*.007))*(z>190?.55:1)*.97+.05;},{count:3600,seed:4,near:640,far:2100,size:1.25,mixed:c.palms?.6:.24});
-    for(let i=0;i<150;i++){const a=(chance(i,2)-.5)*900,b=-300+chance(2,i)*820,w=Math.min(lake(a,b),river(a,b));if(w>.24||w<-.05)continue;boulder(m,a,b,terrain(a,b),1.4+chance(i,7)**2*7,c.rock,i);}
+    for(const {a,b,r,i} of stones())boulder(m,a,b,terrain(a,b),r,c.rock,i);
   });
   const tree=(a,b,s,i,when)=>d.put([a-6*s,b-6*s,a+6*s,b+6*s],m=>(chance(i,31)<(c.palms?.5:.24)?broadleaf(m,a,b,terrain(a,b)-.6,s*1.05,c.leaves[i%3],i):pine(m,a,b,terrain(a,b)-.6,s,c.needles[i%3],i,0)),when===undefined?{tree:true}:{soft:true,when,tall:0,tree:true});
   // Trees near the eye stand alone, so that the herd can walk between them.
-  let n=0;for(let i=0;i<760&&n<150;i++){
-    const q=190*(700/190)**chance(i,41),[a,b]=cam.floor((chance(41,i)-.5)*2*(q*.74+20),q);if(!free(a,b,.14)||meadow(a,b)>.12||q<205&&Math.abs(a)<92)continue;if(fbm(a*.01+8,b*.01)<.36+.1*chance(i,3))continue;
-    tree(a,b,1.05+chance(i,9)*.6,i,n%3?undefined:.12+(n%11)*.075);n++;
-  }
+  for(const {a,b,s,i,n} of loners())tree(a,b,s,i,n%3?undefined:.12+(n%11)*.075);
   // New growth and forage spread over the meadow.
   for(let i=0;i<9;i++){const a=[330,392,300,120,196,428,70,368,250][i],b=[80,190,330,96,60,300,392,410,30][i];d.put([a-14,b-14,a+14,b+14],m=>{for(let k=0;k<4;k++)pine(m,a+Math.cos(k*1.7+i)*9,b+Math.sin(k*1.7+i)*9,terrain(a,b)-.5,.42+chance(i,k)*.22,c.needles[k%3],i*5+k,0);},{soft:true,from:i+1,tall:0});}
   for(let i=0;i<26;i++){const a=56+chance(i,51)*380,b=44+chance(51,i)*390;d.put([a-7,b-7,a+7,b+7],m=>{for(let k=0;k<6;k++){const x=a+(chance(i,k+3)-.5)*13,y=b+(chance(k+3,i)-.5)*13,z=terrain(x,y);blob(m,x,y,z+.8,1.6+chance(k,i)*1.4,1.6,1.3+chance(i+1,k),surface('leaf',c.leaves[(i+k)%3]),[5,8],.2,i+k);if(!c.light.snow)for(let q=0;q<3;q++)m.turned(x+(chance(q,k)-.5)*5,y+(chance(k,q+i)-.5)*5,terrain(x,y),[[.12,0],[.12,2.2],[.75,2.4],[0,3]],flower[(i+q)%4],{sides:6});}},{soft:true,when:.08+i*.034,feed:true,tall:0});}
@@ -96,7 +116,7 @@ export function wilds(b,v,w,h){
   const {t,state,night,storm}=v,{glow,line,ctx}=b,c=climateOf(v.pal,v.env);
   const city=raise(b,v,'wild|'+c.key,design(c)),feed=clamp(state.stock/100,0,1),life=clamp(state.health/100,0,1),props=city.props??=shine(city.light);
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
-  city.floorAt=terrain;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
+  city.floorAt=city.heightAt=terrain;city.stones=stones;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
   scene.ground();
   glitter(b,cam,ripples??=openWater(cam,terrain,{count:170,near:260,far:1000,wide:.5}),t,night);
   // The outflow keeps moving: small soft highlights drift downstream and catch the light
@@ -104,8 +124,10 @@ export function wilds(b,v,w,h){
   if(!c.light.snow){ctx.save();ctx.globalCompositeOperation='lighter';for(let i=0;i<120;i++){const q=(hash(i,9)+t*(.016+.006*hash(i,4)))%1,y=30+q*430,a=riverAt(y)+(hash(i,3)-.5)*26,[X,Y]=place(city,a,y,0),k=zoomAt(y),sheen=Math.max(0,Math.sin(t*(1.1+hash(i,5))+i*2.3));if(Math.abs(X)<w+20&&sheen>.15)glow(X,Y,(2.2+3*hash(i,6))*k,.55*k,alpha('#eafcff',.16*sheen*Math.sin(q*Math.PI)*(1-night*.6)));}ctx.restore();}
   // The herd. Some graze, some wander, and all of them face the way they go.
   const count=clamp(Math.ceil(state.people/v.start*15),state.people>0?1:0,52);
+  // Each deer keeps its own room: one that comes close steps aside, then goes back to its walk.
+  const walks=herd('wild|'+count,count,(i,time)=>herdAt(i,[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],26+Math.floor(i/5)*17,time),t,{room:9});
   for(let i=0;i<count;i++){
-    const home=[[150,250],[270,190],[330,330],[196,380],[110,140]][i%5],spread=26+Math.floor(i/5)*17,{a,b:y,angle,phase,stride,graze}=herdAt(i,home,spread,t);
+    const {a,b:y,angle,phase,stride,graze}=walks[i];
     if(terrain(a,y)<(city.light.flood?.z??-99))continue;
     const stag=i%6===1,z=zoomAt(y),[X,Y]=place(city,a,y,terrain(a,y)),size=z*(.86+hash(i,8)*.26)*(i%7===4?.68:1);
     // Off the sides of the view, judged from the floor point.

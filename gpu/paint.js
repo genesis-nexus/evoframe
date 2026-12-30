@@ -21,11 +21,12 @@ export class Painter{
   // Snow lies on what faces the sky, as the canvas bakes it (web/architect.js).
   settle(mat,nz,a,b){const snow=this.snow;if(!snow||nz<=.6||S.glass||mat.kind==='water'||mat.kind==='glow'||mat.bare)return;const e=Math.min(1,(nz-.6)*5)*(.7+.3*value(a*.2,b*.2));S.r+=(snow[0]-S.r)*e;S.g+=(snow[1]-S.g)*e;S.b+=(snow[2]-S.b)*e;}
   // Adds a model. `corners` paints every surface at its corners, as for ground and woods.
-  // `sort` may name a group for each material, to give it its own mesh.
+  // `sort` may name a group for each material, to give it its own mesh. It is also given the
+  // triangle and the model, to split one material between groups.
   add(m,{corners=false,sort=()=>'',name='',detail=1}={}){
     const {P,N,T,I,M,F,faces}=m,buckets=new Map();
     for(let t=0;t<M.length;t++){
-      const mat=M[t],group=sort(mat);if(group===null)continue;
+      const mat=M[t],group=sort(mat,t,m);if(group===null)continue;
       const kind=LEAVES.has(mat.kind)?'leaf':(typeof corners==='function'?corners(mat):corners)||OPEN.has(mat.kind)?'corner':'atlas',key=kind+'|'+group+'|'+(mat.two?2:1);
       if(!buckets.has(key))buckets.set(key,{kind,group,two:!!mat.two,name,P:[],N:[],C:[],E:[],U:[],I:[],seen:new Map()});
       const g=buckets.get(key),f=F[t];let face=null;

@@ -24,7 +24,7 @@ export function depth(under,{ready=()=>{}}={}){
   return {
     get backend(){return state==='ready'?view.backend:null;},
     get shown(){return shown;},
-    get fresh(){return fresh>0;},
+    get fresh(){return fresh>0||!!view?.busy;},
     // A still of what is on the screen, for the world map. The picture of a graphics card
     // canvas only lasts until the frame is shown, so it is drawn again and copied at once.
     picture(){

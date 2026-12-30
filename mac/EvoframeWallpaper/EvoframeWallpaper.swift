@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     /// Reads the run from a Replay.json or a saved Watch.html and checks that it is JSON.
-    private func runPayload(_ url: URL) throws -> (json: String, title: String) {
+    private func runPayload(_ url: URL) throws -> (json: String, title: String, deep: Bool) {
         let text = try String(contentsOf: url, encoding: .utf8)
         var json = text
         if let open = text.range(of: savedOpen),
@@ -84,21 +84,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
               object["spec"] != nil || object["format"] != nil else {
             throw Failure("This file is not an Evoframe run.")
         }
-        let title = (object["spec"] as? [String: Any])?["title"] as? String ?? url.deletingPathExtension().lastPathComponent
+        let spec = object["spec"] as? [String: Any]
+        let title = spec?["title"] as? String ?? url.deletingPathExtension().lastPathComponent
+        // The 3D wallpaper draws single runs of the island, the alpine valley and Glowwood so far.
+        let deep = object["lanes"] == nil && ["island", "wild", "alien"].contains(spec?["world"] as? String ?? "")
         // Keep the run inert inside its script element, as the saved movies do.
-        return (json.replacingOccurrences(of: "<", with: "\\u003c"), title)
+        return (json.replacingOccurrences(of: "<", with: "\\u003c"), title, deep)
     }
 
     private func buildPage() throws -> URL {
-        guard let template = Bundle.main.url(forResource: "wallpaper", withExtension: "html") else {
+        // The 3D wallpaper where it was built and can draw the run, else the canvas player.
+        let run = try chosenRun.map(runPayload)
+        let deep = Bundle.main.url(forResource: "wallpaper-3d", withExtension: "html")
+        let flat = Bundle.main.url(forResource: "wallpaper", withExtension: "html")
+        guard let template = (run?.deep ?? true) ? (deep ?? flat) : flat else {
             throw Failure("The app is missing its player. Build it again with mac/build.sh.")
         }
         var html = try String(contentsOf: template, encoding: .utf8)
         guard let slot = html.range(of: marker) else {
             throw Failure("The bundled player is out of date. Build the app again with mac/build.sh.")
         }
-        if let run = chosenRun {
-            html.replaceSubrange(slot, with: savedOpen + (try runPayload(run)).json + "</script>")
+        if let run {
+            html.replaceSubrange(slot, with: savedOpen + run.json + "</script>")
         }
         // The page may not reach the network, as with a saved movie.
         if let head = html.range(of: "<head>") {
@@ -182,13 +189,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let name = chosenRun.flatMap { try? runPayload($0).title } ?? "Built-in island"
+        let builtIn = Bundle.main.url(forResource: "wallpaper-3d", withExtension: "html") == nil ? "Built-in island" : "Built-in alpine valley"
+        let name = chosenRun.flatMap { try? runPayload($0).title } ?? builtIn
         let heading = NSMenuItem(title: "Playing: " + name, action: nil, keyEquivalent: "")
         heading.isEnabled = false
         menu.addItem(heading)
         menu.addItem(.separator())
         menu.addItem(item("Choose a Run…", #selector(chooseRun), key: "o"))
-        if chosenRun != nil { menu.addItem(item("Use the Built-in Island", #selector(useBuiltIn))) }
+        if chosenRun != nil { menu.addItem(item("Use the " + builtIn, #selector(useBuiltIn))) }
         menu.addItem(.separator())
         menu.addItem(item("Pause", #selector(togglePause), on: defaults.bool(forKey: "paused")))
         menu.addItem(item("Show Captions", #selector(toggleCaptions), on: defaults.bool(forKey: "captions")))

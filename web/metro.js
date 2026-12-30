@@ -1,4 +1,5 @@
 import { mix } from './district.js';
+import { carLength,carWidth,traffic } from './traffic.js';
 import { S,noise,panorama,surface } from './architect.js';
 import { F,M,asphalt,awnings,bench,beacon,blade,block,boat,bus,campanile,car,coach,crane,curb,earth,drum,foliage,grass,hall,hoarding,lamppost,market,materials,paving,pier,rect,sail,slab,terraces,van,viaduct,yacht,ziggurat } from './blocks.js';
 import { graft } from './ruins.js';
@@ -26,7 +27,7 @@ const terrain=(a,b)=>{const s=inland(a,b);return hills(a,b)+(s<0?Math.max(-16,s*
 const urban=(a,b)=>inland(a,b)>(b<-300?20:0)&&hills(a,b)<4&&(a+b)*.7071>-2350+300*noise(a*.003,b*.003);
 const design=plan('metro',(k,season)=>{
   const d=draughtsman(),trees=[],leaf=foliage[season],pave=paving('#c2b9aa',{accent:'#a8775c'}),stone=paving('#a9a7a4',{size:5,seed:4}),dirt=earth(k.barren?k.soil:'#9a7d5c'),lawn=grass(k.grass);
-  const street=asphalt(streets(-34,6),{scramble:39}),wild=soil(k,{tall:900,seed:5}),floor=surface('street','#4a4e57',{bare:k.light.snow,paint(...p){const a=p[7],b=p[8];if(urban(a,b)){street.paint(...p.slice(0,6),street,a,b);if(k.light.snow){const n=.35+.4*smooth(.4,.7,noise(a*.2,b*.2));S.r+=(.62-S.r)*n;S.g+=(.67-S.g)*n;S.b+=(.74-S.b)*n;}}else wild.paint(...p);}});floor.tone=wild.tone;
+  const street=asphalt(streets(-34,6),{scramble:39}),wild=soil(k,{tall:900,seed:5}),floor=surface('street','#4a4e57',{bare:k.light.snow,land:true,paint(...p){const a=p[7],b=p[8];if(urban(a,b)){street.paint(...p.slice(0,6),street,a,b);if(k.light.snow){const n=.35+.4*smooth(.4,.7,noise(a*.2,b*.2));S.r+=(.62-S.r)*n;S.g+=(.67-S.g)*n;S.b+=(.74-S.b)*n;}}else wild.paint(...p);}});floor.tone=wild.tone;
   const light={...lightOf(k,cam),lamp:[.2,.115,.055],spill:[[.34,.08,.2],[.06,.2,.32],[.34,.2,.07]]};
   // How high the city grows at a floor point. The old center and a second one rise most.
   const growth=(a,b)=>{const g=(x,y,r)=>Math.exp(-((a-x)**2+(b-y)**2)/(r*r));return 34+250*g(-520,-250,240)+210*g(-300,-620,190)+190*g(-760,120,250)+150*g(-1150,-620,330)+40*g(-300,200,260);};
@@ -36,7 +37,7 @@ const design=plan('metro',(k,season)=>{
     const seed=Math.floor(hash(i,j)*9000);(i>=0&&j>=0?front:rear).push([a,b,far,seed,Math.min(330,growth(a,b)*(.62+.72*hash(seed,2))),hash(j,i)<.07,(i+j)%3?pave:stone]);
   }
   const ground=draughtsman().put([-9000,-9000,EDGE,EDGE],m=>{
-    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:120});sheet(m,cam,()=>-9,water(k,(a,b)=>-9-terrain(a,b),{calm:.45,tint:k.name==='summer'||k.name==='spring'||k.name==='blossom'||k.name==='autumn'?['#0d4a68','#2f8fa4']:undefined}),{near:210,wide:.92,cols:110,skip:q=>q.every(p=>terrain(p[0],p[1])>-6)});
+    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:120,peaks:true});sheet(m,cam,()=>-9,water(k,(a,b)=>-9-terrain(a,b),{calm:.45,tint:k.name==='summer'||k.name==='spring'||k.name==='blossom'||k.name==='autumn'?['#0d4a68','#2f8fa4']:undefined}),{near:210,wide:.92,cols:110,skip:q=>q.every(p=>terrain(p[0],p[1])>-6)});
     for(let i=0;i<5;i++)for(let j=0;j<5;j++)if(i!==2||j!==2)curb(m,c(i),c(j),38.6,38.6,i===3&&j===3||i===4&&j===4?lawn:i===1&&j===4||i===3&&j===4?dirt:(i+j)%3?pave:stone);
     for(const [a,b,far,seed,tall,park,top] of rear){
       quarter(m,a,b,tall,seed,{far,park,pave:park?lawn:top});
@@ -121,6 +122,8 @@ export function metro(b,v,w,h){
   const {t,state,night,storm}=v,{glow,rect:fill,ctx}=b,pal=v.pal,k=climateOf(pal,v.env);
   const transit=clamp(state.stock/100,0,1),calm=clamp(state.health/100,0,1),power=v.dry?.12:1;
   const season=k.light.snow?'bare':k.leafy||(pal.autumn?'autumn':k.name==='blossom'?'blossom':k.oria?'night':'green'),city=raise(b,v,'metro|'+k.key,design(k,season));
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,k,cam,night,()=>firmament(b,v,cam,k,night));
   const life={night,power:power*(.82+.18*calm),keep:o=>o.until?clamp((o.until-.7-state.structures)*4,0,1):o.from?clamp((state.structures-o.from+.7)*4,0,1):o.when<0?1:clamp((calm*1.05-o.when)*9,0,1),growth:o=>clamp(state.structures-o.grow+1,0,1),
     after:(o,k)=>{if(o.grow&&k<1){const a=o.area[2]-5,q=o.area[1]+5,[x,y]=place(city,a,q,1.3+o.tall*k*.62);actors.print('crane',models.crane,x,y,actors.zoom(a,q),{angle:Math.sin(t*.14+o.grow)*1.3+2.4,turns:48});}
@@ -143,8 +146,9 @@ export function metro(b,v,w,h){
   }
   // Traffic thickens and slows down when transit fails.
   const kinds=['taxi','white','black','taxi','blue','van','red','white','mint','taxi','black','bus'],flow=(.3+.7*transit)*(storm?.6:1),count=city.light.flood?0:Math.round(64-24*transit);
+  const fleet=Array.from({length:count},(_,i)=>{const path=roads[i%roads.length],n=Math.floor(i/roads.length),per=Math.ceil(count/roads.length),kind=kinds[(i*5+n)%12];return {path,kind,at:path.total*(n/per+hash(i,4)*.6/per),speed:(15+i%roads.length%3*3)*flow,len:carLength(kind),width:carWidth(kind)};}),moving=traffic('metro|'+count+'|'+flow.toFixed(3),fleet,t);
   for(let i=0;i<count;i++){
-    const path=roads[i%roads.length],n=Math.floor(i/roads.length),per=Math.ceil(count/roads.length),s=path.total*(n/per+hash(i,4)*.6/per)+t*(15+i%roads.length%3*3)*flow,[a,q,dir]=path(s),kind=kinds[(i*5+n)%12];
+    const {a,b:q,heading:dir}=moving[i],kind=fleet[i].kind;
     if(cam.away(a,q)<215)continue;actors.thing(kind,models[kind],a,q,{angle:dir,turns:48,z:0,shade:9,r:3});if(night>.3){const A=a+Math.cos(dir)*13,B=q+Math.sin(dir)*13,z=actors.zoom(A,B),[X,Z]=place(city,A,B);show(a,q,()=>{ctx.save();ctx.globalCompositeOperation='lighter';glow(X,Z,13*z,5*z,alpha('#ffdf9a',.3*night));ctx.restore();},{r:2.9});}
   }
   // The scramble crossing. Twelve groups set off together from each corner.
