@@ -30,8 +30,9 @@ function tick(now){
 async function begin(){
   if(run.lanes||!PLACES.includes(run.spec.world))throw Error('The 3D wallpaper draws '+PLACES.join(' and ')+' runs so far. Use the canvas wallpaper for this one.');
   view=new WorldView(canvas,{});await view.start();
-  // A page may lift the fixed camera a little toward the sky, in radians, with data-tilt.
-  view.look.tilt=Math.max(-.3,Math.min(.3,+document.body.dataset.tilt||0));view.size(...pixels());
+  // The fixed camera looks a little above the canvas player's eye, so whole peaks and the sky
+  // show. A page may set its own lift, in radians, with data-tilt.
+  view.look.tilt=Math.max(-.3,Math.min(.3,+(document.body.dataset.tilt??.12)||0));view.size(...pixels());
   await view.warm(run,0,{clock:0});ready=true;$('wait').hidden=true;document.body.dataset.ready=view.backend;
 }
 begin().catch(error=>{console.error(error?.stack||error);$('wait').children[0].textContent='This screen could not start the 3D wallpaper';$('wait').children[1].textContent=String(error?.message||error).slice(0,200);document.body.dataset.ready='failed';});

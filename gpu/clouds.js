@@ -2,7 +2,7 @@
 // top and cool grey-blue underneath. They drift with the run's clock, so a replay shows them
 // in the same places.
 import * as THREE from 'three/webgpu';
-import { mix,normalWorld,smoothstep,vec3,vec4 } from 'three/tsl';
+import { dot,mix,normalView,normalWorld,positionViewDirection,smoothstep,vec3,vec4 } from 'three/tsl';
 import { chance } from '../web/architect.js';
 
 const BALLS=110;
@@ -12,7 +12,9 @@ const HEAPS=[[-2100,-4200,1500,330,.8],[-500,-4600,1700,380,.9],[1300,-4400,1560
 
 export class Clouds{
   constructor(scene,{metres,unit}){
-    const m=new THREE.MeshStandardNodeMaterial({roughness:1});
+    const m=new THREE.MeshStandardNodeMaterial({roughness:1,transparent:true,depthWrite:false});
+    // Each ball fades out toward its rim, so a heap reads as soft vapor and not as balls.
+    m.opacityNode=smoothstep(.12,.8,dot(normalView,positionViewDirection).abs());
     const up=smoothstep(-.35,.75,normalWorld.y);m.colorNode=vec4(mix(vec3(.66,.72,.84),vec3(1,1,.98),up),1);m.emissiveNode=mix(vec3(.16,.19,.25),vec3(.3,.3,.3),up);
     this.metres=metres;this.group=new THREE.Group();this.heaps=[];
     const ball=new THREE.IcosahedronGeometry(1,3);
