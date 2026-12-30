@@ -20,7 +20,7 @@ function puff(size=128){
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
     const dx=x/(size-1)*2-1,dy=y/(size-1)*2-1,r=Math.hypot(dx,dy),fray=smooth(x/9,y/9)*.55+smooth(x/4,y/4)*.3,edge=Math.max(0,1-(r/(.72+fray*.32))**2)**1.4;
     // Rows run from the bottom of the picture up, so a high y is the top of the puff.
-    const lit=.7+.3*(y/(size-1))+(smooth(x/6+3,y/6)-.5)*.12,k=(y*size+x)*4,c=Math.round(255*Math.min(1,lit));
+    const lit=.5+.5*(y/(size-1))**.8+(smooth(x/6+3,y/6)-.5)*.22,k=(y*size+x)*4,c=Math.round(255*Math.min(1,lit));
     data[k]=c;data[k+1]=c;data[k+2]=Math.min(255,c+6);data[k+3]=Math.round(255*edge);
   }
   const map=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);Object.assign(map,{magFilter:THREE.LinearFilter,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,needsUpdate:true});return map;
@@ -30,9 +30,9 @@ export class Clouds{
   constructor(scene,{metres,unit,heaps}){
     // Puffs face the eye. Low puffs take a cool grey-blue shade and high ones stay white, so
     // each heap has a lit top and a shaded belly; the sky's light dims them toward night.
-    const map=puff(),light=this.light=uniform(1),shades=[.62,.72,.82,.92,1].map(k=>{
-      const m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false}),t=texture(map);
-      m.colorNode=t.rgb.mul(mix(vec3(.78,.84,.96),vec3(1,1,1),k*k)).mul(k*.35+.65).mul(light);m.opacityNode=t.a.mul(.92);return m;
+    const map=puff(),light=this.light=uniform(1),shades=[.45,.6,.74,.88,1].map(k=>{
+      const m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,fog:false}),t=texture(map);
+      m.colorNode=t.rgb.mul(mix(vec3(.62,.7,.86),vec3(1.04,1.02,.98),k*k)).mul(k*.36+.5).mul(light);m.opacityNode=t.a.mul(.92);return m;
     });
     this.metres=metres;this.group=new THREE.Group();this.heaps=[];
     heaps.forEach(([a,b,z,size,flat],h)=>{
