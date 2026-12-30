@@ -293,7 +293,9 @@ export class WorldView{
     this.sun.color.setRGB(...light.sun);
     // In a world with a look of its own the sun leads and the sky only fills, so every ridge
     // and hollow shows its relief, as in a painted landscape.
-    this.sun.intensity=PI*day*(.62+look.sun);this.sun.shadow.autoUpdate=day>.01;
+    this.sun.intensity=PI*day*(.62+look.sun);// The sun's shadows are drawn anew every third frame. People and boats move too little in
+    // between to show it, and it spares the graphics card a whole pass.
+    const shadow=this.sun.shadow,fresh=place!==this.lit||settings.settled||take.weather;shadow.autoUpdate=false;this.turns=(this.turns||0)+1;if(day>.01&&(fresh||this.turns%3===0))shadow.needsUpdate=true;this.lit=place;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-look.sky*day);this.moon.intensity=.3*night;
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
     // In such a world the air turns blue sooner, so ridge stands behind ridge.

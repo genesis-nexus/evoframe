@@ -11,12 +11,22 @@ const allowed=()=>typeof document==='object'&&document.body.dataset.depth!=='off
 export function depth(under,{ready=()=>{}}={}){
   let view=null,state=allowed()?'idle':'off',shown=false,last=null,seen=null,fresh=0,here=null,ahead=null;
   const layer=document.createElement('canvas');layer.id='depth';layer.setAttribute('aria-hidden','true');under.after(layer);
+  // The picture is as sharp as this device can keep smooth. It starts at about 1.4 million
+  // pixels, gives some up when frames come late, and tries for more once when all is calm.
+  const FEWEST=4e5,FIRST=1.4e6;let sharp=1,beat=0,slow=0,counted=0,calm=0,tried=false,given=false;
+  const fit=()=>{const k=sharp*Math.min(1,Math.sqrt(FIRST/Math.max(1,under.width*under.height)));return [Math.max(2,Math.round(under.width*k)),Math.max(2,Math.round(under.height*k))];};
+  function pace(now){
+    const gap=now-beat;beat=now;if(gap>120||gap<=0||view.busy||fresh)return;
+    slow+=gap;if(++counted<45)return;const mean=slow/counted;slow=counted=0;const [w,h]=fit();
+    if(mean>20&&w*h>FEWEST){sharp*=Math.max(.7,Math.min(.92,Math.sqrt(16/mean)));if(tried)given=true;calm=0;}
+    else if(mean<17.6&&!given&&w<under.width&&++calm>4){sharp*=1.18;tried=true;calm=0;}
+  }
   const show=on=>{if(shown!==on){shown=on;layer.classList.toggle('shown',on);}};
   async function start(run,time,settings){
     state='starting';
     try{
       const {WorldView}=load(),phone=matchMedia('(pointer: coarse)').matches&&Math.min(innerWidth,innerHeight)<620;
-      view=new WorldView(layer,{phone});await view.start();view.size(under.width,under.height);
+      view=new WorldView(layer,{phone});await view.start();view.size(...fit());
       await view.warm(run,time,settings);
       layer.addEventListener('webglcontextlost',()=>{state='failed';show(false);});
       here=[run.spec.world,run.spec.environment?.planet,run.spec.environment?.location,settings.officeView==='tower'].join();state='ready';document.body.dataset.depth=view.backend;ready();
@@ -46,10 +56,10 @@ export function depth(under,{ready=()=>{}}={}){
         // The canvas goes on drawing until another place is ready, and the next season's look
         // is made before it comes.
         const env=run.spec.environment,key=[world,env?.planet,env?.location,settings.officeView==='tower'].join();
-        if(key!==here){view.size(under.width,under.height);if(!view.ready(run,time,settings)){show(false);return false;}here=key;ahead=null;}
+        if(key!==here){view.size(...fit());if(!view.ready(run,time,settings)){show(false);return false;}here=key;ahead=null;}
         const next=Math.min(run.frames.length-1,Math.floor(time)+2);
         if(env&&next!==ahead){ahead=next;const a=atTime(env,time),b=atTime(env,next);if(a.season!==b.season||a.snow!==b.snow||a.rain!==b.rain||a.dust!==b.dust)view.foresee(run,next+.01,settings);}
-        view.size(under.width,under.height);const take=view.render(run,time,settings);last=[run,time,settings];
+        pace(performance.now());view.size(...fit());const take=view.render(run,time,settings);last=[run,time,settings];
         // A new place compiles its shaders over the next frames, so a paused view keeps drawing
         // for a moment after it changes.
         if(take.city.id!==seen){seen=take.city.id;fresh=90;}else if(fresh)fresh--;}catch(error){console.warn('The 3D view stopped, so the canvas draws again',error?.stack||error);state='failed';show(false);return false;}
