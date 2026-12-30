@@ -14,9 +14,9 @@ export function highGround(height,{over=200}={}){
   return a1<a0?null:{a0:a0-150,a1:a1+150,b0:b0-150,b1:b1+150,top};
 }
 // The part of the scene the map covers, in the scene's own units, and its size in texels:
-// about 4 units a texel, and no more than about 2 million texels (16 MB on the graphics card).
+// about 4 units a texel, and no more than about 1.5 million texels (12 MB on the graphics card).
 export function peakMap(height,box=highGround(height)){
-  if(!box)return null;const {a0,a1,b0,b1}=box,k=Math.min(1/4,Math.sqrt(2e6/((a1-a0)*(b1-b0)))),w=Math.round((a1-a0)*k),h=Math.round((b1-b0)*k);
+  if(!box)return null;const {a0,a1,b0,b1}=box,k=Math.min(1/4,Math.sqrt(1.5e6/((a1-a0)*(b1-b0)))),w=Math.round((a1-a0)*k),h=Math.round((b1-b0)*k);
   const H=new Float32Array(w*h),da=(a1-a0)/(w-1),db=(b1-b0)/(h-1);
   for(let j=0;j<h;j++){const b=b0+j*db;for(let i=0;i<w;i++){const a=a0+i*da,z=height(a,b);
     // Finer ridges than the mesh carries, only on high ground, growing with height.

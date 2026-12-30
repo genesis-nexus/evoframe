@@ -26,7 +26,7 @@ const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clam
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
 
 // ---- Materials ---------------------------------------------------------------
-const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0),hazeNear=uniform(150),hazeFar=uniform(1500),hazeMost=uniform(.72),rimTint=uniform(new THREE.Color(0,0,0)),mossTint=uniform(new THREE.Color(0,0,0));
+const clock=uniform(0),haze=uniform(new THREE.Color()),glowing=uniform(0),hazeNear=uniform(150),hazeFar=uniform(1500),hazeMost=uniform(.72),rimTint=uniform(new THREE.Color(0,0,0)),lace=uniform(0),mossTint=uniform(new THREE.Color(0,0,0));
 // Walls, roofs, boats and fields: the picture painted by their own paint functions.
 function pictured(atlas,two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide}),c=texture(atlas.color,uv()),l=texture(atlas.light,uv());
@@ -62,7 +62,7 @@ function earth(peaks){
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
-  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
+  const broken=snowy.sub(smoothstep(40,16,p.y).mul(.3)).add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
   const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.5,.58,.74),vec3(.76,.79,.85),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
@@ -94,8 +94,11 @@ function sea(){
   const wave=(s,k,dx,dz)=>noise(p.x.mul(s).add(t.mul(dx)),p.z.mul(s*k).add(t.mul(dz)));
   const nx=wave(.9,2.2,.11,.05).sub(.5).mul(.6).add(wave(3.1,1.6,-.2,.31).sub(.5).mul(.3)),nz=wave(.7,2.8,.07,-.09).sub(.5).mul(.6).add(wave(2.7,1.9,.24,.17).sub(.5).mul(.3));
   const normal=vec3(nx.mul(.18),1,nz.mul(.18)).normalize(),base=attribute('paint','vec3'),view=positionViewDirection.negate(),facing=clamp(dot(normalView,positionViewDirection),0,1),fresnel=float(.02).add(float(.98).mul(pow(facing.oneMinus(),5)));
-  m.colorNode=vec4(mix(base,haze,fresnel.mul(.8)),1);
-  m.normalNode=transformNormalToView(normal);m.roughnessNode=float(.08);m.metalnessNode=float(0);m.emissiveNode=vec3(0);
+  // Where the water's paint already turns white at the shore, a world with lace breaks it into
+  // moving lines of foam.
+  const white=smoothstep(.5,.82,min(base.x,min(base.y,base.z))),froth=smoothstep(.42,.62,wave(2.6,1,.22,.17).add(wave(6.5,1.3,-.3,.25).mul(.5)).mul(.68)).mul(white).mul(lace);
+  m.colorNode=vec4(mix(mix(base,haze,fresnel.mul(.8)),vec3(.93,.96,.98),froth),1);
+  m.normalNode=transformNormalToView(normal);m.roughnessNode=mix(float(.08),float(.7),froth);m.metalnessNode=float(0);m.emissiveNode=vec3(0);
   return m;
 }
 
@@ -124,7 +127,7 @@ export class WorldView{
     if(this.places.has(city.id))return this.places.get(city.id);
     const group=new THREE.Group(),painter=new Painter({unit:UNIT,size:this.phone?2048:4096}),land=new Painter({unit:UNIT,size:this.phone?2048:4096}),ground=model();city.ground.draw(ground);
     // Buildings near the eye get more of the picture than those far away.
-    const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
+    const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,crisp=lookOf(this.world).crisp,near=d=>crisp?Math.min(4,Math.max(.3,(middle/d)**1.35)):Math.min(2.5,Math.max(.5,middle/d));
     // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
     // model, as on the outskirts of a city, get a picture of their own.
     const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':'',detail:(a,b)=>near(far(a,b))});
@@ -191,7 +194,7 @@ export class WorldView{
     // and hollow shows its relief, as in a painted landscape.
     this.sun.intensity=PI*day*(.62+look.sun);this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-look.sky*day);this.moon.intensity=.3*night;
-    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=(.12+.3*night)*look.bloom;rimTint.value.setRGB(...look.rim.map(x=>x*night));mossTint.value.setRGB(...look.moss.map(x=>x*night));
+    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=(.12+.3*night)*look.bloom;rimTint.value.setRGB(...look.rim.map(x=>x*night));lace.value=look.lace;mossTint.value.setRGB(...look.moss.map(x=>x*night));
     // In such a world the air turns blue sooner, so ridge stands behind ridge.
     [hazeNear.value,hazeFar.value,hazeMost.value]=look.haze;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
