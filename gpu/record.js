@@ -6,6 +6,7 @@ import { paces } from '../web/stage.js';
 import { mix,schemes } from '../web/district.js';
 import { panorama } from '../web/architect.js';
 import { climateOf } from '../web/climate.js';
+import { fury as storm } from '../web/fury.js';
 export { paces,mix,schemes };
 
 // A screen point is a pair of numbers. Ours carry the index of a floor point in units of a
@@ -60,6 +61,8 @@ export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
   const queue=[];
   return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
     for(const draw of queue)draw();take.levels=city.objects.map(o=>o.soft?keep(o):o.grow?growth(o):1);
+    // A disaster tells how each tree stands: burnt, burning or as it was.
+    if(v.fury)for(const o of city.objects)if(o.tree)v.fury.pose(b,city,o);
     for(const o of city.objects){const k=o.grow?growth(o):1;if(o.grow)take.grown=k;if(k>.02)after?.(o,k);}
   }};
 }
@@ -96,7 +99,19 @@ export function coworker(b,x,y,id,t,more={}){const p=point(x,y);if(p)take.people
 export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.chairs.push({a:p[0],b:p[1],z:p[2],heading,swivel});}
 
 // ---- Everything that this view leaves out ----------------------------------
-export const fury=()=>undefined;
+// Takes every stroke and keeps none.
+const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
+// A disaster keeps its measures (the wind, the shaking ground, the lightning) for the graphics
+// card, which draws its own rain, sea and light. Everything it would paint does nothing here.
+export function fury(v,list,o={}){
+  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,fires:[],char:new Map()};
+  // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
+  const pose=(b,city,o)=>{
+    if(!weather.fires.length&&!weather.seen){weather.seen=true;weather.fires=f.burning(city).filter(x=>x.state==='fire').map(({a,q,heat,o:tree})=>({a,q,z:city.floorAt?.(a,q)??0,heat,tall:tree.tall||40}));}
+    const r=f.pose({ctx:nothing},city,o);if(r?.char)weather.char.set(city.objects.indexOf(o),r.char);
+  };
+  return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
+}
 export const tower=bloom;
 export const evolution=bloom;
 export const sunport=bloom;
@@ -116,7 +131,6 @@ export const hazeOf=()=>null;
 export const softStill=()=>null;
 // A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps
 // none. The graphics card draws the sky from the climate.
-const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
 export const picturePaper=(ctx,w,h)=>({width:w,height:h,getContext:()=>nothing});
 export const stillArea={};
 export const stillFor=()=>null;

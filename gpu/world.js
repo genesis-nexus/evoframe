@@ -13,6 +13,7 @@ import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
+import { Weather,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
@@ -47,13 +48,15 @@ function leaves(){
   const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,n=noise(p.x.mul(2.3),p.z.mul(2.3).add(p.y.mul(1.7))).mul(.3).add(noise(p.x.mul(9),p.y.mul(9).add(p.z.mul(5))).mul(.22)).add(.66);
   m.colorNode=vec4(attribute('paint','vec3').mul(n),1);m.roughnessNode=float(.82);return m;
 }
+// What is left of a tree after a fire.
+const soot=(()=>{const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld;m.colorNode=vec4(vec3(.07,.06,.05).mul(noise(p.x.mul(3),p.z.mul(3).add(p.y.mul(2))).mul(.6).add(.7)),1);m.roughnessNode=float(1);return m;})();
 // Water: its own color for depth and foam, waves that move with the run's clock, and the
 // haze of the sky on it at a glancing angle.
 function sea(){
   const m=new THREE.MeshStandardNodeMaterial({transparent:false}),p=positionWorld,t=clock;
   const wave=(s,k,dx,dz)=>noise(p.x.mul(s).add(t.mul(dx)),p.z.mul(s*k).add(t.mul(dz)));
   const nx=wave(.9,2.2,.11,.05).sub(.5).mul(.6).add(wave(3.1,1.6,-.2,.31).sub(.5).mul(.3)),nz=wave(.7,2.8,.07,-.09).sub(.5).mul(.6).add(wave(2.7,1.9,.24,.17).sub(.5).mul(.3));
-  const normal=vec3(nx.mul(.18),1,nz.mul(.18)).normalize(),base=attribute('paint','vec3'),view=positionViewDirection.negate(),facing=clamp(dot(normalView,positionViewDirection),0,1),fresnel=float(.02).add(float(.98).mul(pow(facing.oneMinus(),5)));
+  const rough=float(.18).add(swell.mul(.5)),normal=vec3(nx.mul(rough),1,nz.mul(rough)).normalize(),base=attribute('paint','vec3'),view=positionViewDirection.negate(),facing=clamp(dot(normalView,positionViewDirection),0,1),fresnel=float(.02).add(float(.98).mul(pow(facing.oneMinus(),5)));
   m.colorNode=vec4(mix(base,haze,fresnel.mul(.8)),1);
   m.normalNode=transformNormalToView(normal);m.roughnessNode=float(.08);m.metalnessNode=float(0);m.emissiveNode=vec3(0);
   return m;
@@ -70,7 +73,7 @@ export class WorldView{
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
     this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
-    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});
+    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.weather=new Weather(scene,metres);
     scene.fogNode=fog(haze,rangeFogFactor(900,5200));this.finish();
   }
   finish(){
@@ -81,7 +84,7 @@ export class WorldView{
   // Builds a place once for each look: its ground, water, woods and every object, painted.
   place(city){
     if(this.places.has(city.id))return this.places.get(city.id);
-    const group=new THREE.Group(),painter=new Painter({unit:UNIT,size:this.phone?2048:4096}),land=new Painter({unit:UNIT,size:this.phone?2048:4096}),ground=model();city.ground.draw(ground);
+    const group=new THREE.Group(),snow=city.light?.snow?[.78,.84,.92]:null,painter=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),land=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),ground=model();city.ground.draw(ground);
     // Buildings near the eye get more of the picture than those far away.
     const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
     // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
@@ -90,7 +93,7 @@ export class WorldView{
     const objects=city.objects.map((o,i)=>{const m=model();o.draw(m);return land.add(m,{name:'o'+i,detail:near(away[i])});});
     const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth();
     const mesh=(g,parent,own)=>{
-      let material=g.kind==='atlas'?own[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
+      let material=g.kind==='atlas'&&own?own[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
@@ -139,12 +142,20 @@ export class WorldView{
     for(const [id,p] of this.places)p.group.visible=id===city.id;
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
+    // Trees that a fire has burnt turn black, as on the canvas.
+    const char=take.weather?.char;
+    place.parts.forEach((part,i)=>{const burnt=(char?.get(i)||0)>.5;if(part.userData.burnt===burnt)return;part.userData.burnt=burnt;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=burnt?soot:x.userData.own;});});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);
     this.sun.color.setRGB(...light.sun);this.sun.intensity=PI*day*.62;this.sun.shadow.autoUpdate=day>.01;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night);this.moon.intensity=.3*night;
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
     this.aim(city.cam,settings);
+    // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
+    // and snow fall in front of the eye and the ground shakes the camera.
+    const w=this.weather.update(take.weather,this.camera,v.t,v.env?.planet,day),dim=1-.6*w.storm;
+    this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
+    if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     const at=w=>({...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
     // Walkers outdoors, and people at work behind a tower's windows.

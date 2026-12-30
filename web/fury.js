@@ -115,6 +115,10 @@ export function fury(v,list,{indoors=false,still=false}={}){
   const falling=()=>{const out=[],every=1.25;for(let j=0;j<6;j++){const n=Math.floor(t/every)-j+1,born=n*every+hash(n,1)*.8,after=t-born;if(after<-1.1||hash(n,7)>.35+.65*stars)continue;const p=site.spots[Math.floor(hash(n,2)*site.spots.length)];out.push({n,after,at:[p[0]+(hash(n,3)-.5)*70,p[1]+(hash(n,4)-.5)*50],size:.7+hash(n,5)*.9});}return out;};
   // Fire runs from tree to tree. Behind the front they stand charred.
   let burning=null;
+  // For the graphics card: where the funnel stands and how far it has risen, and the trees
+  // that burn. The canvas draws both from the same numbers.
+  if(twister>.03){const d=find('tornado'),[a,q]=along(site.path,clamp((d.age+.04)/(d.span*1.02),0,1));own.funnel={a,q,up:smooth(0,.22,d.age)*smooth(0,.16,d.span-d.age),thick:12.5+8*d.force,wet};}
+  own.burning=city=>fire>.02?blaze(city):[];
   function blaze(city){
     if(burning)return burning;const d=find('wildfire'),[a0,b0]=site.fire,front=60+smooth(0,1,d.age/Math.max(1,d.span))*560,water=city.light.flood?.z??-1e9;
     return burning=city.objects.filter(o=>o.tree&&o.when!==-1).map(o=>{const a=(o.area[0]+o.area[2])/2,q=(o.area[1]+o.area[3])/2,z=city.floorAt?.(a,q)??0,r=Math.hypot(a-a0,q-b0)+hash(a,q)*70,[x,y]=place(city,a,q,z),s=city.cam.focal/city.cam.away(a,q);return {o,a,q,x,y,s,state:z<water||hash(q,a)<.12?'safe':r>front?'safe':r>front-190?'fire':'burnt',heat:clamp(Math.min((front-r)/40,(r-front+190)/70),0,1)*Math.min(1,d.k*1.6)};});

@@ -4,7 +4,7 @@
 // windows, beams and furrows stay where they were. Grass, water and leaves keep their color at
 // every corner instead, and the graphics card adds the fine grain.
 import * as THREE from 'three/webgpu';
-import { S,W } from '../web/architect.js';
+import { S,W,noise as value } from '../web/architect.js';
 
 // Surfaces that are painted at their corners. Everything else goes onto the picture.
 const LEAVES=new Set(['needle','canopy','leaf']),OPEN=new Set(['ground','water']);
@@ -17,7 +17,9 @@ export class Painter{
   // `detail` in add() raises or lowers it for one model, as for one close to the eye, or for
   // each face when it is a function of the floor point. `corners` may also be a function of
   // the material.
-  constructor({unit,density=3.2,size=4096}){Object.assign(this,{unit,density,size,parts:[],faces:[],keys:new Map()});}
+  constructor({unit,density=3.2,size=4096,snow=null}){Object.assign(this,{unit,density,size,snow,parts:[],faces:[],keys:new Map()});}
+  // Snow lies on what faces the sky, as the canvas bakes it (web/architect.js).
+  settle(mat,nz,a,b){const snow=this.snow;if(!snow||nz<=.6||S.glass||mat.kind==='water'||mat.kind==='glow'||mat.bare)return;const e=Math.min(1,(nz-.6)*5)*(.7+.3*value(a*.2,b*.2));S.r+=(snow[0]-S.r)*e;S.g+=(snow[1]-S.g)*e;S.b+=(snow[2]-S.b)*e;}
   // Adds a model. `corners` paints every surface at its corners, as for ground and woods.
   // `sort` may name a group for each material, to give it its own mesh.
   add(m,{corners=false,sort=()=>'',name='',detail=1}={}){
@@ -42,7 +44,7 @@ export class Painter{
     for(const g of buckets.values()){delete g.seen;this.parts.push(g);}
     return [...buckets.values()];
   }
-  corner(mat,info,u,v,a,b,z,nz){reset();W.nz=nz;W.far=2400;mat.paint(u,v,info[0],info[1],info[2],info[3],mat,a,b,z);}
+  corner(mat,info,u,v,a,b,z,nz){reset();W.nz=nz;W.far=2400;mat.paint(u,v,info[0],info[1],info[2],info[3],mat,a,b,z);this.settle(mat,nz,a,b);}
   // Packs every face onto the picture, paints it and returns the picture's two layers: color
   // with gloss, and the light that the surface gives off at night.
   get empty(){return !this.faces.some(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);}
@@ -55,7 +57,7 @@ export class Painter{
       const [x0,y0,w,h]=f.at,[u0,v0]=f.box,place=this.affine(f),kk=k*f.detail;
       for(let j=0;j<h;j++)for(let i=0;i<w;i++){
         const u=u0+(i-pad+.5)/kk,v=v0+(j-pad+.5)/kk,[a,b,z]=place(u,v),q=((y0+j)*size+x0+i)*4;
-        reset();W.nz=f.nz;W.far=300;f.mat.paint(u,v,f.info[0],f.info[1],f.info[2],f.info[3],f.mat,a,b,z);
+        reset();W.nz=f.nz;W.far=300;f.mat.paint(u,v,f.info[0],f.info[1],f.info[2],f.info[3],f.mat,a,b,z);this.settle(f.mat,f.nz,a,b);
         const o=S.occ*(S.glass?.6:1);color[q]=srgb(S.r*o);color[q+1]=srgb(S.g*o);color[q+2]=srgb(S.b*o);color[q+3]=Math.round(255*Math.min(1,S.gloss));
         light[q]=srgb(S.er*.5);light[q+1]=srgb(S.eg*.5);light[q+2]=srgb(S.eb*.5);light[q+3]=S.glass?255:0;
       }
