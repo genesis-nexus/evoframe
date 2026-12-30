@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,cameraPosition,clamp,dot,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,screenUV,smoothstep,bumpMap,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,abs,attribute,floor,fract,mx_worley_noise_float,cameraPosition,clamp,dot,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,screenUV,smoothstep,bumpMap,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
 import { stageAt } from './staging.js';
@@ -42,19 +42,22 @@ function earth(){
   const grain=tri(1.7).mul(.16).add(tri(6.1,3).mul(.1)).add(.87);
   // Layers run level across a face, warped a little; facets and flecks break them up.
   const warp=tri(.06,5),layers=noise(p.y.mul(.5).add(warp.mul(3)),p.x.add(p.z).mul(.015)),crag=tri(.22,7).mul(.65).add(tri(.85,9).mul(.35)),fleck=tri(2.4,11);
+  // Facets: each rock cell is a flat plane tilted its own way, so big faces break into crisp
+  // angled planes; ledges step the strata.
+  const cells=mx_worley_noise_float(p.mul(vec3(.09,.16,.09))),chips=mx_worley_noise_float(p.mul(.42).add(7)),step=p.y.mul(.28).add(warp.mul(2.4)),ledge=floor(step).add(smoothstep(.72,1,fract(step)));
   const gully=smoothstep(.6,.88,noise(p.z.mul(.1),p.y.mul(.03)).mul(ws.x).add(noise(p.x.mul(.1),p.y.mul(.03).add(4)).mul(ws.z)).add(noise(p.x.mul(.2),p.z.mul(.2)).mul(ws.y))).mul(steep),cast=noise(p.x.mul(.018),p.z.mul(.018));
-  const rock=float(.62).add(layers.mul(.3)).add(crag.mul(.34)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
+  const rock=float(.6).add(layers.mul(.24)).add(crag.mul(.22)).add(cells.mul(.22)).sub(smoothstep(.72,1,fract(step)).mul(.1)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
   // Snow: where the ground's own paint is white, with an edge broken at two scales.
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   const snowy=smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
   const broken=snowy.add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
-  const ground=paint.mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.7,.78,.9),vec3(.93,.95,.99),smoothstep(.15,.85,drift.mul(.5).add(normalWorld.y.mul(.5))));
+  const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(normalWorld.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
-  const lit=dot(normalWorld,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.62,.7,.86),vec3(1.1,1.05,.98),smoothstep(-.25,.65,lit));
+  const lit=dot(normalWorld,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
   m.colorNode=vec4(mix(bare,white,edge).mul(mix(vec3(1),shade,high)),1);m.roughnessNode=mix(float(.93),float(.68),edge);
-  m.normalNode=bumpMap(crag.mul(1.8).add(layers.mul(.9)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.45).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
+  m.normalNode=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));return m;
 }
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
@@ -164,9 +167,11 @@ export class WorldView{
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
-    this.sun.color.setRGB(...light.sun);this.sun.intensity=PI*day*.62;this.sun.shadow.autoUpdate=day>.01;
-    this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night);this.moon.intensity=.3*night;
-    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
+    this.sun.color.setRGB(...light.sun);// In the mountain valley the sun leads and the sky only fills, so every ridge and hollow
+    // shows its relief, as in a painted landscape.
+    const vivid=run.spec.world==='wild'?1:0;this.sun.intensity=PI*day*(.62+.3*vivid);this.sun.shadow.autoUpdate=day>.01;
+    this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-.45*vivid*day);this.moon.intensity=.3*night;
+    const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
