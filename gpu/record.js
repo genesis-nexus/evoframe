@@ -105,6 +105,23 @@ export function chair(b,x,y,heading,{swivel=0}={}){const p=point(x,y);if(p)take.
 const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:nothing,apply:()=>nothing,set:()=>true});
 // A disaster keeps its measures (the wind, the shaking ground, the lightning) for the graphics
 // card, which draws its own rain, sea and light. Everything it would paint does nothing here.
+// What a funnel has torn on its way: each object near the trail it has crossed, how hard it was
+// hit (0 to 1, growing for a moment after the funnel passes) and which way the wind threw it,
+// the scar along the ground and the wrecks to strew with debris.
+function sweep(weather,city){
+  const f=weather.funnel;weather.torn=new Map();weather.scar=[];weather.wrecks=[];if(!f?.trail)return;
+  const height=city.heightAt||city.floorAt||(()=>0),trail=f.trail,reach=f.thick*2.6,n=trail.length-1;
+  weather.scar=trail.map(([a,q])=>[a,q,height(a,q)]);
+  city.objects.forEach((o,i)=>{
+    if(!o.area)return;const [a0,b0,a1,b1]=o.area,a=(a0+a1)/2,q=(b0+b1)/2,half=Math.min(30,Math.max(a1-a0,b1-b0)/2);
+    let best=1e9,at=0,dir=[1,0];
+    for(let j=0;j<n;j++){const [p,r]=trail[j],[s,t]=trail[j+1],da=s-p,dq=t-r,l=da*da+dq*dq||1,u=Math.max(0,Math.min(1,((a-p)*da+(q-r)*dq)/l)),d=Math.hypot(a-p-u*da,q-r-u*dq);if(d<best){best=d;at=(j+u)/n;const m=Math.sqrt(l);dir=[da/m,dq/m];}}
+    if(best>reach+half||!(f.go>0))return;
+    const passed=Math.min(1,Math.max(0,(f.go-at*f.go)/.05)),hard=1-.55*Math.max(0,(best-reach*.35)/(reach*.65+half)),k=passed*Math.min(1,Math.max(.25,hard));
+    if(k<=.01)return;weather.torn.set(i,{k,dir,tree:!!o.tree});
+    if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k]);
+  });
+}
 export function fury(v,list,o={}){
   const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
   // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
@@ -114,6 +131,7 @@ export function fury(v,list,o={}){
     if(!weather.floored){weather.floored=true;f.floor(nothing,city);}
     let turn=0,skew=0;const ctx={save(){},translate(){},rotate(r){turn+=r;},transform(a,b,c){skew+=-c;}};
     const r=f.pose({ctx},city,o),i=city.objects.indexOf(o);if(r?.char)weather.char.set(i,r.char);if(turn||skew)weather.lean.set(i,{turn,skew});
+    if(!weather.swept){weather.swept=true;sweep(weather,city);}
   };
   return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
 }
