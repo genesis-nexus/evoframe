@@ -54,7 +54,7 @@ function sprigs(m,x,y,z,r,mat,seed,n){
   }
 }
 // Woods, as in the canvas player, with these trees.
-export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,wide=.8,mixed:share=.3,size=1,cover=null}={}){
+export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,wide=.8,mixed:share=.3,size=1,cover=null,lawn=null,green=null}={}){
   let n=0;for(let i=0;i<count;i++){
     const q=near*(far/near)**(((i+.5)/count)**.82),[a,b]=cam.floor((chance(i,seed)-.5)*2*(q*wide+30),q),k=where(a,b,q);if(!(chance(seed+3,i)<k))continue;
     const z=height(a,b),s=(.72+chance(i,seed+5)*.62)*size,lod=q<430?0:q<1050?1:2;
@@ -62,7 +62,7 @@ export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,w
     if(chance(seed+13,i)<smooth(135,200,z))continue;if(z<160&&chance(seed+9,i)<share)broadleaf(m,a,b,z,s*.9,c.leaves[i%3],i,Math.max(1,lod));else pine(m,a,b,z,s,c.needles[i%3],i,lod);n++;
   }
   // Ground cover only where the scene says open ground lies, away from its paths and buildings.
-  if(cover)undergrowth(m,cam,c,height,{seed,open:cover});
+  if(cover)undergrowth(m,cam,c,height,{seed,open:cover,lawn,green});
   return n;
 }
 // Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
@@ -72,12 +72,17 @@ const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface(
 // Where the valley's foxes trot: centers and radii of their loops.
 export const TRAILS=[[60,300,60],[400,120,55],[230,450,50]];
 const herd=(a,b)=>a>30&&a<462&&b>24&&b<472||TRAILS.some(([x,y,r])=>Math.hypot(a-x,(b-y)/.8)<r+12);
-export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150,open=()=>true}={}){
+export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150,open=()=>true,lawn=null,green=null}={}){
   const f=m.face(4,2,0,seed),winter=!!c.light?.snow;
-  for(let i=0;i<count;i++){
-    const q=near*(far/near)**chance(i,seed+21),[a,b]=cam.floor((chance(seed+22,i)-.5)*2*(q*.9+40),q),z=height(a,b);
-    if(z<1.4||z>150||!open(a,b))continue;
-    const kind=chance(i,seed+23),k=1+q/900;
+  // A green, [a, b, radius], gets points of its own, so a lawn round a village is dense.
+  const extra=green?2400:0;
+  for(let i=0;i<count+extra;i++){
+    const g=i>=count,ang=chance(i,seed+41)*TAU,rr=green?Math.sqrt(chance(seed+42,i))*green[2]:0,
+      q=g?Math.hypot(green[0]+Math.cos(ang)*rr-cam.eye[0],green[1]+Math.sin(ang)*rr-cam.eye[1]):near*(far/near)**chance(i,seed+21),
+      [a,b]=g?[green[0]+Math.cos(ang)*rr,green[1]+Math.sin(ang)*rr]:cam.floor((chance(seed+22,i)-.5)*2*(q*.9+40),q),z=height(a,b);
+    // Lawns, as round a village, take only grass and flowers; other open ground takes all.
+    const low=lawn?.(a,b);if(z<1.4||z>150||!(low||open(a,b)))continue;
+    const kind=low?.3+chance(i,seed+23)*.5:chance(i,seed+23),k=1+q/900;
     if(kind<.24&&!herd(a,b)){
       // A shrub: a few rough clumps of leaves around a low center.
       const n=3+Math.floor(chance(i,24)*3),r=(1.3+chance(i,25)*1.4)*k;
@@ -85,7 +90,7 @@ export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150,
     }else if(kind<.3&&!herd(a,b)){boulder(m,a,b,z,(1.2+chance(i,26)**2*4)*k,c.rock,i);}
     else if(kind<.72){
       // A tuft of grass: blades that lean out from one root.
-      const tall=(2.2+chance(i,27)*1.8)*k,mat=grassy[i%3];
+      const tall=(2.2+chance(i,27)*1.8)*k*(low?.6:1),mat=grassy[i%3];
       for(let j=0;j<7;j++){const t=j/7*TAU+i,lean=.5+chance(j,i)*.6,w=.32*k,base=[a+Math.cos(t)*.4*k,b+Math.sin(t)*.4*k],n=[Math.cos(t)*.5,Math.sin(t)*.5,.85];
         const p0=m.vertex([base[0]-Math.sin(t)*w,base[1]+Math.cos(t)*w,z],n,0,0),p1=m.vertex([base[0]+Math.sin(t)*w,base[1]-Math.cos(t)*w,z],n,1,0),tip=m.vertex([base[0]+Math.cos(t)*lean*tall*.6,base[1]+Math.sin(t)*lean*tall*.6,z+tall],n,.5,1);m.tri(p0,p1,tip,mat,f);m.tri(p1,p0,tip,mat,f);}
     }else if(!winter){
