@@ -18,7 +18,7 @@ const SNOW=[.78,.84,.92];
 export function groundMap(list,{area,size=1536,snow=false}){
   const [a0,b0,a1,b1]=area,k=size/Math.max(a1-a0,b1-b0),w=Math.ceil((a1-a0)*k),h=Math.ceil((b1-b0)*k);
   const color=new Uint8Array(w*h*4);
-  const map=new THREE.DataTexture(color,w,h);Object.assign(map,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,anisotropy:16,flipY:false,needsUpdate:true});
+  const map=new THREE.DataTexture(color,w,h);Object.assign(map,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,anisotropy:8,flipY:false,needsUpdate:true});
   return {map,area:[a0,b0,a0+w/k,b0+h/k],ready:false,paint:fill(list,{a0,b0,k,w,h,color,snow,map})};
 }
 function* fill(list,{a0,b0,k,w,h,color,snow,map}){
