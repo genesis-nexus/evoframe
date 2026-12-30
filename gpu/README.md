@@ -16,6 +16,19 @@ Open `dist/office-3d.html`. Drag to turn, scroll or pinch to come closer, right-
 
 Browsers with WebGPU use it, and the others fall back to WebGL 2 on their own. **Speed → Graphics** or `#webgl` at the end of the address forces WebGL 2, and `#week=8.4&team=2` opens a moment.
 
+## The island
+
+`node build-world.js island` writes `dist/island-3d.html`: Tidehaven, the village on the bay, drawn the same way. It simulates the island's own demo in the page, with the canvas player's seed. Drag to look around from the canvas player's eye, scroll to come closer, double-click to go back. `#gen=8.5` opens a moment, `#still` starts paused, `#clean` hides the controls and `#webgl` forces WebGL 2.
+
+| Part | File |
+| --- | --- |
+| The place and the view | `world.js`: ground, water, woods and every object of the island's plan, light, shadow, haze and a camera at the canvas player's eye |
+| Paint | `paint.js` paints walls, roofs, boats and fields onto one picture with their own paint functions in `web/`, and grass, water and leaves at their corners |
+| Who walks where | `record.js` takes down the walkers, boats and objects that `web/tidehaven.js` stages, and how much of each object stands |
+| Page | `world.html` and `world-page.js` |
+
+To build on it: `WorldView` in `world.js` takes a canvas, `await view.start()`, then `view.render(run,time,{clock:time*4.5})` for each frame. Another outdoor scene joins by adding it to `staged` and `swapped` in `bundle.js`, as the island is.
+
 ## How it works
 
 | Part | File |
@@ -31,6 +44,6 @@ Browsers with WebGPU use it, and the others fall back to WebGL 2 on their own. *
 
 ## What to know before building on it
 
-- Only the office floor exists here. The tower view and the seven other worlds still need their own scenes, and disasters are not drawn yet.
+- The office floor and the island exist here. The tower view and six other worlds still need their scenes, and disasters, smoke, birds and the lighthouse beam are not drawn yet.
 - Two devices can round light differently, so pictures are not pixel-identical across machines. The recorded decisions and the staging are.
 - Coming closer than about 2 metres shows that hands and hair were made for a distance.
