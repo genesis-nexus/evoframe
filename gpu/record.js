@@ -107,7 +107,9 @@ export const glowwood=bloom;
 export const metro=bloom;
 export const dystopia=bloom;
 // Places outdoors build their ground, water and trees with the real landscape code.
-export { blob,boulder,fbm,peaks,ridge,smooth,soil,water } from '../web/landscape.js';
+export { blob,boulder,fbm,ridge,smooth,soil,water } from '../web/landscape.js';
+// Mountains with branching spurs and gullies, in place of the canvas player's folds.
+export { peaks } from './peaks.js';
 // Trees with branches and leafy crowns, which the graphics card can afford.
 export { broadleaf,pine,woods } from './trees.js';
 import { sheet as plain } from '../web/landscape.js';
