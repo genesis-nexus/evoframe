@@ -23,6 +23,9 @@ import { Weather,soak,swell } from './weather.js';
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
 const FLAT=new Set(['street','paving','grass']);
+// Whether a triangle of the ground lies low and level, as streets and lawns do: those take
+// the cheaper street shader (paved), and only slopes and high ground the rock shader (earth).
+function level(g,t){for(let j=0;j<3;j++){const i=g.I[t*3+j];if(g.N[i*3+2]<.985||g.P[i*3+2]>24)return false;}return true;}
 // The flat surfaces of a model that lie on the ground and face the sky, by material.
 function lying(m){
   const up=new Set(),not=new Set();
@@ -152,7 +155,7 @@ export class WorldView{
     const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
     // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
     // model, as on the outskirts of a city, get a picture of their own.
-    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'||m.land?'ground':'',detail:(a,b)=>near(far(a,b))});
+    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:(m,t,g)=>m.kind==='water'?'water':m.kind==='ground'||m.land?(level(g,t)?'level':'ground'):'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
     // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
     // a mesh of its own.
@@ -179,7 +182,7 @@ export class WorldView{
     for(const m of [...solid.flat(),...corner,leaf,dirt,flat,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
-      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
+      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='level'?flat:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
