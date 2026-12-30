@@ -86,6 +86,8 @@ let ripples=null;
 export function tower(b,v,w,h){
   const {rect:fill,line,poly,glow:shine,ctx}=b,{lane,state,t,night}=v,[key,pale]=schemes[lane],c=climateOf(v.pal,v.env);
   const season=c.light.snow?'bare':c.leafy||(v.pal.autumn?'autumn':c.name==='blossom'?'blossom':c.oria?'night':'green'),city=raise(b,v,'tower|'+c.key,design(c,season)),count=occupiedBays(state.people,v.start),power=['emergency','dark'].includes(v.cue?.light)?0:clamp(state.stock/38,.45,1)*(count?1:.07);
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
   const P=(a,q,z)=>place(city,a,q,z),{show,sunAt,...scene}=compose(b,v,city,{night,ember:.46*(1-night),keep:o=>o.bay===undefined?1:clamp(count-o.bay,0,1),power:o=>o.bay!==undefined?power:o.frame?power*(.7+.3*night):night,after:(o,k)=>{
     if(o.bay===undefined)return;

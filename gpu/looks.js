@@ -7,7 +7,8 @@
 //   peaks: make a detailed map of the high ground when the world loads
 //   clouds: heaps of cloud beyond the peaks
 // Worlds by their spec's name: wild is the alpine valley, island is Tidehaven, alien is Glowwood,
-// city is Sunport, metro is Meridian City, dystopia is Ashport and orbit is the colonies.
+// city is Sunport, metro is Meridian City, dystopia is Ashport, orbit is the colonies and
+// office is the office tower's town.
 export const LOOKS={
   wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5},
   island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5},
@@ -15,7 +16,8 @@ export const LOOKS={
   city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},
   dystopia:{sun:.14,sky:.3,haze:[120,1400,.72],peaks:false,clouds:0},
-  orbit:{sun:.24,sky:.4,haze:[90,1600,.45],peaks:true,clouds:0}
+  orbit:{sun:.24,sky:.4,haze:[90,1600,.45],peaks:true,clouds:0},
+  office:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5}
 };
 // What a world without a look of its own keeps: the view as it was.
 export const PLAIN={sun:0,sky:0,haze:[150,1500,.72],peaks:false,clouds:0};
