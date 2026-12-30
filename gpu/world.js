@@ -9,6 +9,7 @@ import { model } from '../web/architect.js';
 import { stageAt } from './staging.js';
 import { Crowd } from './people.js';
 import { Critters } from './critters.js';
+import { Clouds } from './clouds.js';
 import { Painter,geometry } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
@@ -93,7 +94,7 @@ export class WorldView{
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
     this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
-    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});
+    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.clouds=new Clouds(scene,{metres,unit:UNIT});
     // Distance turns blue and pale, as the air between does in a mountain valley.
     scene.fogNode=fog(haze,rangeFogFactor(150,1500).mul(.72));this.finish();
   }
@@ -177,7 +178,7 @@ export class WorldView{
     take.people=take.walkers.map(w=>({outfit:'village',...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR}));take.chairs=[];
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
-    if(run.spec.world==='wild')this.critters.pose(city,v.t,{unit:UNIT,night});else this.critters.hide();this.pipe.render();return take;
+    if(run.spec.world==='wild'){this.critters.pose(city,v.t,{unit:UNIT,night});this.clouds.pose(v.t,{night});}else{this.critters.hide();this.clouds.hide();}this.pipe.render();return take;
   }
   async warm(run,time,settings){this.render(run,time,settings);await this.renderer.compileAsync?.(this.scene,this.camera).catch(()=>{});this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));}
   // Drag to look around from the same spot, scroll to come closer through the lens.
