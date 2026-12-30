@@ -6,8 +6,17 @@
 import * as THREE from 'three/webgpu';
 import { ridge } from '../web/landscape.js';
 
-// The part of the scene the map covers, in the scene's own units, and its size in texels.
-export function peakMap(height,{a0=-3800,a1=3400,b0=-3100,b1=-150,w=1792,h=736}={}){
+// Finds the high ground of a world within sight: the box, in the scene's own units, where the ground stands
+// above `over`, and the top. Returns null for a world with no such ground.
+export function highGround(height,{over=200}={}){
+  let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9,top=-1e9;
+  for(let b=-4200;b<=1000;b+=50)for(let a=-4000;a<=4000;a+=50){const z=height(a,b);if(z>over){a0=Math.min(a0,a);a1=Math.max(a1,a);b0=Math.min(b0,b);b1=Math.max(b1,b);}top=Math.max(top,z);}
+  return a1<a0?null:{a0:a0-150,a1:a1+150,b0:b0-150,b1:b1+150,top};
+}
+// The part of the scene the map covers, in the scene's own units, and its size in texels:
+// about 4 units a texel, and no more than about 2 million texels (16 MB on the graphics card).
+export function peakMap(height,box=highGround(height)){
+  if(!box)return null;const {a0,a1,b0,b1}=box,k=Math.min(1/4,Math.sqrt(2e6/((a1-a0)*(b1-b0)))),w=Math.round((a1-a0)*k),h=Math.round((b1-b0)*k);
   const H=new Float32Array(w*h),da=(a1-a0)/(w-1),db=(b1-b0)/(h-1);
   for(let j=0;j<h;j++){const b=b0+j*db;for(let i=0;i<w;i++){const a=a0+i*da,z=height(a,b);
     // Finer ridges than the mesh carries, only on high ground, growing with height.
@@ -24,5 +33,5 @@ export function peakMap(height,{a0=-3800,a1=3400,b0=-3100,b1=-150,w=1792,h=736}=
   }
   const map=new THREE.DataTexture(data,w,h,THREE.RGBAFormat,THREE.HalfFloatType);
   Object.assign(map,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.ClampToEdgeWrapping,wrapT:THREE.ClampToEdgeWrapping,generateMipmaps:false,needsUpdate:true});
-  return {map,a0,a1,b0,b1};
+  return {map,a0,a1,b0,b1,top:box.top};
 }

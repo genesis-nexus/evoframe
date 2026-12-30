@@ -9,7 +9,8 @@ import { model } from '../web/architect.js';
 import { stageAt } from './staging.js';
 import { Crowd } from './people.js';
 import { Critters } from './critters.js';
-import { Clouds } from './clouds.js';
+import { Clouds,heapsFor } from './clouds.js';
+import { lookOf } from './looks.js';
 import { peakMap } from './peakmap.js';
 import { groundMap,overlay } from './groundmap.js';
 import { Painter,geometry } from './paint.js';
@@ -125,7 +126,7 @@ export class WorldView{
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
     this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
-    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.clouds=new Clouds(scene,{metres,unit:UNIT});this.weather=new Weather(scene,metres);
+    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
     scene.fogNode=fog(haze,rangeFogFactor(hazeNear,hazeFar).mul(hazeMost));this.finish();
   }
@@ -142,7 +143,7 @@ export class WorldView{
     const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
     // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
     // model, as on the outskirts of a city, get a picture of their own.
-    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'?'ground':'',detail:(a,b)=>near(far(a,b))});
+    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind),name:'ground',sort:m=>m.kind==='water'?'water':m.kind==='ground'||m.land?'ground':'',detail:(a,b)=>near(far(a,b))});
     // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
     // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
     // a mesh of its own.
@@ -164,7 +165,7 @@ export class WorldView{
           if(p1>p0&&q1>q0){laid=groundMap(own,{area:[p0,q0,p1,q1],size:Math.round(size*Math.max(p1-p0,q1-q0)/Math.max(a1-a0,b1-b0)),snow:!!snow});this.jobs.push(laid);}}
       }
     }
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),dirt=earth(city.stones?peakMap(city.floorAt):null,detail),flat=paved(detail),lain=paved(laid);
+    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail),flat=paved(detail),lain=paved(laid);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
       let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
@@ -174,7 +175,9 @@ export class WorldView{
     for(const g of open)mesh(g,group,solid[0],true);
     const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);group.add(own);return own;});
     const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
-    const made={group,parts,city,pictures,detail,laid};this.places.set(city.id,made);
+    // Clouds beyond the peaks, for a world whose look has them.
+    const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
+    const made={group,parts,city,pictures,clouds,detail,laid};this.places.set(city.id,made);
     if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
@@ -212,7 +215,7 @@ export class WorldView{
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
   render(run,time,settings={}){
-    const take=stageAt(run,time,settings),{v,city}=take,place=this.place(city,run.spec.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
+    this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.place(city,this.world),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
     for(const [id,p] of this.places)p.group.visible=id===city.id;
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
@@ -229,13 +232,14 @@ export class WorldView{
     place.parts.forEach((part,i)=>{const burnt=(char?.get(i)||0)>.5;if(part.userData.burnt===burnt)return;part.userData.burnt=burnt;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=burnt?soot:x.userData.own;});});
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
-    this.sun.color.setRGB(...light.sun);// In the mountain valley the sun leads and the sky only fills, so every ridge and hollow
-    // shows its relief, as in a painted landscape.
-    const vivid=run.spec.world==='wild'?1:0;this.sun.intensity=PI*day*(.62+.3*vivid);this.sun.shadow.autoUpdate=day>.01;
-    this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-.45*vivid*day);this.moon.intensity=.3*night;
+    this.sun.color.setRGB(...light.sun);
+    // In a world with a look of its own the sun leads and the sky only fills, so every ridge
+    // and hollow shows its relief, as in a painted landscape.
+    this.sun.intensity=PI*day*(.62+look.sun);this.sun.shadow.autoUpdate=day>.01;
+    this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-look.sky*day);this.moon.intensity=.3*night;
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
-    // In the mountain valley the air turns blue sooner, so ridge stands behind ridge.
-    hazeNear.value=vivid?70:150;hazeFar.value=vivid?950:1500;hazeMost.value=vivid?.55:.72;this.glow.threshold.value=.9+2.6*day;
+    // In such a world the air turns blue sooner, so ridge stands behind ridge.
+    [hazeNear.value,hazeFar.value,hazeMost.value]=look.haze;this.glow.threshold.value=.9+2.6*day;
     this.aim(city.cam,settings);
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
@@ -248,7 +252,7 @@ export class WorldView{
     take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
-    if(run.spec.world==='wild'){this.critters.pose(city,v.t,{unit:UNIT,night});this.clouds.pose(v.t,{night});}else{this.critters.hide();this.clouds.hide();}
+    if(run.spec.world==='wild')this.critters.pose(city,v.t,{unit:UNIT,night});else this.critters.hide();place.clouds?.pose(v.t,{night});
     // Pictures still being painted take a few milliseconds of each frame.
     const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
     this.pipe.render();return take;

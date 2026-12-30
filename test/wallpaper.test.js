@@ -58,10 +58,11 @@ test('the wallpaper keeps one camera and draws at full sharpness',async()=>{
   assert.equal(new Set(views).size,1);
 });
 
-test('island and alpine valley runs play in 3D, and every other run in the canvas player',()=>{
+test('island, alpine valley and Glowwood runs play in 3D, and every other run in the canvas player',()=>{
   const wild=recipe(simulate(located(parsePrompt(packs.wild.demo))),true);
   assert.equal(in3D(wild),true);
   assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.island.demo))),true)),true);
+  assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.alien.demo))),true)),true);
   assert.equal(in3D(recipe(simulate(located(parsePrompt(packs.office.demo))),true)),false);
   assert.equal(in3D({...wild,lanes:[]}),false);
   const page=wallpaper3D(wild,'<html><head></head><body data-mode="wallpaper"><!--EVOFRAME_REPLAY--></body></html>');

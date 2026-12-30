@@ -65,12 +65,12 @@ const districts={
 const additions=[(m,a,b,z)=>slab(m,a,b,z,13,15,52,F.clay),(m,a,b,z)=>terraces(m,a,b,z,15,74,F.smoke,null,F.azure),(m,a,b,z)=>drum(m,a,b,z,14,56,F.ivory,M.gold),(m,a,b,z)=>block(m,a,b,z,15,15,44,F.blush,{seed:31}),(m,a,b,z)=>sail(m,a,b,z,14,16,62,F.teal,M.gold),(m,a,b,z)=>block(m,a,b,z,15,15,36,F.brick,{seed:33,extras:'tank'})];
 const design=plan('sunport',(zones,k,season)=>{
   const d=draughtsman(),leaf=foliage[season],pave=paving('#d3c6ae',{accent:'#c08a63'}),lawn=grass(k.grass),street=asphalt(streets(-4,1,144,72),{width:11,tone:'#565a62',lampEvery:36}),light={...lightOf(k,cam),lamp:[.18,.1,.05],spill:[[.2,.09,.05],[.05,.16,.16],[.2,.12,.05]]};
-  const beach=surface('plain',k.sand),wild=soil(k,{tall:900,seed:3,mark(a,b,z,near,to){const s=inland(a,b);if(s<46&&z<9)to(beach.wall,smooth(46,34,s+(noise(a*.12,b*.12)-.5)*9));}}),floor=surface('street','#565a62',{bare:k.light.snow,paint(...p){const a=p[7],b=p[8];built(a,b)<0&&b<234?street.paint(...p.slice(0,6),street,a,b):wild.paint(...p);}});floor.tone=wild.tone;
+  const beach=surface('plain',k.sand),wild=soil(k,{tall:900,seed:3,mark(a,b,z,near,to){const s=inland(a,b);if(s<46&&z<9)to(beach.wall,smooth(46,34,s+(noise(a*.12,b*.12)-.5)*9));}}),floor=surface('street','#565a62',{bare:k.light.snow,land:true,paint(...p){const a=p[7],b=p[8];built(a,b)<0&&b<234?street.paint(...p.slice(0,6),street,a,b):wild.paint(...p);}});floor.tone=wild.tone;
   const soft=['park','housing','clinic','lab'],front=[],rear=[];
   for(let i=-3;i<=2;i++)for(let j=-3;j<=1;j++)if(Math.abs(i)>1||Math.abs(j)>1){const a=i*PITCH,b=j*PITCH,far=cam.away(a,b);if(far<235||Math.abs(cam.x(a,b))>820)continue;(i>=-1&&j>=-1?front:rear).push([a,b,far,Math.floor(hash(i+5,j+9)*900),i>1?22:j===1&&i<-1?74:[34,52,28,60][Math.floor(hash(j+3,i+4)*4)],hash(i,j)<.22]);}
   const garden=(m,a,b,seed,n=16,far=0)=>{for(let q=0;q<n;q++){const x=a+(hash(q,seed)-.5)*104,y=b+(hash(seed,q)-.5)*104;q%3===0&&k.palms?palm(m,x,y,1.3,1.05+hash(q,1)*.3,q+seed):broadleaf(m,x,y,1.3,.62+hash(q,3)*.3,leaf[q%3],q+seed,far>620?1:0);}};
   const ground=draughtsman().put([-9000,-9000,236,236],m=>{
-    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:128});sheet(m,cam,()=>-5.4,water(k,(a,b)=>-5.4-terrain(a,b),{calm:.5}),{near:210,wide:.92,cols:120,skip:q=>q.every(p=>terrain(p[0],p[1])>-3.4)});
+    sheet(m,cam,terrain,floor,{near:210,wide:.92,cols:128,peaks:true});sheet(m,cam,()=>-5.4,water(k,(a,b)=>-5.4-terrain(a,b),{calm:.5}),{near:210,wide:.92,cols:120,skip:q=>q.every(p=>terrain(p[0],p[1])>-3.4)});
     for(const [a,b,far,seed,tall,park] of rear){quarter(m,a,b,tall,seed,{far,half:60,park,pave:park?lawn:pave,walls:sunny,roofs:tops});if(park)garden(m,a,b,seed,22,far);}
     // Villas climb the hills, and turbines and solar fields use the open slopes.
     let homes=0;for(let i=0;i<2600&&homes<150;i++){const q=760*(2500/760)**chance(i,61),[a,b]=cam.floor((chance(61,i)-.5)*2*(q*.76+20),q),z=terrain(a,b);if(inland(a,b)<60||built(a,b)<30||z<6||z>170||fbm(a*.006,b*.006+3)<.45)continue;const w=9+chance(i,2)*6;m.prism([[a-w-2,b-w-2],[a+w+2,b-w-2],[a+w+2,b+w+2],[a-w-2,b+w+2]],z-14,z+1,M.white);villa(m,a,b,z+1,w,w*.8,12+chance(2,i)*9,warmth[i%4],i);homes++;}
@@ -111,6 +111,8 @@ export function sunport(b,v,w,h){
   const {t,state,night,run,pal}=v,{oval,glow,line,ctx}=b,zones=run.spec.design.zones;
   const supplied=state.stock>28&&!v.dry,power=supplied?1:.14,health=clamp(state.health/100,0,1);
   const k=climateOf(pal,v.env),season=k.light.snow?'bare':k.leafy||(pal.autumn?'autumn':k.name==='blossom'?'blossom':k.oria?'night':'green'),city=raise(b,v,'city|'+k.key+'|'+zones.join(),design(zones,k,season));
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,k,cam,night,()=>firmament(b,v,cam,k,night));
   const {show,sunAt,...scene}=compose(b,v,city,{night,power,growth:o=>clamp(state.structures-o.grow+1,0,1),
     keep:o=>o.until?clamp((o.until-.5-state.structures)*4,0,1):o.when<0?1:clamp((health*1.1-o.when*.8)*8,0,1),

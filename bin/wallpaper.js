@@ -30,7 +30,7 @@ export function wallpaperHTML(data,template){
 
 // The 3D wallpaper (gpu/build-wallpaper.js) draws single runs of these places. Others, and
 // comparisons, play in the canvas player.
-export const PLACES_3D=['island','wild'];
+export const PLACES_3D=['island','wild','alien'];
 export const in3D=data=>!data?.lanes&&PLACES_3D.includes(data?.spec?.world);
 export function wallpaper3D(data,template){
   if(!template.includes('<!--EVOFRAME_REPLAY-->'))throw Error('The 3D wallpaper is out of date. Rebuild it in gpu/ first.');

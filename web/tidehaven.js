@@ -92,7 +92,7 @@ const design=plan('tidehaven',(c)=>{
       if(near<=0||b<-420)return;const l=lane(a,b),n=noise(a*.6,b*.6);if(l<7)to(track,smooth(5.4+n*2.4,3.2,l)*.92);
       const q=Math.hypot(a-square[0],b-square[1]);if(q<34){const e=chance(Math.atan2(b-square[1],a-square[0])*6+Math.floor(q/3.2)*.5,q/3.2);to([paving[0]*(.75+.5*e),paving[1]*(.75+.5*e),paving[2]*(.75+.5*e)],smooth(34,31,q));}
       for(const [x,y,w,e] of plots)if(Math.abs(a-x)<w&&Math.abs(b-y)<e){const r=Math.abs(((a*.42+99)%1)-.5)*2;to([tilled[0]*(.6+.6*r),tilled[1]*(.6+.6*r),tilled[2]*(.6+.6*r)],.94);S.nu+=(r-.5)*.7;}
-    }}),{wide:.94,cols:144});
+    }}),{wide:.94,cols:144,peaks:true});
     sheet(m,cam,()=>0,water(c,(a,b)=>-terrain(a,b),{calm:.35,drain:(a,b)=>flow(a,b)<8&&land(a,b)>-.4?9:0}),{wide:.94,cols:120,skip:q=>q.every(p=>terrain(p[0],p[1])>1.6)});
     woods(m,cam,c,terrain,(a,b,q)=>{if(land(a,b)<2||flow(a,b)<22||q<520||lane(a,b)<16||plots.some(([x,y,w,e])=>Math.abs(a-x)<w+12&&Math.abs(b-y)<e+12)||Math.hypot(a-90,b-60)<190)return 0;const z=terrain(a,b);return z>250?0:smooth(.38,.54,fbm(a*.007+5,b*.007+2))*.95+.05;},{count:3000,seed:14,near:520,far:2300,size:1.15,mixed:c.palms?.7:.42});
     for(let i=0;i<210;i++){const b=-420+chance(3,i)*900,a=shoreA(b)+(chance(i,3)-.45)*26;if(Math.abs(b-206)<34)continue;const z=terrain(a,b);if(z>5)continue;boulder(m,a,b,z,1+chance(i,8)**2*(b<-280?11:6),c.rock,i);}
@@ -132,6 +132,8 @@ let ripples=null,surf=null;
 export function tidehaven(b,v,w,h){
   const {t,state,night,storm,frame,phase}=v,{glow,line,poly,oval,ctx,grad}=b,c=climateOf(v.pal,v.env);
   const city=raise(b,v,'island|'+c.key,design(c)),food=clamp(state.stock/100,0,1),safe=clamp(state.health/100,0,1),extra=v.env?clamp((state.people/v.start-1)*4,0,6):0;
+  // The ground's height, for views that model the high ground in detail.
+  city.heightAt=terrain;
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
   const lights=o=>o.home===undefined?1:state.people===0||state.health<34&&o.home%2===1?0:1;
   const {show,sunAt,...scene}=compose(b,v,city,{night,power:lights,growth:o=>clamp(state.structures+extra-o.grow+1,0,1),keep:o=>clamp(((o.feed?food:safe)*1.05-o.when)*10,0,1),after:o=>{

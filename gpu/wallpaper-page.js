@@ -8,7 +8,7 @@ import { sceneCaption } from '../src/director.js';
 import { density } from '../web/pacing.js';
 import { WorldView } from './world.js';
 
-export const PLACES=['island','wild'];
+export const PLACES=['island','wild','alien'];
 const $=id=>document.getElementById(id),saved=$('savedRun'),SECONDS=4.5,HOLD=6000,FADE=1400;
 const run=saved?importRun(saved.textContent):simulate(located(parsePrompt(packs[document.body.dataset.place||'wild'].demo)));
 const last=run.frames.length-1,canvas=$('view');

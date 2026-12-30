@@ -86,8 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         let spec = object["spec"] as? [String: Any]
         let title = spec?["title"] as? String ?? url.deletingPathExtension().lastPathComponent
-        // The 3D wallpaper draws single runs of the island and the alpine valley so far.
-        let deep = object["lanes"] == nil && ["island", "wild"].contains(spec?["world"] as? String ?? "")
+        // The 3D wallpaper draws single runs of the island, the alpine valley and Glowwood so far.
+        let deep = object["lanes"] == nil && ["island", "wild", "alien"].contains(spec?["world"] as? String ?? "")
         // Keep the run inert inside its script element, as the saved movies do.
         return (json.replacingOccurrences(of: "<", with: "\\u003c"), title, deep)
     }

@@ -39,16 +39,16 @@ export function broadleaf(m,a,b,z,s,color,seed=1,lod=0){
     const r=(inner?.62:.42+chance(seed,k)*.16)*wide*(1-Math.max(0,y)*.18);
     const x=a+Math.cos(q)*ring*wide*.7,y2=b+Math.sin(q)*ring*wide*.7,h=crown+y*deep*.62;
     blob(m,x,y2,h,r,r*(.9+chance(k,seed)*.2),r*.82,mat,grid,lod?.14:.16,seed*5+k);
-    if(lod<2&&!inner)sprigs(m,x,y2,h,r,mat,seed*7+k,lod?5:11);
+    if(!inner)sprigs(m,x,y2,h,r,mat,seed*7+k,lod===2?4:lod?9:20);
   }
 }
-// Small leaf sprays over a clump's sunny side, so its outline reads as leaves and not as a
-// smooth ball.
+// Small leaf sprays all over a clump, so its outline and its light read as leaves and not as
+// a smooth ball.
 function sprigs(m,x,y,z,r,mat,seed,n){
   const f=m.face(r,r,z,seed);
   for(let i=0;i<n;i++){
-    const t=chance(i,seed)*TAU,up=.15+chance(seed,i)*.85,ring=Math.sqrt(1-up*up),d=[Math.cos(t)*ring,Math.sin(t)*ring,up],s=r*(.34+chance(i+5,seed)*.2);
-    const u=[-d[1],d[0],0].map(v=>v/Math.max(.2,ring)),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],o=[x+d[0]*r*.92,y+d[1]*r*.92,z+d[2]*r*.8],tw=chance(i,seed+3)*TAU,c=Math.cos(tw),sn=Math.sin(tw);
+    const t=chance(i,seed)*TAU,up=-.2+chance(seed,i)*1.15,ring=Math.sqrt(Math.max(0,1-up*up)),d=[Math.cos(t)*ring,Math.sin(t)*ring,up],s=r*(.42+chance(i+5,seed)*.3);
+    const u=[-d[1],d[0],0].map(v=>v/Math.max(.2,ring)),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],o=[x+d[0]*r*1.02,y+d[1]*r*1.02,z+d[2]*r*.86],tw=chance(i,seed+3)*TAU,c=Math.cos(tw),sn=Math.sin(tw);
     const corner=(p,q)=>{const e=p*c-q*sn,g=p*sn+q*c;return m.vertex([o[0]+(u[0]*e+v[0]*g)*s,o[1]+(u[1]*e+v[1]*g)*s,o[2]+(u[2]*e+v[2]*g)*s],d,p,q);};
     const n0=corner(-1,0),n1=corner(0,-.7),n2=corner(1,0),n3=corner(0,.7);m.tri(n0,n1,n2,mat,f);m.tri(n0,n2,n3,mat,f);
   }
