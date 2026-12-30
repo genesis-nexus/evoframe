@@ -55,13 +55,14 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   for(let i=0;i<frames&&!failed;i++){
     await draw(i,x);const f=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,config.bitrateMode==='quantizer'?{keyFrame:i===0,vp9:{quantizer:38}}:{keyFrame:i%key===0});f.close();
     while(enc.encodeQueueSize>4)await wait(2);
-    if(i%20===0){$('now').textContent=name+' '+i+'/'+frames;await wait(0);}
+    // The page stays awake for its reader between two frames.
+    if(i%10===0)$('now').textContent=name+', frame '+i+' of '+frames;await wait(0);
   }
   await enc.flush();if(failed)throw failed;muxer.finalize();const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
   log(name+': '+frames+' frames, '+Math.round((performance.now()-t0)/frames)+' ms each, '+(blob.size/1e6).toFixed(1)+' MB, '+config.codec);return blob;
 }
 async function send(name,blob){if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets){log('No asset store');return;}const a=await assets.upload(blob);log('SAVED '+name+' '+a.id+' '+a.sizeBytes);self.saved?.(name);}
-const K=2,big=[1920,1080],small=[1280,720],shot=(s,{seconds=9,fps=30}={},[W,H]=shots.indexOf(s)>10?small:big)=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:W,h:H,bitrate:3e7},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
+const K=1.5,big=[1920,1080],small=[1280,720],shot=(s,{seconds=9,fps=30}={},[W,H]=shots.indexOf(s)>10?small:big)=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:W,h:H,bitrate:3e7},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
   const t=i/fps,time=s.time+t*(s.pace||0),settings={...FRAME,...s.view,clock:s.time*4.5+t};if(!ready){view.size(W*K,H*K);await settle(run,s.time,settings);ready=true;}
   view.render(run,time,settings);x.drawImage(canvas,0,0,W,H);
 };})());
@@ -77,9 +78,17 @@ const seasons=()=>{const lanes=islandComparison().lanes,N=246;let ready=false;re
 let busy=false;const job=f=>async()=>{if(busy)return;busy=true;try{if(!view)await begin();await f();log('DONE');}catch(e){log('FAILED '+(e?.stack||e));}busy=false;};
 $('stills').onclick=job(async()=>{for(const s of shots.filter(s=>wanted().includes(s.id))){const c=await still(s);const f=document.createElement('figure');f.append(c,s.id);$('sheet').append(f);await beat();}});
 const wanted=()=>{const w=$('only').value.trim().split(/[\s,]+/).filter(Boolean);return w.length?w:[...shots.map(s=>s.id),'seasons'];};
-// Films that are saved already are left out when the page has to start again.
-const done=()=>{try{return JSON.parse(localStorage.getItem('films-v6')||'[]');}catch{return [];}};
-$('films').onclick=job(async()=>{for(const id of wanted()){if(done().includes(id)){self.saved?.(id);continue;}const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));try{localStorage.setItem('films-v6',JSON.stringify([...done(),id]));}catch{}}});
+// Each saved film leaves a small text file whose length names it, so that a page which has to
+// start again goes on with the next one.
+const names=[...shots.map(s=>s.id),'seasons'],ROUND=7000;let saved=new Set();
+const store=()=>self.claude?.use('assets');
+async function recall(){try{for(const a of (await(await store()).list()).assets)if(a.contentType==='text/plain'&&names[a.sizeBytes-ROUND])saved.add(names[a.sizeBytes-ROUND]);}catch{}}
+async function mark(id){saved.add(id);try{await(await store()).upload(new Blob([' '.repeat(ROUND+names.indexOf(id))],{type:'text/plain'}));}catch(e){log('No note for '+id+': '+(e?.message||e));}}
+$('films').onclick=job(async()=>{
+  await recall();const list=wanted().filter(id=>!saved.has(id));self.begun?.(list.length);
+  for(const id of list){const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));await mark(id);}
+  self.finished?.();
+});
 // Opened for the website's owner, the page makes every film by itself.
 if(document.body.dataset.only)$('only').value=document.body.dataset.only;
-if(document.body.dataset.auto)$('films').click();
+$('start').onclick=()=>{$('start').hidden=true;$('films').click();};
