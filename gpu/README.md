@@ -31,7 +31,7 @@ To build on it: `WorldView` in `world.js` takes a canvas, `await view.start()`, 
 
 ## In the player
 
-The main player draws the island, the alpine valley and the city (Sunport) with `WorldView`, in a canvas over its own (`web/depth.js`). Its pan and zoom turn and narrow the same eye. The canvas still draws them while the graphics card starts, where neither WebGPU nor WebGL 2 is there, in a comparison of lanes and while a disaster plays. `#canvas` in the address, or `data-depth="off"` on the page, keeps the canvas for every place.
+The main player draws every outdoor place with `WorldView`, disasters included (`weather.js`: rain, snow, a rough sea, storm light, lightning, a shaking camera, the tornado's funnel, flames, smoke and burnt trees, all measured by `web/fury.js`): the island, the alpine valley, Sunport, Meridian City, Ashport, the Mars colony, Glowwood and the office tower, in a canvas over its own (`web/depth.js`). Its pan and zoom turn and narrow the same eye. The canvas still draws them while the graphics card starts, where neither WebGPU nor WebGL 2 is there, in a comparison of lanes and while a disaster plays. `#canvas` in the address, or `data-depth="off"` on the page, keeps the canvas for every place.
 
 The player builds with no install: `bin/inline.js` takes Three.js from `vendor/three/three.js`, three.js 0.188.0 in one minified module, and makes the 3D modules only when the player first needs them, so the worker never reads them. `node vendor.js` writes that copy again after a change of version in `package.json`, and `node vendor.js --check`, part of `npm run check` here, says whether the copy in the repository is the one it makes. `vendor/three/VERSION` holds the version and the copy's SHA-256, which the root tests compare.
 

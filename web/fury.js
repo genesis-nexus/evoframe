@@ -79,7 +79,7 @@ export function fury(v,list,{indoors=false,still=false}={}){
   const beat=find('earthquake'),shock=beat?quake*(Math.exp(-(beat.age%1)*2.6)*(beat.age<1?1:.5)+.34*Math.max(0,Math.sin(t*.9)-.55)+.1):0;
   // Lightning: at most one flash in about four seconds, somewhere along the horizon.
   const slot=Math.floor(t/4.1),since=t-slot*4.1-hash(slot,3)*1.4,bolt=thunder>.15&&hash(slot,1)<.35+.5*thunder&&since>=0&&since<.5?{f:since<.09?1:since<.16?.25:since<.24?.8:Math.max(0,1-(since-.24)/.26)*.6,x:(hash(slot,5)-.5)*1.5,seed:slot}:null;
-  const own={list,wind,shock,flash:bolt?bolt.f:0};
+  const own={list,wind,shock,flash:bolt?bolt.f:0,bolt};
   own.shake=still||!shock?[0,0]:[0,1].map(i=>(wave(t*17+i*31,i*7,997,997)-.5)*shock*17+(wave(t*31+i*13,i*3+2,997,997)-.5)*shock*7);
   // Racing clouds and the bolt stand behind the land.
   own.sky=(b,cam,w)=>{
@@ -115,6 +115,10 @@ export function fury(v,list,{indoors=false,still=false}={}){
   const falling=()=>{const out=[],every=1.25;for(let j=0;j<6;j++){const n=Math.floor(t/every)-j+1,born=n*every+hash(n,1)*.8,after=t-born;if(after<-1.1||hash(n,7)>.35+.65*stars)continue;const p=site.spots[Math.floor(hash(n,2)*site.spots.length)];out.push({n,after,at:[p[0]+(hash(n,3)-.5)*70,p[1]+(hash(n,4)-.5)*50],size:.7+hash(n,5)*.9});}return out;};
   // Fire runs from tree to tree. Behind the front they stand charred.
   let burning=null;
+  // For the graphics card: where the funnel stands and how far it has risen, and the trees
+  // that burn. The canvas draws both from the same numbers.
+  if(twister>.03){const d=find('tornado'),[a,q]=along(site.path,clamp((d.age+.04)/(d.span*1.02),0,1));own.funnel={a,q,up:smooth(0,.22,d.age)*smooth(0,.16,d.span-d.age),thick:12.5+8*d.force,wet};}
+  own.burning=city=>fire>.02?blaze(city):[];
   function blaze(city){
     if(burning)return burning;const d=find('wildfire'),[a0,b0]=site.fire,front=60+smooth(0,1,d.age/Math.max(1,d.span))*560,water=city.light.flood?.z??-1e9;
     return burning=city.objects.filter(o=>o.tree&&o.when!==-1).map(o=>{const a=(o.area[0]+o.area[2])/2,q=(o.area[1]+o.area[3])/2,z=city.floorAt?.(a,q)??0,r=Math.hypot(a-a0,q-b0)+hash(a,q)*70,[x,y]=place(city,a,q,z),s=city.cam.focal/city.cam.away(a,q);return {o,a,q,x,y,s,state:z<water||hash(q,a)<.12?'safe':r>front?'safe':r>front-190?'fire':'burnt',heat:clamp(Math.min((front-r)/40,(r-front+190)/70),0,1)*Math.min(1,d.k*1.6)};});

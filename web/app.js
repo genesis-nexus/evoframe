@@ -77,10 +77,11 @@ function draw(){
     dirty=!!camera?.pending;return;
   }
   const office=run.spec.world==='office';
-  if(!office&&deep.draw(run,time,{clock:time*generationSeconds,center,heightUnit,widthUnit,zoom,panX:dx,panY:dy,settled:!playing})){
+  const tower=office&&currentView()==='tower',frame={center:tower?(filmMode?.535:compact?.533:.51):center,heightUnit:tower?(filmMode?745:compact?920:1000):heightUnit,widthUnit:tower?410:widthUnit};
+  if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing})){
     // The pan and the zoom keep the same reach as on the canvas.
-    const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/widthUnit,H/heightUnit),W/1680,H/1330)*zoom,deep:true};
-    dirty=false;return;
+    const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/frame.widthUnit,H/frame.heightUnit),W/1680,H/1330)*zoom,deep:true};
+    dirty=deep.fresh;return;
   }
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
