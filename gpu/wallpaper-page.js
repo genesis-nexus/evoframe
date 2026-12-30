@@ -35,4 +35,4 @@ async function begin(){
 begin().catch(error=>{console.error(error?.stack||error);$('wait').children[0].textContent='This screen could not start the 3D wallpaper';$('wait').children[1].textContent=String(error?.message||error).slice(0,200);document.body.dataset.ready='failed';});
 requestAnimationFrame(tick);
 // A host app pauses the wallpaper while the screen sleeps or is locked.
-window.evoframeWallpaper={pause(on){paused=!!on;before=0;},captions(on){document.body.classList.toggle('captions',!!on);},seek(gen){time=Math.max(0,Math.min(last+.98,+gen||0));restingUntil=0;painted=0;}};
+window.evoframeWallpaper={pause(on){paused=!!on;before=0;},captions(on){document.body.classList.toggle('captions',!!on);},get triangles(){let n=0;view?.scene.traverseVisible(o=>{if(o.isMesh&&o.geometry.index)n+=o.geometry.index.count/3*(o.count||1);});return n;},seek(gen){time=Math.max(0,Math.min(last+.98,+gen||0));restingUntil=0;painted=0;}};
