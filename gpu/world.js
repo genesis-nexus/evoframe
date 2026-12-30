@@ -248,7 +248,9 @@ export class WorldView{
     const horizon=H*center+cam.horizon*scale;camera.setViewOffset(W,H,0,(H/2-horizon)*(1-Math.min(1,Math.abs(look.tilt)*3)),W,H);camera.updateMatrixWorld();
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
-  render(run,time,settings={}){const take=this.arrange(run,time,settings);this.pipe.render();return take;}
+  // Three.js draws a scene once for each turn of its own clock, which ticks with the screen.
+  // The clock moves on here, so that two pictures drawn between two ticks aren't the same.
+  render(run,time,settings={}){const take=this.arrange(run,time,settings);this.renderer._nodes?.nodeFrame?.update();this.pipe.render();return take;}
   // Puts everything where it stands at a moment, ready to be drawn.
   arrange(run,time,settings={}){
     this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.nearest(city,{run,time,settings}),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;

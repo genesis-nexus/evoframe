@@ -74,8 +74,8 @@ let busy=false;const job=f=>async()=>{if(busy)return;busy=true;try{if(!view)awai
 $('stills').onclick=job(async()=>{for(const s of shots.filter(s=>wanted().includes(s.id))){const c=await still(s);const f=document.createElement('figure');f.append(c,s.id);$('sheet').append(f);await beat();}});
 const wanted=()=>{const w=$('only').value.trim().split(/[\s,]+/).filter(Boolean);return w.length?w:[...shots.map(s=>s.id),'seasons'];};
 // Films that are saved already are left out when the page has to start again.
-const done=()=>{try{return JSON.parse(localStorage.getItem('films-v4')||'[]');}catch{return [];}};
-$('films').onclick=job(async()=>{for(const id of wanted()){if(done().includes(id)){self.saved?.(id);continue;}const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));try{localStorage.setItem('films-v4',JSON.stringify([...done(),id]));}catch{}}});
+const done=()=>{try{return JSON.parse(localStorage.getItem('films-v5')||'[]');}catch{return [];}};
+$('films').onclick=job(async()=>{for(const id of wanted()){if(done().includes(id)){self.saved?.(id);continue;}const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));try{localStorage.setItem('films-v5',JSON.stringify([...done(),id]));}catch{}}});
 // Opened for the website's owner, the page makes every film by itself.
 if(document.body.dataset.only)$('only').value=document.body.dataset.only;
 if(document.body.dataset.auto)$('films').click();
