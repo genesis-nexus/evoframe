@@ -18,7 +18,7 @@ import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
-import { Weather,drown,swell } from './weather.js';
+import { Weather,soak,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
 export const UNIT=10.4/1.75;
@@ -176,7 +176,7 @@ export class WorldView{
     }
     const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),lain=paved(laid);
     // Flood water covers whatever stands below its level.
-    for(const m of [...solid.flat(),...corner,leaf,dirt,flat,lain])if(m?.colorNode)m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
+    for(const m of [...solid.flat(),...corner,leaf,dirt,flat,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
       let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];

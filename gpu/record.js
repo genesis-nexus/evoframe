@@ -122,6 +122,25 @@ function sweep(weather,city){
     if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k,o.tall??60]);
   });
 }
+// What the other disasters break. A meteor wrecks and sets fire to what stands where it
+// lands; a quake brings down some of the buildings along its cracks; a hurricane blows down
+// trees. Each is told the same way as the tornado's damage (sweep).
+const chance=(i,j)=>{const x=Math.sin(i*12.9898+j*78.233)*43758.5453;return x-Math.floor(x);};
+function shatter(weather,city,height){
+  const centre=o=>{const [a0,b0,a1,b1]=o.area;return [(a0+a1)/2,(b0+b1)/2,Math.min(30,Math.max(a1-a0,b1-b0)/2)];};
+  const hit=(i,o,k,dir)=>{if(k<=.01||(weather.torn.get(i)?.k||0)>=k)return;weather.torn.set(i,{k,dir,tree:!!o.tree});const [a,q,half]=centre(o);if(!o.tree)weather.wrecks.push([a,q,o.base??height(a,q),half,k,o.tall??60]);else weather.wrecks.push([a,q,o.base??height(a,q),7,k*.6,8]);};
+  const level=id=>{const d=weather.list.find(x=>x.id===id);return d?d.k*Math.min(1.5,.55+.45*d.force):0;};
+  city.objects.forEach((o,i)=>{
+    if(!o.area||o.when===-1)return;const [a,q,half]=centre(o);
+    for(const m of weather.meteors){if(m.after<0)continue;const [x,y]=m.at,d=Math.hypot(a-x,q-y),r=40*m.size;if(d>r+half*.6)continue;
+      const k=Math.min(1,m.after/.5)*Math.min(1,1.3-.7*d/(r+half*.6)),l=d||1;hit(i,o,k,[(a-x)/l,(q-y)/l]);
+      // The building nearest the strike burns for a while, low among its ruins.
+      if(!o.tree&&k>.55&&m.after<16&&!weather.fires.some(f=>f.of===i||f.from===m.n))weather.fires.push({of:i,from:m.n,a,q,z:o.base??height(a,q),heat:Math.max(.25,1-m.after/16)*.8,tall:Math.min(o.tall??30,26)});}
+    if(!o.tree&&chance(i,3)<.6)for(const {pts} of weather.cracks){let best=1e9,dir=[1,0];for(let j=1;j<pts.length;j++){const d=Math.hypot(a-pts[j][0],q-pts[j][1]);if(d<best){best=d;const da=pts[j][0]-pts[j-1][0],dq=pts[j][1]-pts[j-1][1],l=Math.hypot(da,dq)||1;dir=[-dq/l,da/l];}}
+      if(best<40+half)hit(i,o,(.45+.4*chance(3,i))*Math.min(1,pts.length/12)*(1-.4*best/(40+half)),dir);}
+    const storm=level('hurricane');if(o.tree&&storm>.3&&chance(i,7)<.5)hit(i,o,Math.min(1,(storm-.3)*3),[.62,.78]);
+  });
+}
 export function fury(v,list,o={}){
   const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
   // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
@@ -135,7 +154,8 @@ export function fury(v,list,o={}){
       // A quake's cracks and the meteors' craters, with the ground's height at each point.
       const height=city.heightAt||city.floorAt||(()=>0);
       weather.cracks=(f.cracks?.(city.floorAt||(()=>0))||[]).map(({pts,w})=>({w,pts:pts.map(([a,q,r])=>[a,q,height(a,q),r])}));
-      weather.meteors=(f.meteors?.()||[]).map(m=>({...m,z:height(...m.at)})).filter(m=>m.z>-1);}
+      weather.meteors=(f.meteors?.()||[]).map(m=>({...m,z:height(...m.at)})).filter(m=>m.z>-1);
+      shatter(weather,city,height);}
   };
   return new Proxy(f,{get:(t,k)=>k==='pose'?pose:typeof t[k]==='function'?()=>undefined:t[k]});
 }

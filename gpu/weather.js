@@ -98,6 +98,11 @@ function crater(){
 // Flood water over everything below its level, as the canvas floods each pixel under it:
 // brown and murky, ruffled and slowly flowing. The place's own materials take it (drown).
 export const flood={level:uniform(-1e6),deep:uniform(new THREE.Color()),shallow:uniform(new THREE.Color()),time:uniform(0)};
+// The place's materials under flood water: its color and a wet shine.
+export function soak(m){
+  if(!m?.colorNode)return;const p=positionWorld,wet=smoothstep(flood.level.add(.04),flood.level.sub(.04),p.y),ripple=noise(p.x.mul(2.3).add(flood.time.mul(.6)),p.z.mul(2.9).sub(flood.time.mul(.4)));
+  m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);m.roughnessNode=mix(m.roughnessNode??float(.9),ripple.mul(.12).add(.04),wet);
+}
 export function drown(color){
   const p=positionWorld,{level,deep,shallow,time}=flood,wet=smoothstep(level.add(.04),level.sub(.04),p.y);
   const flow=noise(p.x.mul(.05).add(time.mul(.05)),p.z.mul(.12)),fine=noise(p.x.mul(.9).add(time.mul(.4)),p.z.mul(1.7).sub(time.mul(.25)));
@@ -170,15 +175,17 @@ export class Weather{
   // A quake's cracks, the meteors' craters and flood water.
   marks(weather,time,day,camera,water){
     const M=this.metres,cracks=weather?.cracks||[],key=cracks.map(c=>c.pts.length).join(',');
-    if(key!==this.cracked){this.cracked=key;this.dust.set(cracks,M,2.2,.6);this.chasm.set(cracks,M,1.4,.9);}
+    if(key!==this.cracked){this.cracked=key;this.dust.set(cracks,M,3.6,.6);this.chasm.set(cracks,M,2.2,.9);}
     this.dust.tone.value.setRGB(.3,.25,.2).multiplyScalar(.4+.6*day);
     const stones=weather?.meteors||[];
     while(this.craters.length<stones.length){const c=crater(),f=flame(true),ball=flame(false);this.scene.add(c.mesh,f.sprite,ball.sprite);this.craters.push({c,f,ball});}
     this.craters.forEach(({c,f,ball},i)=>{
-      const m=stones[i],hit=!!m&&m.after>=0;c.mesh.visible=hit;f.sprite.visible=hit;ball.sprite.visible=!!m&&m.after<0;if(!m)return;
-      const [a,q]=m.at,r=36*m.size,at=M(a,q,m.z+.7);
-      if(hit){c.mesh.position.copy(at);c.mesh.scale.setScalar(M(r,0,0).x);c.heat.value=Math.max(0,1-m.after/3.2);
-        f.sprite.position.copy(M(a,q,m.z+r*1.2));f.sprite.scale.set(M(r*3,0,0).x,M(r*5,0,0).x,1);f.time.value=time+i;f.k.value=Math.max(0,1-m.after/5.4)*(.55+.45*day);}
+      const m=stones[i],hit=!!m&&m.after>=0;c.mesh.visible=hit;f.sprite.visible=hit;ball.sprite.visible=!!m&&m.after<0;if(!m)return;c.heat.value=hit?Math.max(0,1-m.after/6):0;
+      const [a,q]=m.at,r=40*m.size,at=M(a,q,m.z+.7);
+      if(hit){c.mesh.position.copy(at);c.mesh.scale.setScalar(M(r,0,0).x);
+        // A column of smoke that rises and thins over half a minute, and fire in the pit while it is hot.
+        const fade=Math.max(0,1-m.after/30);f.sprite.visible=fade>0;f.sprite.position.copy(M(a,q,m.z+r*3));f.sprite.scale.set(M(r*2.4,0,0).x,M(r*6.5,0,0).x,1);f.time.value=time+i;f.k.value=fade*(.55+.45*day);
+        ball.sprite.visible=c.heat.value>.15;ball.sprite.position.copy(M(a,q,m.z+r*.5));ball.sprite.scale.set(M(r*1.3,0,0).x,M(r*1.8,0,0).x,1);ball.time.value=time+i;ball.k.value=c.heat.value;}
       else{const d=-m.after;ball.sprite.position.copy(M(a-d*420,q-d*120,m.z+d*900));ball.sprite.scale.set(M(r*1.4,0,0).x,M(r*2.6,0,0).x,1);ball.time.value=time+i;ball.k.value=1;}
     });
     // Flood water at its level (drown).
@@ -202,6 +209,8 @@ export class Weather{
     // Round a wrecked building, a heap of its broken walls, highest against the walls, as tall
     // as the part of it that has sunk.
     for(const [j,[a,q,z,half,k,tall]] of [...(weather?.wrecks||[]),...(weather?.shaken||[])].entries()){if(k<.3)continue;const heap=Math.min(tall*.55,90)*k*.55;for(let i=0;i<30&&n<520;i++){const ang=hash(j,i)*6.3,d=half*(.55+hash(i,j)*.75),up=heap*(1-Math.max(0,(d/half-.55)/.75))*hash(j+7,i);put(this.ground,a+Math.cos(ang)*d,q+Math.sin(ang)*d,z+.6+up,[5+hash(i+9,j)*14,3+hash(j,i+9)*8,2+hash(i,j+5)*5],hash(i+3,j)*6.3,(hash(j+3,i)-.5)*1.1);}}
+    // Earth and stone thrown out round each crater.
+    for(const [j,m] of (weather?.meteors||[]).entries()){if(m.after<0)continue;const r=40*m.size;for(let i=0;i<22&&n<520;i++){const ang=hash(j+40,i)*6.3,d=r*(.75+hash(i,j+40)*.9);put(this.ground,m.at[0]+Math.cos(ang)*d,m.at[1]+Math.sin(ang)*d,m.z+1,[4+hash(i,j+41)*9,3+hash(j+41,i)*7,2+hash(i+4,j)*4],hash(i,j+42)*6.3,(hash(j+42,i)-.5)*1.2);}}
     this.ground.count=n;this.ground.instanceMatrix.needsUpdate=true;
     // Debris circling up inside the funnel, as the funnel's own wall bends and turns.
     n=0;const H=on?330*f.up:0;if(H>5){const base=M(f.a,f.q,f.z??0);for(let i=0;i<180;i++){const h=hash(i,11)**1.4*.6,spin=time*(3.4-h*2.2)+hash(i,12)*6.3,radius=f.thick*(.75+h*3+hash(i,13)*.6),bend=16*h*Math.sin(time*.9+h*2.6)+6*h*Math.sin(time*1.7+h*5)+42*h*h;
