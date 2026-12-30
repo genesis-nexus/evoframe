@@ -5,12 +5,14 @@
 // every corner instead, and the graphics card adds the fine grain.
 import * as THREE from 'three/webgpu';
 import { S,W,noise as value } from '../web/architect.js';
+import { late,whole } from './slices.js';
 
 // Surfaces that are painted at their corners. Everything else goes onto the picture.
 const LEAVES=new Set(['needle','canopy','leaf']),OPEN=new Set(['ground','water']);
 const ids=new WeakMap();let made=0;const idOf=m=>{if(!ids.has(m))ids.set(m,made++);return ids.get(m);};
 const reset=()=>{S.r=S.g=S.b=0;S.nu=S.nv=0;S.nn=1;S.sun=1;S.occ=1;S.glass=0;S.gloss=0;S.mirror=0;S.er=S.eg=S.eb=0;S.pane=0;W.eu=W.ev=W.su=W.sv=0;W.lit=true;};
-const srgb=x=>Math.round(255*Math.min(1,Math.max(0,x))**(1/2.2));
+// The brightness curve of a screen, read from a table: a picture asks for it millions of times.
+const CURVE=Uint8Array.from({length:32769},(_,i)=>Math.round(255*(i/32768)**(1/2.2))),srgb=x=>CURVE[x<=0?0:x>=1?32768:x*32768+.5|0];
 
 export class Painter{
   // `unit` is floor units in a metre. `density` is texels per floor unit on the picture, and
@@ -23,9 +25,12 @@ export class Painter{
   // Adds a model. `corners` paints every surface at its corners, as for ground and woods.
   // `sort` may name a group for each material, to give it its own mesh. It is also given the
   // triangle and the model, to split one material between groups.
-  add(m,{corners=false,sort=()=>'',name='',detail=1}={}){
+  // `adding` and `finishing` do the same in steps (slices.js).
+  add(m,more){return whole(this.adding(m,more));}
+  *adding(m,{corners=false,sort=()=>'',name='',detail=1}={}){
     const {P,N,T,I,M,F,faces}=m,buckets=new Map();
     for(let t=0;t<M.length;t++){
+      if(late())yield;
       const mat=M[t],group=sort(mat,t,m);if(group===null)continue;
       const kind=LEAVES.has(mat.kind)?'leaf':(typeof corners==='function'?corners(mat):corners)||OPEN.has(mat.kind)?'corner':'atlas',key=kind+'|'+group+'|'+(mat.two?2:1);
       if(!buckets.has(key))buckets.set(key,{kind,group,two:!!mat.two,name,P:[],N:[],C:[],E:[],U:[],I:[],seen:new Map()});
@@ -49,23 +54,24 @@ export class Painter{
   // Packs every face onto the picture, paints it and returns the picture's two layers: color
   // with gloss, and the light that the surface gives off at night.
   get empty(){return !this.faces.some(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);}
-  finish(){
+  finish(){return whole(this.finishing());}
+  *finishing(){return picture(yield* this.painting());}
+  *painting(){
     let k=this.density;const pad=2,list=this.faces.filter(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);
     const fit=k=>{let x=0,y=0,row=0;for(const f of [...list].sort((p,q)=>(q.box[3]-q.box[1])*q.detail-(p.box[3]-p.box[1])*p.detail)){const w=Math.ceil((f.box[2]-f.box[0])*k*f.detail)+pad*2,h=Math.ceil((f.box[3]-f.box[1])*k*f.detail)+pad*2;if(w>this.size)return false;if(x+w>this.size){x=0;y+=row;row=0;}f.at=[x,y,w,h];x+=w;row=Math.max(row,h);}return y+row<=this.size;};
-    while(!fit(k))k*=.85;
+    while(!fit(k)){k*=.85;if(late())yield;}
     const size=this.size,color=new Uint8Array(size*size*4),light=new Uint8Array(size*size*4);
     for(const f of list){
       const [x0,y0,w,h]=f.at,[u0,v0]=f.box,place=this.affine(f),kk=k*f.detail;
-      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      for(let j=0;j<h;j++){if(late())yield;for(let i=0;i<w;i++){
         const u=u0+(i-pad+.5)/kk,v=v0+(j-pad+.5)/kk,[a,b,z]=place(u,v),q=((y0+j)*size+x0+i)*4;
         reset();W.nz=f.nz;W.far=300;f.mat.paint(u,v,f.info[0],f.info[1],f.info[2],f.info[3],f.mat,a,b,z);this.settle(f.mat,f.nz,a,b);
         const o=S.occ*(S.glass?.6:1);color[q]=srgb(S.r*o);color[q+1]=srgb(S.g*o);color[q+2]=srgb(S.b*o);color[q+3]=Math.round(255*Math.min(1,S.gloss));
         light[q]=srgb(S.er*.5);light[q+1]=srgb(S.eg*.5);light[q+2]=srgb(S.eb*.5);light[q+3]=S.glass?255:0;
-      }
+      }}
       for(const [g,j,u,v] of f.uses){g.U[j*2]=(x0+pad+(u-u0)*kk)/size;g.U[j*2+1]=(y0+pad+(v-v0)*kk)/size;}
     }
-    const texture=data=>{const t=new THREE.DataTexture(data,size,size);Object.assign(t,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,anisotropy:8,flipY:false,needsUpdate:true});return t;};
-    this.density=k;return {color:texture(color),light:texture(light)};
+    this.density=k;return {size,color,light};
   }
   // Floor points for the surface coordinates of a face, from three of its corners.
   affine(f){
@@ -73,13 +79,22 @@ export class Painter{
     for(const t of tris.slice(0,40)){const v=[0,1,2].map(k=>I[t*3+k]),[a,b,c]=v,du1=T[b*2]-T[a*2],dv1=T[b*2+1]-T[a*2+1],du2=T[c*2]-T[a*2],dv2=T[c*2+1]-T[a*2+1],d=du1*dv2-du2*dv1;if(Math.abs(d)>area){area=Math.abs(d);best={v,d,du1,dv1,du2,dv2};}}
     if(!best){f.nz=1;return ()=>[0,0,0];}
     const {v:[a,b,c],d,du1,dv1,du2,dv2}=best,p=k=>[P[k*3],P[k*3+1],P[k*3+2]],A=p(a),B=p(b),C=p(c),eu=[0,1,2].map(i=>((B[i]-A[i])*dv2-(C[i]-A[i])*dv1)/d),ev=[0,1,2].map(i=>((C[i]-A[i])*du1-(B[i]-A[i])*du2)/d),u0=T[a*2],v0=T[a*2+1];
-    f.nz=N[a*3+2];return (u,v)=>[0,1,2].map(i=>A[i]+eu[i]*(u-u0)+ev[i]*(v-v0));
+    const [A0,A1,A2]=A,[e0,e1,e2]=eu,[g0,g1,g2]=ev,at=[0,0,0];
+    // One list serves every texel, so nothing is left behind for each of them.
+    f.nz=N[a*3+2];return (u,v)=>{const p=u-u0,q=v-v0;at[0]=A0+e0*p+g0*q;at[1]=A1+e1*p+g1*q;at[2]=A2+e2*p+g2*q;return at;};
   }
 }
+// The two layers of a painted picture, for the graphics card.
+export function picture({size,color,light}){
+  const texture=data=>{const t=new THREE.DataTexture(data,size,size);Object.assign(t,{colorSpace:THREE.SRGBColorSpace,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,anisotropy:8,flipY:false,needsUpdate:true});return t;};
+  return {color:texture(color),light:texture(light)};
+}
+// A painted part with its lists packed, small enough to hand from a worker to the page.
+export const pack=({kind,group,two,name,P,N,U,C,E,I})=>({kind,group,two,name,P:Float32Array.from(P),N:Float32Array.from(N),U:Float32Array.from(U),C:Float32Array.from(C),E:Float32Array.from(E),I:P.length/3>65535?Uint32Array.from(I):Uint16Array.from(I)});
 // A mesh's geometry. Pictured parts carry their place on the picture in `uv`; parts painted at
 // their corners carry color, glow, gloss and shade there.
 export function geometry(g){
-  const o=new THREE.BufferGeometry(),set=(name,list,n)=>o.setAttribute(name,new THREE.BufferAttribute(Float32Array.from(list),n));
+  const o=new THREE.BufferGeometry(),set=(name,list,n)=>o.setAttribute(name,new THREE.BufferAttribute(ArrayBuffer.isView(list)?list:Float32Array.from(list),n));
   set('position',g.P,3);set('normal',g.N,3);set('uv',g.U,2);set('paint',g.C,3);set('glow',g.E,3);
-  o.setIndex(new THREE.BufferAttribute(g.P.length/3>65535?Uint32Array.from(g.I):Uint16Array.from(g.I),1));o.computeBoundingSphere();return o;
+  o.setIndex(new THREE.BufferAttribute(ArrayBuffer.isView(g.I)?g.I:g.P.length/3>65535?Uint32Array.from(g.I):Uint16Array.from(g.I),1));o.computeBoundingSphere();return o;
 }

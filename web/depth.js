@@ -1,4 +1,5 @@
 import { load } from 'lazy:../gpu/world.js';
+import { atTime } from '../src/environment.js';
 
 // Every outdoor place, from the island to the ruined city and the office tower, is drawn by the graphics card with Three.js, in a
 // canvas laid over the player's own. The player's canvas still draws them while the
@@ -8,7 +9,7 @@ export const deep=new Set(['island','wild','city','metro','dystopia','orbit','al
 // `#canvas` in the address, or data-depth="off" on the page, keeps the canvas for everything.
 const allowed=()=>typeof document==='object'&&document.body.dataset.depth!=='off'&&!/(^#|&)canvas\b/.test(location.hash)&&(typeof navigator==='object'&&'gpu' in navigator||!!document.createElement('canvas').getContext('webgl2'));
 export function depth(under,{ready=()=>{}}={}){
-  let view=null,state=allowed()?'idle':'off',shown=false,last=null,seen=null,fresh=0;
+  let view=null,state=allowed()?'idle':'off',shown=false,last=null,seen=null,fresh=0,here=null,ahead=null;
   const layer=document.createElement('canvas');layer.id='depth';layer.setAttribute('aria-hidden','true');under.after(layer);
   const show=on=>{if(shown!==on){shown=on;layer.classList.toggle('shown',on);}};
   async function start(run,time,settings){
@@ -18,7 +19,7 @@ export function depth(under,{ready=()=>{}}={}){
       view=new WorldView(layer,{phone});await view.start();view.size(under.width,under.height);
       await view.warm(run,time,settings);
       layer.addEventListener('webglcontextlost',()=>{state='failed';show(false);});
-      state='ready';document.body.dataset.depth=view.backend;ready();
+      here=[run.spec.world,run.spec.environment?.planet,run.spec.environment?.location,settings.officeView==='tower'].join();state='ready';document.body.dataset.depth=view.backend;ready();
     }catch(error){console.warn('The 3D view could not start, so the canvas draws every place',error);state='failed';show(false);}
   }
   return {
@@ -41,7 +42,14 @@ export function depth(under,{ready=()=>{}}={}){
       if(view){const focal=1273;view.look={yaw:Math.max(-.6,Math.min(.6,panX/focal)),tilt:Math.max(-.25,Math.min(.25,panY/focal)),zoom:Math.min(3,zoom)};}
       if(state==='idle')start(run,time,settings);
       if(state!=='ready')return false;
-      try{view.size(under.width,under.height);const take=view.render(run,time,settings);last=[run,time,settings];
+      try{
+        // The canvas goes on drawing until another place is ready, and the next season's look
+        // is made before it comes.
+        const env=run.spec.environment,key=[world,env?.planet,env?.location,settings.officeView==='tower'].join();
+        if(key!==here){view.size(under.width,under.height);if(!view.ready(run,time,settings)){show(false);return false;}here=key;ahead=null;}
+        const next=Math.min(run.frames.length-1,Math.floor(time)+2);
+        if(env&&next!==ahead){ahead=next;const a=atTime(env,time),b=atTime(env,next);if(a.season!==b.season||a.snow!==b.snow||a.rain!==b.rain||a.dust!==b.dust)view.foresee(run,next+.01,settings);}
+        view.size(under.width,under.height);const take=view.render(run,time,settings);last=[run,time,settings];
         // A new place compiles its shaders over the next frames, so a paused view keeps drawing
         // for a moment after it changes.
         if(take.city.id!==seen){seen=take.city.id;fresh=90;}else if(fresh)fresh--;}catch(error){console.warn('The 3D view stopped, so the canvas draws again',error?.stack||error);state='failed';show(false);return false;}

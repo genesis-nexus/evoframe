@@ -11,9 +11,14 @@ import { Crowd } from './people.js';
 import { Critters } from './critters.js';
 import { Clouds,heapsFor } from './clouds.js';
 import { lookOf } from './looks.js';
-import { peakMap } from './peakmap.js';
+import { peakPicture } from './peakmap.js';
+import { late,step,whole } from './slices.js';
+import { UNIT,making } from './maker.js';
+export { UNIT } from './maker.js';
+import { ask } from './workshop.js';
+export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
-import { Painter,geometry } from './paint.js';
+import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { heavens } from './town.js';
 import { cast } from '../web/cast.js';
@@ -21,19 +26,6 @@ import { GAIT,deer } from 'staged:wilds.js';
 import { Weather,soak,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
-export const UNIT=10.4/1.75;
-const FLAT=new Set(['street','paving','grass']);
-// Whether a triangle of the ground lies low and level, as streets and lawns do: those take
-// the cheaper street shader (paved), and only slopes and high ground the rock shader (earth).
-function level(g,t){for(let j=0;j<3;j++){const i=g.I[t*3+j];if(g.N[i*3+2]<.985||g.P[i*3+2]>24)return false;}return true;}
-// The flat surfaces of a model that lie on the ground and face the sky, by material.
-function lying(m){
-  const up=new Set(),not=new Set();
-  for(let t=0;t<m.M.length;t++){const x=m.M[t];if(!FLAT.has(x.kind)||not.has(x))continue;let ok=true;for(let j=0;j<3;j++){const i=m.I[t*3+j];if(m.N[i*3+2]<.9||m.P[i*3+2]>6)ok=false;}if(ok)up.add(x);else not.add(x);}
-  for(const x of not)up.delete(x);return up;
-}
-// Places whose streets and lawns get a picture from above (groundmap.js).
-const DETAILED=new Set(['city','metro','dystopia','orbit','office']);
 const metres=(a,b,z=0)=>new THREE.Vector3(a/UNIT,z/UNIT,b/UNIT);
 const grade=c=>{const l=dot(c,vec3(.25,.65,.1)),k=mix(vec3(l),c,1.2);return clamp(mix(k,k.mul(k).mul(k.mul(-2).add(3)),.18),0,1);};
 const film=c=>{const x=c.mul(1.08);return clamp(x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)),0,1);};
@@ -133,7 +125,7 @@ export class WorldView{
     this.renderer=new THREE.WebGPURenderer({canvas,antialias:false,forceWebGL:force==='webgl',powerPreference:'high-performance'});
   }
   // Whether pictures are still being painted, so that a paused view keeps drawing.
-  get busy(){return this.jobs.length>0;}
+  get busy(){return this.jobs.length>0||!!this.making;}
   get backend(){return this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';}
   async start(){
     const r=this.renderer;await r.init();r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.toneMapping=THREE.NoToneMapping;
@@ -145,41 +137,67 @@ export class WorldView{
     scene.fogNode=fog(haze,rangeFogFactor(hazeNear,hazeFar).mul(hazeMost));this.finish();
   }
   finish(){
-    const {scene,camera}=this,pipe=this.pipe=new THREE.RenderPipeline(this.renderer),main=pass(scene,camera,{samples:4}),color=main.getTextureNode(),glow=this.glow=bloom(color,.25,.6,.9);
+    const {scene,camera}=this,pipe=this.pipe=new THREE.RenderPipeline(this.renderer),main=this.main=pass(scene,camera,{samples:4}),color=main.getTextureNode(),glow=this.glow=bloom(color,.25,.6,.9);
     const edge=clamp(length(screenUV.sub(vec2(.5,.47)).mul(vec2(1.4,1))).sub(.45).mul(.9),0,1);pipe.outputColorTransform=false;
     pipe.outputNode=Fn(()=>{const c=film(color.rgb.add(glow.rgb)),g=grade(pow(c,vec3(1/2.1)));return vec4(mix(g,vec3(.01,.06,.13),edge.mul(.3)),1);})();
   }
-  // Builds a place once for each look: its ground, water, woods and every object, painted.
-  place(city,world){
-    if(this.places.has(city.id))return this.places.get(city.id);
-    const group=new THREE.Group(),snow=city.light?.snow?[.78,.84,.92]:null,painter=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),land=new Painter({unit:UNIT,size:this.phone?2048:4096,snow}),ground=model();city.ground.draw(ground);
-    // Buildings near the eye get more of the picture than those far away.
-    const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
-    // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
-    // model, as on the outskirts of a city, get a picture of their own.
-    const open=painter.add(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:(m,t,g)=>m.kind==='water'?'water':m.kind==='ground'||m.land?(level(g,t)?'level':'ground'):'',detail:(a,b)=>near(far(a,b))});
-    // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
-    // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
-    // a mesh of its own.
-    const detailed=DETAILED.has(world),models=city.objects.map(o=>{const m=model();o.draw(m);return m;}),low=models.map(m=>detailed?lying(m):new Set());
-    const objects=models.map((m,i)=>land.add(m,{name:'o'+i,detail:near(away[i]),corners:x=>!!city.objects[i].tree||low[i].has(x),sort:x=>low[i].has(x)?'flat':''}));
-    // Streets, paving and lawns around the place get a picture from above, painted a little
-    // each frame once the place shows (groundmap.js).
-    let detail=null,laid=null;
-    if(detailed){
-      let [a0,b0,a1,b1]=[1e9,1e9,-1e9,-1e9];for(const o of city.objects){const [p,q,r,t]=o.area;a0=Math.min(a0,p);b0=Math.min(b0,q);a1=Math.max(a1,r);b1=Math.max(b1,t);}
-      const [ea,eb]=city.cam.eye;a0=Math.max(Math.min(a0,ea)-40,ea-1700);a1=Math.min(Math.max(a1,ea)+40,ea+1700);b0=Math.max(Math.min(b0,eb)-40,eb-1700);b1=Math.min(Math.max(b1,eb)+40,eb+1700);
-      if(a1>a0&&b1>b0){
-        const size=this.phone?1024:1536,kinds=new Set([...FLAT,'ground']);
-        detail=groundMap([{m:ground,keep:x=>kinds.has(x.kind)||!!x.land}],{area:[a0,b0,a1,b1],size,snow:!!snow});this.jobs.push(detail);
-        // Objects come and go, so what lies on the ground gets a picture apart from the ground's.
-        const own=models.map((m,i)=>({m,keep:x=>low[i].has(x)})).filter((x,i)=>low[i].size);
-        if(own.length){let [p0,q0,p1,q1]=[1e9,1e9,-1e9,-1e9];for(const {m} of own)for(let j=0;j<m.P.length;j+=3){p0=Math.min(p0,m.P[j]);q0=Math.min(q0,m.P[j+1]);p1=Math.max(p1,m.P[j]);q1=Math.max(q1,m.P[j+1]);}
-          p0=Math.max(p0,a0);q0=Math.max(q0,b0);p1=Math.min(p1,a1);q1=Math.min(q1,b1);
-          if(p1>p0&&q1>q0){laid=groundMap(own,{area:[p0,q0,p1,q1],size:Math.round(size*Math.max(p1-p0,q1-q0)/Math.max(a1-a0,b1-b0)),snow:!!snow});this.jobs.push(laid);}}
-      }
+  // The place for this moment. While the next season's look is still being made, the last look
+  // of the same place stays, so nothing ever waits for it. A still picture waits.
+  nearest(city,order){
+    const made=this.places.get(city.id),old=this.shown,same=this.alike(city);
+    if(made&&(made.compiled||made===old||!same))return made;
+    if(!made&&(!same||order.settings?.settled&&!this.making))return this.place(city,this.world);
+    if(made)this.compile(made);else this.prepare(city,order);
+    return old;
+  }
+  // Whether the place on the screen is this one in another season.
+  alike(city){const family=id=>id.split('|').filter((_,i)=>i!==1).join('|'),old=this.shown;return !!old&&family(old.city.id)===family(city.id)&&old.parts.length===city.objects.length&&this.places.has(old.city.id);}
+  // Whether this moment can be drawn without a wait. If not, its place is being made.
+  ready(run,time,settings){
+    const {city}=stageAt(run,time,settings),made=this.places.get(city.id);
+    if(made?made===this.shown||made.compiled:this.alike(city))return true;
+    if(made)this.compile(made);else{this.world=run.spec.world;this.prepare(city,{run,time,settings});this.advance(7);}
+    return false;
+  }
+  // Makes the look of a later moment early.
+  foresee(run,time,settings){const {city}=stageAt(run,time,settings);if(!this.places.has(city.id)&&this.alike(city))this.prepare(city,{run,time,settings});}
+  // Makes a place in the worker, or else in steps, a few milliseconds of each frame.
+  prepare(city,{run,time,settings}={}){
+    const id=city.id,world=run?.spec.world??this.world;if(this.places.has(id)||this.making?.id===id||this.making?.world===world)return;
+    const making=this.making={id,world,work:null};
+    const steps=()=>{making.work=this.placing(city,world);};
+    if(!run||!ask({id,run:{spec:run.spec,frames:run.frames},time,settings:JSON.parse(JSON.stringify(settings||{})),world,phone:this.phone},({made,ground,color,error})=>{
+      if(error){if(this.making===making)steps();return;}
+      if(made)making.work=this.placing(city,world,made);
+      else{const place=this.places.get(id),map=(ground?place?.laid:place?.detail)?.map;if(map){map.image.data.set(color);map.needsUpdate=true;(ground?place.laid:place.detail).ready=true;}else(making.late??=[]).push([ground,color]);}
+    }))steps();
+  }
+  // Works for up to `ms` milliseconds on the place being made. Says whether one is left.
+  advance(ms=6){
+    const end=performance.now()+ms;
+    while(this.making?.work&&performance.now()<end)if(step(this.making.work,end-performance.now()).done){
+      const {id,late=[]}=this.making,place=this.places.get(id);this.making=null;
+      for(const [i,color] of late){const g=i?place.laid:place.detail;if(g){g.map.image.data.set(color);g.map.needsUpdate=true;g.ready=true;}}
     }
-    const pictures=[painter,land].map(p=>p.empty?null:p.finish()),solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),height=city.heightAt||city.floorAt,peaks=look.peaks&&height?peakMap(height):null,dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),street=paved(detail,false),lain=paved(laid);
+    return !!this.making;
+  }
+  // Compiles the shaders of a finished place before it is shown.
+  compile(place){
+    if(place.compiling)return place.compiling;const {renderer:r,main:m}=this,target=r.getRenderTarget(),mrt=r.getMRT();
+    m._setupRenderTarget(r);r.setRenderTarget(m.renderTarget);r.setMRT(m._mrt);place.group.visible=true;
+    const work=r.compileAsync(place.group,this.camera,this.scene);
+    place.group.visible=place===this.shown;r.setRenderTarget(target);r.setMRT(mrt);
+    return place.compiling=work.catch(()=>{}).then(()=>{place.compiled=true;});
+  }
+  // Builds a place once for each look: its ground, water, woods and every object, painted.
+  place(city,world){return this.places.get(city.id)||whole(this.placing(city,world));}
+  // The same in steps, so that the page goes on moving meanwhile (prepare, below).
+  *placing(city,world,ready=null){
+    if(this.places.has(city.id))return this.places.get(city.id);
+    const raw=ready||(yield* making(city,world,this.phone)),group=new THREE.Group(),{open,objects}=raw,pictures=raw.pictures.map(p=>p&&picture(p)),ground=raw.grounds.map(g=>g&&groundMap(g.list,g)),[detail,laid]=ground;
+    // Where the page paints these pictures itself, it does so a little each frame.
+    for(const g of ground)if(g?.paint)this.jobs.push(g);
+    const solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),peaks=peakPicture(raw.peaks),dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),street=paved(detail,false),lain=paved(laid);
     // Flood water covers whatever stands below its level.
     for(const m of [...solid.flat(),...corner,leaf,dirt,flat,street,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
@@ -188,13 +206,13 @@ export class WorldView{
       if(g.group==='water'){const w=new THREE.Mesh(geometry(g),sea());w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
-    for(const g of open)mesh(g,group,solid[0],true);
-    const parts=objects.map(list=>{const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);return own;});
+    for(const g of open){mesh(g,group,solid[0],true);yield;}
+    const parts=[];for(const list of objects){const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);if(late())yield;}
     const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
     // Clouds beyond the peaks, for a world whose look has them.
     const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
-    const made={group,parts,city,pictures,clouds,detail,laid};this.places.set(city.id,made);
-    if(this.places.size>2){const [id,old]=this.places.entries().next().value;this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
+    const made={group,parts,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
+    if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.
@@ -230,9 +248,11 @@ export class WorldView{
     const horizon=H*center+cam.horizon*scale;camera.setViewOffset(W,H,0,(H/2-horizon)*(1-Math.min(1,Math.abs(look.tilt)*3)),W,H);camera.updateMatrixWorld();
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
-  render(run,time,settings={}){
-    this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.place(city,this.world),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
-    for(const [id,p] of this.places)p.group.visible=id===city.id;
+  render(run,time,settings={}){const take=this.arrange(run,time,settings);this.pipe.render();return take;}
+  // Puts everything where it stands at a moment, ready to be drawn.
+  arrange(run,time,settings={}){
+    this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.nearest(city,{run,time,settings}),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
+    this.shown=place;for(const p of this.places.values())p.group.visible=p===place;
     // Houses rise floor by floor, and fields, walls and trees come and go.
     take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
     // Trees that a fire has burnt turn black, as on the canvas.
@@ -292,10 +312,19 @@ export class WorldView{
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
     if(run.spec.world==='wild')this.critters.pose(city,v.t,{unit:UNIT,night});else this.critters.hide();place.clouds?.pose(v.t,{night});
     // Pictures still being painted take a few milliseconds of each frame.
-    const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
-    this.pipe.render();return take;
+    this.advance(settings.settled?40:6);const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
+    return take;
   }
-  async warm(run,time,settings){this.render(run,time,settings);await this.renderer.compileAsync?.(this.scene,this.camera).catch(()=>{});this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));}
+// Gets the first picture ready while the page goes on moving: the place is made in steps,
+  // and its shaders compile in the background before anything is drawn with them.
+  async warm(run,time,settings){
+    const {city}=stageAt(run,time,settings),rest=()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();done();};c.port2.postMessage(0);});
+    this.world=run.spec.world;this.prepare(city,{run,time,settings});while(this.advance(7))await(this.making.work?rest():new Promise(done=>setTimeout(done,16)));
+    const place=this.places.get(city.id);if(place&&place!==this.shown){await this.compile(place);await rest();}
+    this.arrange(run,time,settings);await rest();
+    await this.main.compileAsync(this.renderer).catch(()=>{});
+    this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));
+  }
   // Drag to look around from the same spot, scroll to come closer through the lens.
   steer(){
     const c=this.canvas;let from=null;
