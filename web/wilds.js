@@ -15,10 +15,25 @@ const lake=(a,b)=>Math.hypot((a+70+34*Math.sin(b*.012))/(238+44*Math.sin(b*.02+1
 const riverAt=b=>-176-78*Math.sin((b-30)*.0085)-(b-30)*.42;
 const river=(a,b)=>b<-10?9:(Math.abs(a-riverAt(b))-(17+(b>300?6:0)))/46;
 export function terrain(a,b){
-  const wet=Math.min(lake(a,b),river(a,b)),rise=smooth(250,900,Math.abs(a+20)-Math.max(0,-b)*.06),back=smooth(-260,-760,b),hills=rise*(74+90*fbm(a*.004+4,b*.004))+back*(30+80*fbm(a*.003,b*.003+7));
-  const roll=4.5+11*fbm(a*.009+2,b*.009)+noise(a*.05,b*.05)*1.6,shore=smooth(-.02,.36,wet);
+  const lk=lake(a,b),rv=river(a,b),wet=Math.min(lk,rv),rise=smooth(250,900,Math.abs(a+20)-Math.max(0,-b)*.06),back=smooth(-260,-760,b),hills=rise*(74+90*fbm(a*.004+4,b*.004))+back*(30+80*fbm(a*.003,b*.003+7));
+  const roll=4.5+11*fbm(a*.009+2,b*.009)+noise(a*.05,b*.05)*1.6,shore=Math.min(smooth(-.02,.36,lk),smooth(-.02,.85,rv));
+  // The river's banks slope gently for about 40 units, so they never stand as a wall.
   return (wet<0?Math.max(-9,wet*26):0)+shore*(roll+hills)+summits(a,b);
 }
+// Where the trees near the eye stand, and the new growth and forage on the meadow. The
+// scene draws them there, and the herd keeps its walks clear of them.
+let standing=null;
+function loners(){
+  if(standing)return standing;standing=[];
+  for(let i=0;i<760&&standing.length<150;i++){
+    const q=190*(700/190)**chance(i,41),[a,b]=cam.floor((chance(41,i)-.5)*2*(q*.74+20),q);if(!free(a,b,.14)||meadow(a,b)>.12||q<205&&Math.abs(a)<92)continue;if(fbm(a*.01+8,b*.01)<.36+.1*chance(i,3))continue;
+    standing.push({a,b,s:1.05+chance(i,9)*.6,i,n:standing.length});
+  }
+  return standing;
+}
+const GROWTH=[[330,80],[392,190],[300,330],[120,96],[196,60],[428,300],[70,392],[368,410],[250,30]];
+const FORAGE=Array.from({length:26},(_,i)=>[56+chance(i,51)*380,44+chance(51,i)*390]);
+const clearOf=(a,b,room)=>loners().every(t=>Math.hypot(a-t.a,b-t.b)>7*t.s+room)&&GROWTH.every(([x,y])=>Math.hypot(a-x,b-y)>15+room)&&FORAGE.every(([x,y])=>Math.hypot(a-x,b-y)>9+room);
 const meadow=(a,b)=>smooth(24,70,a)*smooth(470,400,a)*smooth(20,70,b)*smooth(470,400,b);
 const free=(a,b,q=0)=>Math.min(lake(a,b),river(a,b))>.1+q;
 // A deer in one of 16 poses of a walk, or standing (phase null). In the walk each leg
@@ -52,7 +67,7 @@ const STRIDE=7.4,PACE=4.4,loops=new Map();
 function roam(i,home,spread){
   if(!loops.has(i)){
     // Small loops spread around the herd's home, so that deer rarely walk through each other.
-    const q=i*2.4,ok=(a,b)=>a>40&&a<452&&b>34&&b<462&&free(a,b,.12);
+    const q=i*2.4,ok=(a,b)=>a>40&&a<452&&b>34&&b<462&&free(a,b,.12)&&clearOf(a,b,11);
     let cx=home[0]+Math.cos(q)*spread,cy=home[1]+Math.sin(q)*spread*.8;
     for(let k=0;k<12&&!ok(cx,cy);k++){cx+=(home[0]-cx)*.25;cy+=(home[1]-cy)*.25;}
     let r=11+hash(i,12)*15;const safe=r=>Array.from({length:28},(_,k)=>k/28*TAU).every(q=>ok(cx+Math.cos(q)*r,cy+Math.sin(q)*r*.8));
@@ -80,10 +95,7 @@ const design=plan('wilds',(c)=>{
   });
   const tree=(a,b,s,i,when)=>d.put([a-6*s,b-6*s,a+6*s,b+6*s],m=>(chance(i,31)<(c.palms?.5:.24)?broadleaf(m,a,b,terrain(a,b)-.6,s*1.05,c.leaves[i%3],i):pine(m,a,b,terrain(a,b)-.6,s,c.needles[i%3],i,0)),when===undefined?{tree:true}:{soft:true,when,tall:0,tree:true});
   // Trees near the eye stand alone, so that the herd can walk between them.
-  let n=0;for(let i=0;i<760&&n<150;i++){
-    const q=190*(700/190)**chance(i,41),[a,b]=cam.floor((chance(41,i)-.5)*2*(q*.74+20),q);if(!free(a,b,.14)||meadow(a,b)>.12||q<205&&Math.abs(a)<92)continue;if(fbm(a*.01+8,b*.01)<.36+.1*chance(i,3))continue;
-    tree(a,b,1.05+chance(i,9)*.6,i,n%3?undefined:.12+(n%11)*.075);n++;
-  }
+  for(const {a,b,s,i,n} of loners())tree(a,b,s,i,n%3?undefined:.12+(n%11)*.075);
   // New growth and forage spread over the meadow.
   for(let i=0;i<9;i++){const a=[330,392,300,120,196,428,70,368,250][i],b=[80,190,330,96,60,300,392,410,30][i];d.put([a-14,b-14,a+14,b+14],m=>{for(let k=0;k<4;k++)pine(m,a+Math.cos(k*1.7+i)*9,b+Math.sin(k*1.7+i)*9,terrain(a,b)-.5,.42+chance(i,k)*.22,c.needles[k%3],i*5+k,0);},{soft:true,from:i+1,tall:0});}
   for(let i=0;i<26;i++){const a=56+chance(i,51)*380,b=44+chance(51,i)*390;d.put([a-7,b-7,a+7,b+7],m=>{for(let k=0;k<6;k++){const x=a+(chance(i,k+3)-.5)*13,y=b+(chance(k+3,i)-.5)*13,z=terrain(x,y);blob(m,x,y,z+.8,1.6+chance(k,i)*1.4,1.6,1.3+chance(i+1,k),surface('leaf',c.leaves[(i+k)%3]),[5,8],.2,i+k);if(!c.light.snow)for(let q=0;q<3;q++)m.turned(x+(chance(q,k)-.5)*5,y+(chance(k,q+i)-.5)*5,terrain(x,y),[[.12,0],[.12,2.2],[.75,2.4],[0,3]],flower[(i+q)%4],{sides:6});}},{soft:true,when:.08+i*.034,feed:true,tall:0});}
