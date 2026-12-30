@@ -20,6 +20,13 @@ export function terrain(a,b){
   // The river's banks slope gently for about 40 units, so they never stand as a wall.
   return (wet<0?Math.max(-9,wet*26):0)+shore*(roll+hills)+summits(a,b);
 }
+// Boulders along the lake and the river. The 3D view keeps its foxes off them.
+let rocks=null;
+function stones(){
+  if(rocks)return rocks;rocks=[];
+  for(let i=0;i<150;i++){const a=(chance(i,2)-.5)*900,b=-300+chance(2,i)*820,w=Math.min(lake(a,b),river(a,b));if(w>.24||w<-.05)continue;rocks.push({a,b,r:1.4+chance(i,7)**2*7,i});}
+  return rocks;
+}
 // Where the trees near the eye stand, and the new growth and forage on the meadow. The
 // scene draws them there, and the herd keeps its walks clear of them.
 let standing=null;
@@ -87,11 +94,11 @@ function herdAt(i,home,spread,t){
 const design=plan('wilds',(c)=>{
   const d=draughtsman(),light={...lightOf(c,cam,9.6),lamp:[0,0,0],spill:[[0,0,0],[0,0,0],[0,0,0]]};
   const ground=draughtsman().put([-9000,-9000,9000,700],m=>{
-    sheet(m,cam,terrain,soil(c,{tall:420,seed:2,mark(a,b,z,near,to){const g=meadow(a,b);if(g>0&&near>.1&&!c.barren){const k=noise(a*.18,b*.5);if(k>.62)to(rgb(c.meadow),g*.5);}}}),{wide:.92,cols:136});
+    sheet(m,cam,terrain,soil(c,{tall:420,seed:2,mark(a,b,z,near,to){const g=meadow(a,b);if(g>0&&near>.1&&!c.barren){const k=noise(a*.18,b*.5);if(k>.62)to(rgb(c.meadow),g*.5);}}}),{wide:.92,cols:136,peaks:true});
     sheet(m,cam,()=>0,water(c,(a,b)=>-terrain(a,b),{calm:.9,drain:7.4}),{wide:.92,cols:110,far:1400,skip:q=>q.every(p=>terrain(p[0],p[1])>1.6)});
     // Woods climb the slopes, and stones line the shore.
     woods(m,cam,c,terrain,(a,b,q)=>{if(!free(a,b,.12)||q<640)return 0;const z=terrain(a,b);return z>270?0:smooth(.36,.5,fbm(a*.007+8,b*.007))*(z>190?.55:1)*.97+.05;},{count:3600,seed:4,near:640,far:2100,size:1.25,mixed:c.palms?.6:.24});
-    for(let i=0;i<150;i++){const a=(chance(i,2)-.5)*900,b=-300+chance(2,i)*820,w=Math.min(lake(a,b),river(a,b));if(w>.24||w<-.05)continue;boulder(m,a,b,terrain(a,b),1.4+chance(i,7)**2*7,c.rock,i);}
+    for(const {a,b,r,i} of stones())boulder(m,a,b,terrain(a,b),r,c.rock,i);
   });
   const tree=(a,b,s,i,when)=>d.put([a-6*s,b-6*s,a+6*s,b+6*s],m=>(chance(i,31)<(c.palms?.5:.24)?broadleaf(m,a,b,terrain(a,b)-.6,s*1.05,c.leaves[i%3],i):pine(m,a,b,terrain(a,b)-.6,s,c.needles[i%3],i,0)),when===undefined?{tree:true}:{soft:true,when,tall:0,tree:true});
   // Trees near the eye stand alone, so that the herd can walk between them.
@@ -108,7 +115,7 @@ export function wilds(b,v,w,h){
   const {t,state,night,storm}=v,{glow,line,ctx}=b,c=climateOf(v.pal,v.env);
   const city=raise(b,v,'wild|'+c.key,design(c)),feed=clamp(state.stock/100,0,1),life=clamp(state.health/100,0,1),props=city.props??=shine(city.light);
   heavens(b,v,w,h,c,cam,night,()=>firmament(b,v,cam,c,night));
-  city.floorAt=terrain;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
+  city.floorAt=terrain;city.stones=stones;const {show,sunAt,...scene}=compose(b,v,city,{night,keep:o=>o.from?clamp(state.structures-o.from+1,0,1):clamp(((o.feed?feed:life)*1.06-o.when)*9,0,1)});
   scene.ground();
   glitter(b,cam,ripples??=openWater(cam,terrain,{count:170,near:260,far:1000,wide:.5}),t,night);
   // The outflow keeps moving: small soft highlights drift downstream and catch the light

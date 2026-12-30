@@ -7,6 +7,7 @@ import { chance,surface } from '../web/architect.js';
 import { blob } from '../web/landscape.js';
 import { model } from '../web/architect.js';
 import { Painter,geometry } from './paint.js';
+import { TRAILS } from './trees.js';
 
 const TAU=Math.PI*2,coat=c=>surface('plain',c);
 const C={fox:coat('#b4541f'),cream:coat('#efe3cf'),dark:coat('#2b211c'),rabbit:coat('#8b7562'),tail:coat('#f2eee6'),drake:coat('#7a6a58'),green:coat('#1f5a3a'),beak:coat('#e0a32a'),bird:coat('#3a3f46'),belly:coat('#c9ccd0')};
@@ -58,11 +59,11 @@ export class Critters{
     p.used++;copy.position.copy(this.metres(a,b,z));copy.rotation.y=-angle;copy.scale.setScalar(size/this.unit);
   }
   hide(){for(const p of this.pieces.values())p.copies.forEach(c=>{c.visible=false;});}
-  // Paths are laid out once for a place: loops on dry ground for foxes and rabbits, and on
-  // open water for ducks.
-  plan(ground){
-    const dry=(a,b)=>ground(a,b)>1.2&&ground(a,b)<60,wet=(a,b)=>ground(a,b)<-2.5,loop=(cx,cy,r,ok)=>{while(r>4&&!Array.from({length:24},(_,k)=>k/24*TAU).every(q=>ok(cx+Math.cos(q)*r,cy+Math.sin(q)*r*.8)))r*=.85;return r;};
-    const foxes=[[60,300,60],[400,120,55],[230,450,50]].map(([x,y,r],i)=>({x,y,r:loop(x,y,r,dry),i}));
+  // Paths are laid out once for a place: loops on dry ground clear of boulders for foxes and
+  // rabbits, and on open water for ducks.
+  plan(ground,rocks=[]){
+    const clear=(a,b)=>rocks.every(r=>Math.hypot(a-r.a,b-r.b)>r.r*1.6+5),dry=(a,b)=>ground(a,b)>1.2&&ground(a,b)<60&&clear(a,b),wet=(a,b)=>ground(a,b)<-2.5,loop=(cx,cy,r,ok)=>{while(r>4&&!Array.from({length:24},(_,k)=>k/24*TAU).every(q=>ok(cx+Math.cos(q)*r,cy+Math.sin(q)*r*.8)))r*=.85;return r;};
+    const foxes=TRAILS.map(([x,y,r],i)=>({x,y,r:loop(x,y,r,dry),i}));
     const rabbits=[[90,200],[150,420],[380,250],[300,90],[440,400],[60,110],[260,330]].map(([x,y],i)=>({x,y,r:loop(x,y,14,dry),i}));
     const ducks=Array.from({length:6},(_,i)=>({x:-80+(chance(i,3)-.5)*160,y:-120+(chance(3,i)-.5)*110,i})).map(d=>({...d,r:loop(d.x,d.y,22+chance(d.i,9)*18,wet)})).filter(d=>wet(d.x,d.y));
     return {foxes,rabbits,ducks};
@@ -70,7 +71,7 @@ export class Critters{
   pose(city,t,{unit,night=0}){
     this.unit=unit;for(const p of this.pieces.values())p.used=0;
     const ground=city.floorAt;if(ground){
-      this.plans??=this.plan(ground);const {foxes,rabbits,ducks}=this.plans;
+      this.plans??=this.plan(ground,city.stones?.()||[]);const {foxes,rabbits,ducks}=this.plans;
       // Foxes trot for a while, then stop and look about.
       for(const f of foxes){const lap=40+f.i*7,u=(t+f.i*13)%lap,go=Math.min(u,lap*.6),s=(Math.floor((t+f.i*13)/lap)*lap*.6+go)*6.5,q=f.i+s/f.r*(f.i%2?1:-1),a=f.x+Math.cos(q)*f.r,b=f.y+Math.sin(q)*f.r*.8,moving=u<lap*.6;
         const angle=Math.atan2(Math.cos(q)*.8,-Math.sin(q))+(f.i%2?0:Math.PI);this.place('fox'+(moving?Math.floor(s/4.2%1*8):'s'),fox(moving?Math.floor(s/4.2%1*8):null),a,b,ground(a,b),angle,1.6);}

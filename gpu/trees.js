@@ -5,7 +5,7 @@
 // distance as they do.
 import { chance,surface } from '../web/architect.js';
 import { TAU } from '../web/art.js';
-import { blob,boulder,canopy,needle } from '../web/landscape.js';
+import { blob,boulder,canopy,needle,smooth } from '../web/landscape.js';
 
 // Bark, darker and greyer than the timber of houses.
 const bark=surface('plain','#5c4636',{grain:.45});
@@ -37,23 +37,40 @@ export function broadleaf(m,a,b,z,s,color,seed=1,lod=0){
   for(let k=0;k<count;k++){
     const inner=k<Math.ceil(count/5),q=k*2.39996+seed,y=inner?0:(chance(k,seed+5)*1.7-.75),ring=inner?.25:Math.sqrt(Math.max(0,1-y*y*.55));
     const r=(inner?.62:.42+chance(seed,k)*.16)*wide*(1-Math.max(0,y)*.18);
-    blob(m,a+Math.cos(q)*ring*wide*.7,b+Math.sin(q)*ring*wide*.7,crown+y*deep*.62,r,r*(.9+chance(k,seed)*.2),r*.82,mat,grid,lod?.22:.3,seed*5+k);
+    const x=a+Math.cos(q)*ring*wide*.7,y2=b+Math.sin(q)*ring*wide*.7,h=crown+y*deep*.62;
+    blob(m,x,y2,h,r,r*(.9+chance(k,seed)*.2),r*.82,mat,grid,lod?.14:.16,seed*5+k);
+    if(lod<2&&!inner)sprigs(m,x,y2,h,r,mat,seed*7+k,lod?5:11);
+  }
+}
+// Small leaf sprays over a clump's sunny side, so its outline reads as leaves and not as a
+// smooth ball.
+function sprigs(m,x,y,z,r,mat,seed,n){
+  const f=m.face(r,r,z,seed);
+  for(let i=0;i<n;i++){
+    const t=chance(i,seed)*TAU,up=.15+chance(seed,i)*.85,ring=Math.sqrt(1-up*up),d=[Math.cos(t)*ring,Math.sin(t)*ring,up],s=r*(.34+chance(i+5,seed)*.2);
+    const u=[-d[1],d[0],0].map(v=>v/Math.max(.2,ring)),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],o=[x+d[0]*r*.92,y+d[1]*r*.92,z+d[2]*r*.8],tw=chance(i,seed+3)*TAU,c=Math.cos(tw),sn=Math.sin(tw);
+    const corner=(p,q)=>{const e=p*c-q*sn,g=p*sn+q*c;return m.vertex([o[0]+(u[0]*e+v[0]*g)*s,o[1]+(u[1]*e+v[1]*g)*s,o[2]+(u[2]*e+v[2]*g)*s],d,p,q);};
+    const n0=corner(-1,0),n1=corner(0,-.7),n2=corner(1,0),n3=corner(0,.7);m.tri(n0,n1,n2,mat,f);m.tri(n0,n2,n3,mat,f);
   }
 }
 // Woods, as in the canvas player, with these trees.
 export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,wide=.8,mixed:share=.3,size=1}={}){
   let n=0;for(let i=0;i<count;i++){
     const q=near*(far/near)**(((i+.5)/count)**.82),[a,b]=cam.floor((chance(i,seed)-.5)*2*(q*wide+30),q),k=where(a,b,q);if(!(chance(seed+3,i)<k))continue;
-    const z=height(a,b),s=(.72+chance(i,seed+5)*.62)*size,lod=q<430?0:q<1050?1:2;if(chance(seed+9,i)<share)broadleaf(m,a,b,z,s*.9,c.leaves[i%3],i,Math.max(1,lod));else pine(m,a,b,z,s,c.needles[i%3],i,lod);n++;
+    const z=height(a,b),s=(.72+chance(i,seed+5)*.62)*size,lod=q<430?0:q<1050?1:2;
+    // Toward the snow the woods thin to a tree line, and only pines climb that high.
+    if(chance(seed+13,i)<smooth(135,200,z))continue;if(z<160&&chance(seed+9,i)<share)broadleaf(m,a,b,z,s*.9,c.leaves[i%3],i,Math.max(1,lod));else pine(m,a,b,z,s,c.needles[i%3],i,lod);n++;
   }
   undergrowth(m,cam,c,height,{seed});
   return n;
 }
 // Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
 // so that no slope below the snow lies bare. The herd's meadow keeps its grass and flowers
-// but no shrubs or stones, so the deer walk clear.
-const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('leaf',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),shrubs=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'].map(x=>canopy(x));
-const herd=(a,b)=>a>30&&a<462&&b>24&&b<472;
+// but no shrubs or stones, and so do the foxes' trails, so the animals walk clear.
+const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),shrubs=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'].map(x=>canopy(x));
+// Where the valley's foxes trot: centers and radii of their loops.
+export const TRAILS=[[60,300,60],[400,120,55],[230,450,50]];
+const herd=(a,b)=>a>30&&a<462&&b>24&&b<472||TRAILS.some(([x,y,r])=>Math.hypot(a-x,(b-y)/.8)<r+12);
 export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150}={}){
   const f=m.face(4,2,0,seed),winter=!!c.light?.snow;
   for(let i=0;i<count;i++){
