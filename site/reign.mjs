@@ -1,4 +1,4 @@
-// Plays a recorded reign from its file and prints what the ruler saw, round by round:
+// Plays a scripted reign from its file and prints what the ruler saw, round by round:
 // node site/reign.mjs site/reigns/village-kind.json [from]
 import { readFileSync } from 'node:fs';
 import { parsePrompt, simulate } from '../src/engine.js';

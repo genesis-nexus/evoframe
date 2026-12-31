@@ -1,4 +1,4 @@
-// The part of the website's home page that runs the engine: recorded reigns, and a hundred
+// The part of the website's home page that runs the engine: scripted example reigns, and a hundred
 // futures of whatever a visitor writes. It has no key and sends nothing anywhere.
 import { drawFan, nearest, tones } from '../web/fan.js';
 import { parsePrompt, simulate } from '../src/engine.js';
@@ -14,7 +14,7 @@ const near=(el,then,margin='300px')=>new IntersectionObserver((all,o)=>{if(all.s
 const seen=(el,set)=>new IntersectionObserver(all=>set(all.at(-1).isIntersecting),{threshold:.25}).observe(el);
 const people=spec=>spec.world==='orbit'?'crew':spec.world==='wild'?'deer':spec.world==='office'?'staff':packFor(spec).people.toLowerCase();
 
-// ---- Recorded reigns
+// ---- Example reigns: the rulings in site/reigns/ were written ahead, not made live by a model
 {
   const data=JSON.parse($('reignData').textContent),runs=data.map(d=>fromLink(d.link).run);
   let which=0,t=0,timer=0,shown=false,playing=!calm;
