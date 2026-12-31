@@ -53,7 +53,7 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   let failed=null;const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>{failed=e;}});enc.configure(config);
   const t0=performance.now();
   for(let i=0;i<frames&&!failed;i++){
-    await draw(i,x);const f=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,config.bitrateMode==='quantizer'?{keyFrame:i===0,vp9:{quantizer:38}}:{keyFrame:i%key===0});f.close();
+    await draw(i,x);const f=new VideoFrame(out,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,config.bitrateMode==='quantizer'?{keyFrame:i===0,vp9:{quantizer:config.width===1280&&h===720?50:38}}:{keyFrame:i%key===0});f.close();
     while(enc.encodeQueueSize>4)await wait(2);
     // The page stays awake for its reader between two frames.
     if(i%10===0)$('now').textContent=name+', frame '+i+' of '+frames;await wait(0);
@@ -61,7 +61,13 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
   await enc.flush();if(failed)throw failed;muxer.finalize();const blob=new Blob([muxer.target.buffer],{type:'video/mp4'});
   log(name+': '+frames+' frames, '+Math.round((performance.now()-t0)/frames)+' ms each, '+(blob.size/1e6).toFixed(1)+' MB, '+config.codec);return blob;
 }
-async function send(name,blob){if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets){log('No asset store');return;}const a=await assets.upload(blob);log('SAVED '+name+' '+a.id+' '+a.sizeBytes);self.saved?.(name);}
+// The store takes files of up to 32 MB, so a longer film goes there in parts, in order.
+const PART=28e6;
+async function send(name,blob){
+  if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets)throw Error('This page cannot save files here');
+  for(let at=0;at<blob.size;at+=PART){const a=await assets.upload(blob.slice(at,at+PART,'video/mp4'));log('SAVED '+name+' '+a.id+' '+a.sizeBytes);}
+  self.saved?.(name);
+}
 const K=1.5,big=[1920,1080],small=[1280,720],shot=(s,{seconds=9,fps=30}={},[W,H]=shots.indexOf(s)>10?small:big)=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:W,h:H,bitrate:3e7},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
   const t=i/fps,time=s.time+t*(s.pace||0),settings={...FRAME,...s.view,clock:s.time*4.5+t};if(!ready){view.size(W*K,H*K);await settle(run,s.time,settings);ready=true;}
   view.render(run,time,settings);x.drawImage(canvas,0,0,W,H);
@@ -86,8 +92,9 @@ async function recall(){try{for(const a of (await(await store()).list()).assets)
 async function mark(id){saved.add(id);try{await(await store()).upload(new Blob([' '.repeat(ROUND+names.indexOf(id))],{type:'text/plain'}));}catch(e){log('No note for '+id+': '+(e?.message||e));}}
 $('films').onclick=job(async()=>{
   await recall();const list=wanted().filter(id=>!saved.has(id));self.begun?.(list.length);
-  for(const id of list){const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));await mark(id);}
-  self.finished?.();
+  let missed=0;
+  for(const id of list)try{const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));await mark(id);}catch(e){missed++;log('MISSED '+id+': '+(e?.message||e?.code||e));}
+  self.finished?.(missed);
 });
 // Opened for the website's owner, the page makes every film by itself.
 if(document.body.dataset.only)$('only').value=document.body.dataset.only;
