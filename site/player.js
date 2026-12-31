@@ -40,7 +40,7 @@
     // scene is drawn a few times a second behind the still picture. After that it keeps to
     // 30 frames per second, or 20 when this computer delivers its frames late.
     let settledAt=0,calm=0,lastDraw=0,late=16.7,slot=32;const born=performance.now();
-    const loading=now=>!settledAt&&now-born<30000&&!(target>0&&camera&&!camera.waiting&&now-born>9000);
+    const loading=now=>!settledAt&&now-born<(deep.starting?90000:30000)&&!(target>0&&camera&&!camera.waiting&&now-born>9000);
     const spec=islandSpec();
     const future=(()=>{const r=begin(spec);for(let t=1;t<=24;t++)if(!advance(r,[40,35,25],'model'))break;return r;})();
     const build=rows=>{const r=begin(spec);r.ahead=future;for(let i=0;i<rows.length;i++)for(let t=1+i*6;t<=6+i*6;t++)if(!advance(r,rows[i],'model'))break;return r;};
@@ -54,7 +54,7 @@
       // The graphics card draws the village where it can. The canvas only steps in where the
       // card can't, so the page never pays for both.
       const eye={clock:idle,center:.49,heightUnit:Math.min(heightUnit,760),widthUnit};
-      if(deep.draw(run,time,{...eye,settled:false})){camera={deep:true};dirty=deep.fresh;return;}
+      if(deep.draw(run,time,{...eye,settled:false,even:slot})){camera={deep:true};dirty=deep.fresh;return;}
       if(deep.starting){camera={waiting:true,pending:true};dirty=true;return;}
       camera=base(canvas,run,time,{clock:idle,center:.49,heightUnit:Math.min(heightUnit,760),widthUnit,static:reduced,reduced,settled:false,live:pace.live(),budget:8,steady:true,whole:true});
       dirty=!!camera.pending;

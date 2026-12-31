@@ -78,11 +78,14 @@ function draw(){
   }
   const office=run.spec.world==='office';
   const tower=office&&currentView()==='tower',frame={center:tower?(filmMode?.535:compact?.533:.51):center,heightUnit:tower?(filmMode?745:compact?920:1000):heightUnit,widthUnit:tower?410:widthUnit};
-  if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing})){
+  if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing,even:pace.every()*1000/60})){
     // The pan and the zoom keep the same reach as on the canvas.
     const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/frame.widthUnit,H/frame.heightUnit),W/1680,H/1330)*zoom,deep:true};
     dirty=deep.fresh;return;
   }
+  // The still picture covers a place while the graphics card gets ready for it. The canvas
+  // rests meanwhile, so that everything else on the page moves freely and 3D is there sooner.
+  if(deep.starting&&playing&&pace.holding({waiting:true})){pace.wait();camera={waiting:true,pending:true};dirty=true;return;}
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,

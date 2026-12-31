@@ -9,7 +9,8 @@ import { mix as blendHex } from '../web/district.js';
 import { blend,expression } from '../web/motion.js';
 import { perform } from '../web/people.js';
 import { BONES,carry,dummy,forms,frames,holder,holding } from './rig.js';
-import { paintAtlas } from './atlas.js';
+import { paintAtlas,painting } from './atlas.js';
+import { step as oneStep,whole } from './slices.js';
 import { K,FLOOR,dress,ease,lamplight,noise,sky } from './surfaces.js';
 import { soak } from './weather.js';
 
@@ -75,7 +76,7 @@ function geometry(made,atlas,index,weight,faceId){
 }
 export class Crowd{
   constructor(scene,{room=64,sharp=1024}={}){
-    this.scene=scene;this.sharp=sharp;this.groups=new Map();this.resize(room);
+    this.scene=scene;this.sharp=sharp;this.groups=new Map();this.coming=new Map();this.patient=false;this.resize(room);
   }
   resize(room){
     this.room=room;this.data=new Float32Array(WIDE*room*4);
@@ -100,9 +101,31 @@ export class Crowd{
     const mesh=new THREE.Mesh(g,this.material(look,map));mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.name=key;this.scene.add(mesh);
     const made={mesh,rows,count:0};this.groups.set(key,made);return made;
   }
-  // Someone further away needs fewer corners.
-  person(kit,level){return this.group('person|'+kit.key+'|'+level,()=>{const d=dummy(kit,level),atlas=paintAtlas(d,paintsOf(kit),level<2?Math.min(512,this.sharp):this.sharp);return {geometry:geometry(d,atlas,d.index,d.weight,kit.mat.face.id),look:kit.look,map:atlas.map};});}
-  held(kit,kind){return this.group('held|'+kind,()=>{const d=holding(kit,kind),n=d.part.n,index=new Uint8Array(n*4).fill(HELD),weight=new Float32Array(n*2);for(let i=0;i<n;i++)weight[i*2]=1;const atlas=paintAtlas(d,paintsOf(kit),256);this.rests??={};this.rests[kind]=d.rest;return {geometry:geometry(d,atlas,index,weight,-1),map:atlas.map};});}
+  // Someone further away needs fewer corners. While `patient`, a newcomer is made in steps
+  // by work() and shows up when done, so that nobody's arrival holds up a frame.
+  person(kit,level){return this.wait('person|'+kit.key+'|'+level,()=>this.making(kit,level));}
+  // A mesh that is made in steps, or null until it is there. An impatient call makes it at once.
+  wait(key,maker){
+    if(this.groups.has(key))return this.groups.get(key);
+    if(!this.patient){this.coming.delete(key);return this.group(key,()=>whole(maker()));}
+    if(!this.coming.has(key))this.coming.set(key,maker());return null;
+  }
+  *making(kit,level){
+    const d=dummy(kit,level);yield;const atlas=yield* painting(d,paintsOf(kit),level<2?Math.min(512,this.sharp):this.sharp);yield;
+    return {geometry:geometry(d,atlas,d.index,d.weight,kit.mat.face.id),look:kit.look,map:atlas.map};
+  }
+  // Works for up to `ms` milliseconds on those still to come. `done` gets each new mesh before
+  // it shows. Says whether anyone is left.
+  work(ms,done){
+    const end=performance.now()+ms;
+    while(this.coming.size&&performance.now()<end){const [key,maker]=this.coming.entries().next().value,r=oneStep(maker,end-performance.now());if(!r.done)continue;this.coming.delete(key);const g=this.group(key,()=>r.value);if(done){g.hidden=true;g.mesh.visible=false;done(g.mesh).then(()=>{g.hidden=false;});}}
+    return this.coming.size>0;
+  }
+  held(kit,kind){return this.wait('held|'+kind,()=>this.shaping(kit,kind));}
+  *shaping(kit,kind){
+    const d=holding(kit,kind),n=d.part.n,index=new Uint8Array(n*4).fill(HELD),weight=new Float32Array(n*2);for(let i=0;i<n;i++)weight[i*2]=1;yield;
+    const atlas=yield* painting(d,paintsOf(kit),256);this.rests??={};this.rests[kind]=d.rest;return {geometry:geometry(d,atlas,index,weight,-1),map:atlas.map};
+  }
   chair(){return this.group('chair',()=>{
     reset();const part=bake(()=>chairMesh(2,0,0,0)),list=forms(part),index=new Uint8Array(part.n*4),weight=new Float32Array(part.n*2);
     list.forEach((g,j)=>{const b=j<11?0:j<17?1:2;for(let i=g.v;i<g.v+g.rows*g.cols;i++){index[i*4]=index[i*4+1]=b;weight[i*2]=1;}});
@@ -117,10 +140,11 @@ export class Crowd{
     for(const p of people){
       const kit=clothe(p.id,p.coat,p.outfit),mood=p.mood??73,pose=perform(p.id,p.t,{...p,mood}),face=expression(p.t,p.id,mood,pose.talk??(p.action==='present'||p.action==='talk'?(p.active||0)*.8:0)),k=pose.k??1,own=pose.mood||{};
       for(const key in face){const v=own[key];if(v!==undefined)face[key]=key==='lid'?face.lid*(1-k+k*v):blend(face[key],v,k*.8);}
-      const at=[p.a/K,(p.z-FLOOR)/K,p.b/K],level=detail(at)<125?1:2,group=this.person(kit,level),sk=skeleton(pose,kit.look,p.heading),d=dummy(kit,level),o=row*WIDE*4;
+      const at=[p.a/K,(p.z-FLOOR)/K,p.b/K],level=detail(at)<125?1:2,group=this.person(kit,level);if(!group||group.hidden)continue;
+      const sk=skeleton(pose,kit.look,p.heading),d=dummy(kit,level),o=row*WIDE*4;
       carry(data,o,frames(sk,pose,kit.look),d.rest,at);
       const thing=p.prop||(p.carry?{kind:p.carry}:null);
-      if(thing){const g=this.held(kit,thing.kind);carry(data,o+HELD*12,[holder(thing.kind,sk,thing.kind==='mug'&&pose.tilt?[-.55*pose.tilt,0,1]:null)],this.rests[thing.kind],at);this.add(g,row);}
+      const g=thing&&this.held(kit,thing.kind);if(g&&!g.hidden){carry(data,o+HELD*12,[holder(thing.kind,sk,thing.kind==='mug'&&pose.tilt?[-.55*pose.tilt,0,1]:null)],this.rests[thing.kind],at);this.add(g,row);}
       data.set([face.lid,face.look[0],face.look[1],face.smile,face.open,face.frown,face.brow,p.alpha??1],o+MOOD*4);this.add(group,row++);
       if(p.seat)seats.push({a:p.a,b:p.b,z:p.z,heading:p.heading,swivel:pose.swivel||0,recline:pose.recline||0});
     }

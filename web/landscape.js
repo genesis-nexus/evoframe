@@ -12,7 +12,7 @@ export const smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k);
 export const fbm=(x,y,n=4)=>{let s=0,a=.5;for(let k=0;k<n;k++){s+=a*noise(x+k*19,y+k*7);x*=2.03;y*=2.03;a*=.5;}return s;};
 export const ridge=(x,y,n=5)=>{let s=0,a=.5,w=1;for(let k=0;k<n;k++){const r=1-Math.abs(2*noise(x+k*13,y+k*29)-1);s+=a*r*r*w;w=clamp(r*1.6,0,1);x*=2.07;y*=2.07;a*=.5;}return s;};
 // Mountains as [a, b, height, radius]. Their flanks are cut by gullies.
-export const peaks=(list,seed=1)=>(a,b)=>{let h=0;for(const [x,y,tall,r] of list){const d=Math.hypot(a-x,(b-y)*1.1)/r;if(d<1){const k=(1-d)**1.25,c=ridge(a/r*2.3+seed+x,b/r*2.3+y);h=Math.max(h,tall*k*(.62+.85*c));}}return h;};
+export const peaks=(list,seed=1)=>(a,b)=>{let h=0;for(const [x,y,tall,r] of list){const dx=a-x,dy=(b-y)*1.1,far=dx*dx+dy*dy;if(far<r*r){const d=Math.sqrt(far)/r;const k=(1-d)**1.25,c=ridge(a/r*2.3+seed+x,b/r*2.3+y);h=Math.max(h,tall*k*(.62+.85*c));}}return h;};
 // Dry mud breaks into plates. Returns how close a point lies to a crack, from 0 to 1.
 export function crack(a,b,size=6){
   const x=a/size,y=b/size,i=Math.floor(x),j=Math.floor(y);let f=9,g=9;

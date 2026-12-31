@@ -28,20 +28,20 @@ export class Painter{
   // `adding` and `finishing` do the same in steps (slices.js).
   add(m,more){return whole(this.adding(m,more));}
   *adding(m,{corners=false,sort=()=>'',name='',detail=1}={}){
-    const {P,N,T,I,M,F,faces}=m,buckets=new Map();
+    const {P,N,T,I,M,F,faces}=m,buckets=new Map();if(faces.length>=2**21)throw Error('Too many faces in one model');
     for(let t=0;t<M.length;t++){
       if(late())yield;
       const mat=M[t],group=sort(mat,t,m);if(group===null)continue;
       const kind=LEAVES.has(mat.kind)?'leaf':(typeof corners==='function'?corners(mat):corners)||OPEN.has(mat.kind)?'corner':'atlas',key=kind+'|'+group+'|'+(mat.two?2:1);
       if(!buckets.has(key))buckets.set(key,{kind,group,two:!!mat.two,name,P:[],N:[],C:[],E:[],U:[],I:[],seen:new Map()});
-      const g=buckets.get(key),f=F[t];let face=null;
+      const g=buckets.get(key),f=F[t],own=idOf(mat);let face=null,seen=g.seen.get(own);if(!seen)g.seen.set(own,seen=new Map());
       if(kind==='atlas'){const id=name+'|'+f;face=this.keys.get(id);if(!face){face={m,f,mat,info:faces[f],box:[1e9,1e9,-1e9,-1e9],tris:[],uses:[],detail:typeof detail==='function'?detail(P[I[t*3]*3],P[I[t*3]*3+1]):detail};this.keys.set(id,face);this.faces.push(face);}face.tris.push(t);}
       const at=[0,1,2].map(k=>{
-        const i=I[t*3+k],tag=i+'|'+f+'|'+idOf(mat),own=g.seen.get(tag);if(own!==undefined)return own;
+        const i=I[t*3+k],tag=i*2097152+f,known=seen.get(tag);if(known!==undefined)return known;
         const j=g.P.length/3,u=T[i*2],v=T[i*2+1];g.P.push(P[i*3]/this.unit,P[i*3+2]/this.unit,P[i*3+1]/this.unit);g.N.push(N[i*3],N[i*3+2],N[i*3+1]);
         if(kind==='atlas'){face.box[0]=Math.min(face.box[0],u);face.box[1]=Math.min(face.box[1],v);face.box[2]=Math.max(face.box[2],u);face.box[3]=Math.max(face.box[3],v);face.uses.push([g,j,u,v]);g.U.push(0,0);g.C.push(1,1,1);g.E.push(0,0,0);}
         else{this.corner(mat,faces[f],u,v,P[i*3],P[i*3+1],P[i*3+2],N[i*3+2]);g.C.push(S.r,S.g,S.b);g.E.push(S.er,S.eg,S.eb);g.U.push(S.gloss,S.occ);}
-        g.seen.set(tag,j);return j;
+        seen.set(tag,j);return j;
       });
       // Triangles run the way that faces their normals.
       const [p,q,r]=at.map(i=>[g.P[i*3],g.P[i*3+1],g.P[i*3+2]]),a=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],b=[r[0]-p[0],r[1]-p[1],r[2]-p[2]],n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];

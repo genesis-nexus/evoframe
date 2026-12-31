@@ -12,7 +12,7 @@ import { Critters } from './critters.js';
 import { Clouds,heapsFor } from './clouds.js';
 import { lookOf } from './looks.js';
 import { peakPicture } from './peakmap.js';
-import { late,step,whole } from './slices.js';
+import { step,whole } from './slices.js';
 import { UNIT,making } from './maker.js';
 export { UNIT } from './maker.js';
 import { ask } from './workshop.js';
@@ -20,7 +20,7 @@ export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
 import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
-import { heavens } from './town.js';
+import { rising } from './town.js';
 import { cast } from '../web/cast.js';
 import { GAIT,deer } from 'staged:wilds.js';
 import { Weather,soak,squall,swell } from './weather.js';
@@ -125,12 +125,12 @@ export class WorldView{
     this.renderer=new THREE.WebGPURenderer({canvas,antialias:false,forceWebGL:force==='webgl',powerPreference:'high-performance'});
   }
   // Whether pictures are still being painted, so that a paused view keeps drawing.
-  get busy(){return this.jobs.length>0||!!this.making;}
+  get busy(){return this.jobs.length>0||!!this.making||this.crowd.coming.size>0;}
   get backend(){return this.renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2';}
   async start(){
     const r=this.renderer;await r.init();r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.toneMapping=THREE.NoToneMapping;
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
-    this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
+    this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.camera.layers.enable(6);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
     setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
@@ -144,6 +144,7 @@ export class WorldView{
   // The place for this moment. While the next season's look is still being made, the last look
   // of the same place stays, so nothing ever waits for it. A still picture waits.
   nearest(city,order){
+    if(this.held&&this.shown)return this.shown;
     const made=this.places.get(city.id),old=this.shown,same=this.alike(city);
     if(made&&(made.compiled||made===old||!same))return made;
     if(!made&&(!same||order.settings?.settled&&!this.making))return this.place(city,this.world);
@@ -151,14 +152,9 @@ export class WorldView{
     return old;
   }
   // Whether the place on the screen is this one in another season.
-  alike(city){const family=id=>id.split('|').filter((_,i)=>i!==1).join('|'),old=this.shown;return !!old&&family(old.city.id)===family(city.id)&&old.parts.length===city.objects.length&&this.places.has(old.city.id);}
-  // Whether this moment can be drawn without a wait. If not, its place is being made.
-  ready(run,time,settings){
-    const {city}=stageAt(run,time,settings),made=this.places.get(city.id);
-    if(made?made===this.shown||made.compiled:this.alike(city))return true;
-    if(made)this.compile(made);else{this.world=run.spec.world;this.prepare(city,{run,time,settings});this.advance(7);}
-    return false;
-  }
+  alike(city){const family=id=>id.split('|').filter((_,i)=>i!==1).join('|'),old=this.shown;return !!old&&family(old.city.id)===family(city.id)&&this.places.has(old.city.id);}
+  // Whether this moment can be drawn without a wait. If not, warm() makes its place first.
+  ready(run,time,settings){const {city}=stageAt(run,time,settings),made=this.places.get(city.id);return made?made===this.shown||!!made.compiled:this.alike(city);}
   // Makes the look of a later moment early.
   foresee(run,time,settings){const {city}=stageAt(run,time,settings);if(!this.places.has(city.id)&&this.alike(city))this.prepare(city,{run,time,settings});}
   // Makes a place in the worker, or else in steps, a few milliseconds of each frame.
@@ -183,11 +179,24 @@ export class WorldView{
   }
   // Compiles the shaders of a finished place before it is shown.
   compile(place){
-    if(place.compiling)return place.compiling;const {renderer:r,main:m}=this,target=r.getRenderTarget(),mrt=r.getMRT();
-    m._setupRenderTarget(r);r.setRenderTarget(m.renderTarget);r.setMRT(m._mrt);place.group.visible=true;
-    const work=r.compileAsync(place.group,this.camera,this.scene);
-    place.group.visible=place===this.shown;r.setRenderTarget(target);r.setMRT(mrt);
-    return place.compiling=work.catch(()=>{}).then(()=>{place.compiled=true;});
+    if(place.compiling)return place.compiling;
+    place.group.visible=true;const work=this.compiled(place.group);place.group.visible=place===this.shown;
+    // A season's shadows come next, a few at a time, seen by the sun alone (casting, below).
+    return place.compiling=work.then(()=>{if(place===this.shown||!this.alike(place.city)){place.compiled=true;return;}place.casting=[];place.group.traverse(o=>{if(o.isMesh&&o.castShadow)place.casting.push(o);else if(o.isMesh)o.layers.set(5);});for(const o of place.casting)o.layers.disableAll();});
+  }
+  // Shows the sun a few more parts of the next season's place, which the eye does not see yet.
+  // They stand where the present ones do, so no shadow on the screen changes its shape.
+  casting(){
+    for(const place of this.places.values())if(place.casting){
+      if(place.casting.length){for(const o of place.casting.splice(0,2))o.layers.set(6);return;}
+      place.casting=null;place.group.traverse(o=>{if(o.isMesh)o.layers.set(0);});place.compiled=true;
+    }
+  }
+  // Gets the shaders of one part of the scene ready in the background.
+  compiled(object){
+    const {renderer:r,main:m}=this,target=r.getRenderTarget(),mrt=r.getMRT();
+    m._setupRenderTarget(r);r.setRenderTarget(m.renderTarget);r.setMRT(m._mrt);
+    try{return r.compileAsync(object,this.camera,this.scene).catch(()=>{});}finally{r.setRenderTarget(target);r.setMRT(mrt);}
   }
   // Builds a place once for each look: its ground, water, woods and every object, painted.
   place(city,world){return this.places.get(city.id)||whole(this.placing(city,world));}
@@ -207,8 +216,10 @@ export class WorldView{
       const x=new THREE.Mesh(geometry(g),material);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
     for(const g of open){mesh(g,group,solid[0],true);yield;}
-    const parts=[];for(const list of objects){const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);if(late())yield;}
-    const dome=heavens(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);this.scene.add(group);
+    const parts=[];for(const list of objects){const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);yield;}
+    const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000});group.add(dome);
+    // Nothing of it shows before arrange says so.
+    group.visible=false;this.scene.add(group);
     // Clouds beyond the peaks, for a world whose look has them.
     const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
     const made={group,parts,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
@@ -218,8 +229,10 @@ export class WorldView{
   // Boats, sails and everything else that moves, each painted once onto its own picture.
   props(list){
     for(const p of this.pieces.values())if(!p.herd)p.used=0;
+    // Only one new kind is painted in a frame, unless the picture stands still.
+    let fresh=0;this.short=false;
     for(const p of list){
-      if(!this.pieces.has(p.name)){const m=model();p.draw(m);const painter=new Painter({unit:UNIT,size:512,density:6}),parts=painter.add(m,{name:p.name}),atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)];this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
+      if(!this.pieces.has(p.name)){if(this.crowd.patient&&fresh++){this.short=true;continue;}const m=model();p.draw(m);const painter=new Painter({unit:UNIT,size:512,density:6}),parts=painter.add(m,{name:p.name}),atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)];this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
       const piece=this.pieces.get(p.name);let copy=piece.copies[piece.used];
       if(!copy){copy=new THREE.Group();for(const [g,m] of piece.parts){const x=new THREE.Mesh(g,m);x.castShadow=x.receiveShadow=true;copy.add(x);}piece.copies.push(copy);this.scene.add(copy);}
       piece.used++;copy.position.copy(metres(p.a,p.b,p.z));copy.rotation.y=-(p.angle||0);copy.scale.setScalar(p.size??1);
@@ -254,9 +267,12 @@ export class WorldView{
   // Puts everything where it stands at a moment, ready to be drawn.
   arrange(run,time,settings={}){
     this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.nearest(city,{run,time,settings}),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
-    this.shown=place;for(const p of this.places.values())p.group.visible=p===place;
+    this.shown=place;for(const p of this.places.values())p.group.visible=p===place||!!p.casting;
+    // Some seasons have other parts, like bare trees or a snowman. Until theirs are ready the
+    // last season's stand as they stood, since the two lists don't match.
+    const same=place.parts.length===city.objects.length,objects=same?city.objects:place.city.objects;if(!same){take.levels=null;if(take.weather)take.weather={...take.weather,char:null,lean:null,torn:null};}
     // Houses rise floor by floor, and fields, walls and trees come and go.
-    take.levels?.forEach((k,i)=>{const o=city.objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
+    take.levels?.forEach((k,i)=>{const o=objects[i],part=place.parts[i];if(!part)return;part.visible=k>.02;if(o.grow){part.scale.y=Math.max(.02,Math.min(1,k));}});
     // Trees that a fire has burnt turn black, as on the canvas.
     const char=take.weather?.char;
     // Buildings lean and sway in a quake, and trees bend in the wind, about their base and
@@ -265,7 +281,7 @@ export class WorldView{
     const shaken=[];if(take.weather)take.weather.shaken=shaken;
     place.parts.forEach((part,i)=>{
       const l=lean?.get(i),angle=l?l.turn+Math.atan(l.skew):0;if(!angle){if(part.userData.leaned){part.userData.leaned=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.leaned=true;
-      const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0);
+      const o=objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0);
       turn.setFromAxisAngle(axis,angle);part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));
       // A building that leans far in a quake sheds broken walls round its base.
       if(!o.tree&&Math.abs(angle)>.015)shaken.push([a,b,o.base??city.floorAt?.(a,b)??0,Math.min(30,Math.max(a1-a0,b1-b0)/2),Math.min(1,Math.abs(angle)*14),Math.min(o.tall??60,40)]);
@@ -276,7 +292,7 @@ export class WorldView{
     // up, so crowns lie low and its lawn stays where it is.
     const gale=take.weather?.list?.find(d=>d.id==='hurricane'),blown=gale?Math.min(1,Math.max(0,gale.k*Math.min(1.5,.55+.45*gale.force)-.3)*3)*.85:0;
     place.parts.forEach((part,i)=>{
-      const o=city.objects[i];if(!part.userData.leafy||o.tree||!(blown>0)||take.weather?.torn?.has(i)){if(part.userData.bent){part.userData.bent=false;part.matrixAutoUpdate=true;}return;}
+      const o=objects[i];if(!part.userData.leafy||o.tree||!(blown>0)||take.weather?.torn?.has(i)){if(part.userData.bent){part.userData.bent=false;part.matrixAutoUpdate=true;}return;}
       const [a0,b0,a1,b1]=o.area||[0,0,0,0],y0=metres(0,0,o.base??city.floorAt?.((a0+a1)/2,(b0+b1)/2)??0).y,sx=.62*1.7*blown,sz=.78*1.7*blown,c=1-.6*blown;
       part.userData.bent=true;part.matrixAutoUpdate=false;part.matrix.set(1,sx,0,-sx*y0, 0,c,0,y0*(1-c), 0,sz,1,-sz*y0, 0,0,0,1);part.matrixWorldNeedsUpdate=true;
     });
@@ -285,7 +301,7 @@ export class WorldView{
       const t=torn?.get(i);if(!t){if(part.userData.torn){part.userData.torn=false;part.quaternion.identity();part.position.set(0,0,0);}return;}part.userData.torn=true;
       // How tall the part stands, measured once, so a hit building can sink into its own rubble.
       if(part.userData.tall===undefined){const box=new THREE.Box3();part.traverse(x=>{if(x.isMesh){x.geometry.computeBoundingBox();box.union(x.geometry.boundingBox);}});part.userData.tall=box.isEmpty()?0:box.max.y-box.min.y;}
-      const o=city.objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0),way=new THREE.Vector3(t.dir[0],0,t.dir[1]),hinge=new THREE.Vector3().crossVectors(up,way).normalize();
+      const o=objects[i],[a0,b0,a1,b1]=o.area||[0,0,0,0],a=(a0+a1)/2,b=(b0+b1)/2,base=metres(a,b,o.base??city.floorAt?.(a,b)??0),way=new THREE.Vector3(t.dir[0],0,t.dir[1]),hinge=new THREE.Vector3().crossVectors(up,way).normalize();
       const spin=(Math.sin(i*12.9898)*43758.5453)%1,angle=t.tree?Math.min(1,t.k*2.5)*(1.25+.25*spin):t.k*(.12+.1*Math.abs(spin));turn.setFromAxisAngle(hinge,angle);
       part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*Math.min(part.userData.tall*.55,metres(0,0,90).y);
     });
@@ -297,7 +313,7 @@ export class WorldView{
     // and hollow shows its relief, as in a painted landscape.
     this.sun.intensity=PI*day*(.62+look.sun);// The sun's shadows are drawn anew every third frame. People and boats move too little in
     // between to show it, and it spares the graphics card a whole pass.
-    const shadow=this.sun.shadow,fresh=place!==this.lit||settings.settled||take.weather;shadow.autoUpdate=false;this.turns=(this.turns||0)+1;if(day>.01&&(fresh||this.turns%3===0))shadow.needsUpdate=true;this.lit=place;
+    const shadow=this.sun.shadow,fresh=place!==this.lit||settings.settled||take.weather;shadow.autoUpdate=false;this.turns=(this.turns||0)+1;if((day>.01||[...this.places.values()].some(p=>p.casting))&&(fresh||this.turns%3===0)){shadow.needsUpdate=true;this.casting();}this.lit=place;
     this.air.color.setRGB(...light.sky.map((x,i)=>x*day+light.moon[i]*1.4*night));this.air.groundColor.setRGB(...light.bounce.map((x,i)=>x*.8*day+light.moon[i]*.7*night));this.air.intensity=PI*(.8-.1*night-look.sky*day);this.moon.intensity=.3*night;
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
     // In such a world the air turns blue sooner, so ridge stands behind ridge.
@@ -311,23 +327,44 @@ export class WorldView{
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     const at=w=>({...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
     // Walkers outdoors, and people at work behind a tower's windows.
-    take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];
+    take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];this.crowd.patient=!settings.settled;
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
     // The alpine valley's foxes, rabbits, ducks and birds, which the run does not count.
     if(run.spec.world==='wild')this.critters.pose(city,v.t,{unit:UNIT,night});else this.critters.hide();place.clouds?.pose(v.t,{night});
     // Pictures still being painted take a few milliseconds of each frame.
-    this.advance(settings.settled?40:6);const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
+    this.advance(settings.settled?40:6);this.crowd.work(4,mesh=>this.compiled(mesh));const end=performance.now()+(settings.settled?60:7);while(this.jobs.length&&performance.now()<end){const job=this.jobs[0];if(job.paint.next().done){job.ready=true;this.jobs.shift();}}
     return take;
   }
 // Gets the first picture ready while the page goes on moving: the place is made in steps,
   // and its shaders compile in the background before anything is drawn with them.
-  async warm(run,time,settings){
+  async warm(run,time,settings,gone=()=>false){
     const {city}=stageAt(run,time,settings),rest=()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();done();};c.port2.postMessage(0);});
-    this.world=run.spec.world;this.prepare(city,{run,time,settings});while(this.advance(7))await(this.making.work?rest():new Promise(done=>setTimeout(done,16)));
+    // The trial pictures below are small, so that the graphics card stays free for the page.
+    const full=[this.canvas.width,this.canvas.height];this.size(Math.min(full[0],480),Math.min(full[1],270));
+    this.world=run.spec.world;
+    // A place of the same world may still be in the making, like Mars on the way to the Moon.
+    while(!this.places.has(city.id)){this.prepare(city,{run,time,settings});while(this.advance(7)){if(gone())return false;await(this.making.work?rest():new Promise(done=>setTimeout(done,16)));}}
     const place=this.places.get(city.id);if(place&&place!==this.shown){await this.compile(place);await rest();}
-    this.arrange(run,time,settings);await rest();
-    await this.main.compileAsync(this.renderer).catch(()=>{});
-    this.render(run,time,settings);await new Promise(done=>setTimeout(done,60));
+    // The first moment, and those later in the run where something shows up for the first time:
+    // a balloon, rain, a flood. Each is made ready now, behind the still picture.
+    const moments=[],known=new Set(),calm={...settings,settled:false};
+    for(let at=time,n=0;at<run.frames.length-.01&&moments.length<10;at+=.25){
+      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.bolt?'!bolt':'',v.squall?'!rain':''];
+      if(!moments.length||kinds.some(k=>!known.has(k)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();
+    }
+    // People and boats come one by one, then every shader, then the shadows a few at a time.
+    const seen=new Set(),drawn=o=>o.isMesh||o.isLine||o.isSprite,key=o=>o.uuid+o.material.uuid,draw=()=>{this.sun.shadow.needsUpdate=true;this.renderer._nodes?.nodeFrame?.update();this.pipe.render();};
+    for(const at of moments){
+      if(gone()){this.held=false;this.size(...full);return false;}
+      do{this.arrange(run,at,calm);await rest();while(this.crowd.work(7))await rest();}while(this.short);
+      this.arrange(run,at,calm);this.held=true;const fresh=[];this.scene.traverseVisible(o=>{if(drawn(o)&&!seen.has(key(o))){seen.add(key(o));fresh.push(o);}});
+      for(const o of fresh){await this.compiled(o);await rest();}
+      if(at===time){await this.main.compileAsync(this.renderer).catch(()=>{});await rest();}
+      for(const o of fresh)o.visible=false;let some=1;
+      while(fresh.length){for(const o of fresh.splice(0,some))o.visible=true;const start=performance.now();draw();some=performance.now()-start<8?some*2:Math.max(1,some>>1);await rest();}
+    }
+    this.held=false;this.size(...full);
+    this.render(run,time,calm);await new Promise(done=>setTimeout(done,60));return true;
   }
   // Drag to look around from the same spot, scroll to come closer through the lens.
   steer(){
