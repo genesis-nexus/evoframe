@@ -55,6 +55,18 @@ The one-step score undervalues health and reserves because they pay off later, t
 
 A spec with a horizon records as `evoframe/5`, and a comparison as `evoframe/comparison-4`, so older players reject it instead of replaying it with other rules. Specs without one keep their format and results.
 
+## Changes along the way
+
+`spec.turns` lists changes that take hold from a round on: `{at, goal}`, `{at, plan:[60,25,15]}` for a fixed split and `{at, seed}` for other luck. An event can carry `since`, the first round in which anyone may know about it. Everything before a change stays the same, so a branch is a whole spec that replays like any other. `src/multiverse.js` builds branches, computes futures and writes share links.
+
+## Ruled worlds
+
+`spec.realm = {ruler, rules}` puts a ruler in charge. In each round the ruler issues one decree out of those that the facts and the rule book allow. The built-in ruler scores every decree from its temper (care, greed, pride, fear) and the state. A model answers with `{decree, weights, say, twist}` instead. `verdict` in `src/realm.js` bounds every field: a twist moves trust, tension, supplies, weapons or knowledge by at most 20 points and may start riots, a war or a peace. A decree that the rule book forbids is dropped, the story says so, and the built-in ruler decides that round.
+
+`turns` can also hold `{at, rules}`, `{at, ruler}` and `{at, whisper}`. Known rules and ideas are in `src/rulebook.js`, and plain sentences are kept as written. Trust under 34% brings riots and under 14% the government falls. Tension of 93% or more can bring an attack. `run.frames[t].realm` records all of it. These are the rules of a game and make no claim about real governments.
+
+A spec with turns, a realm or a `since` event records as `evoframe/6`. Model replies travel in `proposals`. A comparison leaves turns and realms out, so that each lane keeps one strategy.
+
 ### Saved recordings
 
 `test/fixtures/formats.json` holds one small recording in every format the importer reads, with the states each one reached when it was made. `test/format-goldens.test.js` replays them and names the first lane, turn and value that moved. A new format fails the test until it has a recording. Add it with `node bin/goldens.js --update`, which rewrites the file, so only run it together with a version change that keeps older recordings replaying as before.

@@ -199,8 +199,11 @@ export class Weather{
     // A nuclear strike stands on the horizon, where the canvas puts it too.
     const c=weather?.blast,C=this.cloud;C.sprite.visible=!!c&&c.k>.01;
     if(C.sprite.visible){
-      const D=1500,half=Math.tan(camera.fov*Math.PI/360)*camera.aspect,dir=ahead.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-Math.atan(c.x*Math.min(half,.75))),tall=D*Math.tan(camera.fov*Math.PI/360)*1.25;
-      C.sprite.position.copy(camera.position).addScaledVector(dir,D).setY(-10);C.sprite.scale.set(tall,tall,1);
+      // It rises from the ground a third of the way down the picture, so that a camera which
+      // looks down on a place still sees all of it.
+      const ray=(x,y)=>new THREE.Vector3(x,y,.5).unproject(camera).sub(camera.position).normalize(),foot=ray(c.x,.34),head=ray(c.x,.97),far=v=>Math.hypot(v.x,v.z),D=foot.y<-.02?Math.min(1500,camera.position.y/-foot.y*far(foot)):1500;
+      const top=camera.position.y+D/Math.max(.2,far(head))*head.y,tall=Math.max(60,top);
+      C.sprite.position.copy(camera.position).add(new THREE.Vector3(foot.x,0,foot.z).multiplyScalar(D/far(foot))).setY(0);C.sprite.scale.set(tall*1.15,tall,1);
       const g=Math.min(1,c.age/1.25);C.grown.value=1-(1-g)**2.2;C.k.value=Math.min(1,c.k*1.4);C.time.value=time;C.lit.value=.22+.78*day;
     }
     // Fires burn on the trees the canvas burns, each with its smoke.

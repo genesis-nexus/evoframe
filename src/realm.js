@@ -7,7 +7,7 @@
 import { clamp, packFor, policy, randomFrom } from './scenario.js';
 import { atTime } from './environment.js';
 import { possible } from './disasters.js';
-import { decrees, rulers, rules, isRule, isDecree, isEvil, ideaOf, ideaText, readRule } from './rulebook.js';
+import { decrees, rulers, rules, isRule, isDecree, isEvil, isWhisper, ideaOf, ideaText, readRule } from './rulebook.js';
 
 export const ages=['Founding age','Building age','Machine age','Atomic age'];
 export const ageOf=lore=>Math.min(3,Math.floor(lore/25));
@@ -78,7 +78,8 @@ export function govern(run,t,c,answer=null){
   const s=run.spec,prev=run.frames.at(-1),b=prev.state,r={...(prev.realm||founding(s))};
   r.recent=[...r.recent];r.active=r.active.filter(e=>e.at+e.duration>t);
   const rng=randomFrom(seedAt(s,t)^Math.imul(t,0x2f6e2b1)),planet=s.environment?atTime(s.environment,t).planet:'earth',them=neighbor[s.world];
-  const fx={aid:0,shortage:0,stress:0,boom:0},news=[],begins=[];
+  // Full stores spoil, get stolen and invite waste, so plenty never lasts by itself.
+  const fx={aid:0,shortage:.12+.0052*b.stock,stress:0,boom:0},news=[],begins=[];
   const bump=(key,n)=>{r[key]=r1(clamp(r[key]+n));},mood=(key,n)=>{r[key]=Math.round(unit(r[key]+n)*100)/100;};
   const strike=e=>{const x={at:t,...e,duration:Math.min(e.duration,s.steps-t+1)};r.active.push(x);begins.push(x);};
   const newRuler=turn=>{r.ruler=turn;Object.assign(r,temper(turn));};
@@ -92,7 +93,7 @@ export function govern(run,t,c,answer=null){
     for(const k of ['trust','tension','arms','lore'])if(w[k])bump(k,w[k]);
     if(w.shortage)fx.shortage+=w.shortage;if(w.stress)fx.stress+=w.stress;
     for(const [k,v] of Object.entries(w.tempt||{}))tempt[k]=(tempt[k]||0)+v;
-    news.push(rulers[r.ruler].name+' '+w.told+'.');
+    news.push(rulers[r.ruler].name+' '+(answer&&!isWhisper(id)?'hears a whisper: “'+id.replace(/[.!]$/,'')+'”':w.told)+'.');
   }
   // The neighbor has moods of its own.
   const hostile=randomFrom(seedAt(s,t)^0x51ed270b)();
@@ -136,7 +137,7 @@ export function govern(run,t,c,answer=null){
     if(possible('wildfire',planet))strike({effect:'wildfire',name:'Firestorm',force:1.7,duration:3});
     r.winter=possible('blizzard',planet)?t+3:0;
     c.ruin=.42+rng()*.34;fx.shortage+=1.4;bump('trust',-38);r.tension=30;r.arms=r1(r.arms*.2);
-    news.push(who==='ours'?named.name+' launches the bomb, and '+them+' answers.':'A bomb falls, launched by '+them+'.');
+    news.push(who==='ours'?named.name+' launches the bomb, and another comes back from '+them+'.':'A bomb falls, launched by '+them+'.');
   }
   if(r.winter===t){strike({effect:'blizzard',name:'Nuclear winter',force:1.35,duration:6});r.winter=0;}
   if(r.war){
@@ -157,7 +158,7 @@ export function govern(run,t,c,answer=null){
   }
   bump('lore',.7+(b.stock>50?.5:0));
   // People judge a government by food, safety and what happens to them.
-  bump('trust',(b.stock-46)*.035+(b.health-46)*.035-(c.hazards?.length?1.4:0)-fx.shortage*1.4+(r.trust<50?.3:r.trust>70?-1.6:-.6));
+  bump('trust',(b.stock-46)*.035+(b.health-46)*.035-(c.hazards?.length?1.4:0)-Math.max(0,fx.shortage-.5)*1.4+(r.trust<50?.3:r.trust>70?-1.6:-.6));
   function riot(){
     if(begins.some(e=>e.name==='Riots'))return;
     strike({effect:possible('wildfire',planet)?'wildfire':'stress',name:'Riots',force:.42,duration:1});fx.stress+=.6;bump('trust',-2.5);news.push('Riots break out.');
@@ -166,7 +167,7 @@ export function govern(run,t,c,answer=null){
   else if(!r.vacant&&r.trust<34&&rng()<(38-r.trust)/26)riot();
   if(!r.vacant&&r.trust<14){
     const pool=Object.keys(rulers).filter(x=>x!==r.ruler);
-    r.fell++;r.vacant=2;r.quiet=2;r.war=0;r.active=r.active.filter(e=>!e.war);news.push('The government falls. Nobody is in charge.');
+    r.fell++;r.vacant=2;r.quiet=2;r.war=0;r.active=r.active.filter(e=>!e.war);news.push('The government falls.');
     newRuler(r.arms>55&&r.ruler!=='general'?'general':pool[Math.floor(rng()*pool.length)]);r.trust=30;fx.stress+=1;fx.shortage+=.7;
   }
   for(const k in fx)if(fx[k])c[k]=Math.min(3,(c[k]||0)+fx[k]);
@@ -180,9 +181,13 @@ export function govern(run,t,c,answer=null){
 export function chronicle(s,last,state,r){
   const k=packFor(s),n=state.people-last.people;
   if(!state.people)return 'Nobody is left. The run ends here.';
-  const toll=n<0?' '+(-n)+' '+(s.world==='orbit'?'crew':k.people.toLowerCase())+' are lost.':'';
-  if(r.news.length)return r.news.slice(-2).join(' ')+toll;
-  return rulers[r.ruler].name+' '+(r.decree?decrees[r.decree].past:'waits')+'. '+(r.say?r.say+(/[.!?”"]$/.test(r.say)?'':'.'):'')+toll;
+  const toll=n<0?' '+(-n)+(n===-1?' person is lost.':' people are lost.'):'';
+  const act=r.decree?rulers[r.ruler].name+' '+decrees[r.decree].past+'. ':'';
+  // At most two pieces of news fit a caption. Those that change history come first.
+  if(r.news.length>1){const big=n=>/launche[sd]|falls\.|attack|war |War |Riots|takes over|choose /.test(n)?0:1;return r.news.map((n,i)=>[n,i]).sort((a,b)=>big(a[0])-big(b[0])||a[1]-b[1]).slice(0,2).map(([n])=>n).join(' ')+toll;}
+  if(r.news.length)return (r.by==='model'?act:'')+r.news[0]+toll;
+  if(!r.decree)return 'Nobody is in charge.'+toll;
+  return act+(r.say?r.say+(/[.!?”"]$/.test(r.say)?'':'.'):'')+toll;
 }
 // How a ruled run ended, worst first.
 export const endings={

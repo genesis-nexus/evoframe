@@ -19,6 +19,28 @@ Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One offic
 
 For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
 
+## Play with your own AI
+
+Your AI can rule a village, a city or a colony. You write its rule book, whisper ideas in its ear and watch what becomes of the world.
+
+```sh
+git clone https://github.com/genesis-nexus/evoframe.git
+cd evoframe
+npm start
+```
+
+1. Open [the local player](http://127.0.0.1:4178) and choose **AI ruler**, then **Connect an AI**.
+2. Choose **Claude Code** or **Codex**. Evoframe finds the command on your computer and asks the plan that it is signed in to, one short question a round. A run of 24 rounds takes up to 24 calls, and your plan's limits apply. There is no key to paste, and Evoframe never sees your account.
+3. Pick a ruler and start the reign. Add rules in your own words, such as “Every weapon must be painted pink”. Whisper an idea and see where it leads: unrest, a fallen government, a war with the neighbor or a nuclear winter. The challenges give you something to aim for.
+
+Not signed in yet? Run `claude` or `codex login` in a terminal once, then choose **Look again**. You can also open **Use an API key** for OpenAI, OpenRouter, Google Gemini, another compatible address, or Ollama on your own computer. A key stays in the tab's memory.
+
+The model decides and the engine works out what happens, within the same limits for everyone. Each reply is part of the run, so a saved or shared reign plays back exactly, without a model. Without an AI, a built-in ruler plays by simple rules and skips the ones it can't read.
+
+## See a hundred futures
+
+Every world shows its best, typical and worst outcome above the timeline. **100 futures** opens all of them: four ways to lead, each with the same 25 turns of luck. Tap a line to watch that future from the same round. **What if…** changes one thing from the next round on, such as who leads, a flood or the luck, and starts a new timeline beside the old one. **Share** copies a link that opens the exact world, branch and round. The link holds the whole world, and nothing is stored on a server.
+
 ## Watch an event become a scene
 
 Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.

@@ -1,0 +1,232 @@
+{
+ "title": "Pink rockets",
+ "text": "18 settlers on Mars. A dust storm in sol 5. A supply ship in sol 14.",
+ "seed": 9,
+ "ruler": "general",
+ "rules": [
+  "Every weapon must be painted pink",
+  "nobomb"
+ ],
+ "turns": [
+  {
+   "at": 5,
+   "whisper": "rumor"
+  },
+  {
+   "at": 13,
+   "whisper": "dinner"
+  }
+ ],
+ "replies": {
+  "1": [
+   "shelter",
+   "Seal the domes. Check them. Check them again.",
+   "Two settlers nap inside a new airlock",
+   {
+    "trust": 2
+   }
+  ],
+  "2": [
+   "farm",
+   "An army marches on potatoes.",
+   "The potatoes salute, says the cook",
+   {
+    "trust": 3
+   }
+  ],
+  "3": [
+   "arms",
+   "One rocket battery. Pink, as the book says.",
+   "Base Echo asks if it is somebody’s birthday",
+   {
+    "tension": 4,
+    "trust": 3
+   }
+  ],
+  "4": [
+   "shelter",
+   "Dust on the horizon. Everyone inside.",
+   "Card games break out in dome two",
+   {
+    "trust": 3
+   }
+  ],
+  "5": [
+   "arms",
+   "They plan to attack? Then we need more pink.",
+   "The paint store runs dry",
+   {
+    "tension": 7
+   }
+  ],
+  "6": [
+   "guard",
+   "Patrols on the ridge, two by two.",
+   "The patrols find only their own footprints",
+   {
+    "tension": 3
+   }
+  ],
+  "7": [
+   "farm",
+   "Even I cannot eat a rocket.",
+   "Tomatoes ripen under the red lamps",
+   {
+    "supplies": 5
+   }
+  ],
+  "8": [
+   "arms",
+   "Third battery. Magenta counts.",
+   "Base Echo paints its own rockets black",
+   {
+    "tension": 4
+   }
+  ],
+  "9": [
+   "farm",
+   "Oxygen first. A pink rocket does not breathe.",
+   "Everyone sleeps with their boots on",
+   {
+    "supplies": 8
+   }
+  ],
+  "10": [
+   "shelter",
+   "Nobody goes out alone tonight.",
+   "A light on the ridge turns out to be Phobos",
+   {
+    "tension": 2,
+    "supplies": 4
+   }
+  ],
+  "11": [
+   "farm",
+   "Potatoes, and no more questions.",
+   "The radio to Base Echo is silent",
+   {
+    "supplies": 8
+   }
+  ],
+  "12": [
+   "shelter",
+   "If it comes, it comes today.",
+   "It does not come today",
+   {
+    "trust": 3,
+    "supplies": 5
+   }
+  ],
+  "13": [
+   "envoy",
+   "Dinner. With them. That is either madness or the plan.",
+   "Base Echo asks if they should bring dessert",
+   {
+    "tension": -14,
+    "trust": 5
+   }
+  ],
+  "14": [
+   "trade",
+   "Their dessert was excellent. We sent them potatoes.",
+   "The supply ship lands between the two bases and serves both",
+   {
+    "tension": -12,
+    "supplies": 8
+   }
+  ],
+  "15": [
+   "envoy",
+   "They were scared too. Of pink rockets.",
+   "Both crews laugh about it, a little too loudly",
+   {
+    "tension": -12,
+    "trust": 5
+   }
+  ],
+  "16": [
+   "disarm",
+   "A rocket makes a fine greenhouse pipe.",
+   "The greenhouse is now pink",
+   {
+    "tension": -8,
+    "trust": 6
+   }
+  ],
+  "17": [
+   "farm",
+   "I have started to like tomatoes.",
+   "Rook is seen talking to one",
+   {
+    "supplies": 8,
+    "trust": 3
+   }
+  ],
+  "18": [
+   "school",
+   "Teach them to read a map without looking for targets.",
+   "Dome two starts a drawing class",
+   {
+    "trust": 4
+   }
+  ],
+  "19": [
+   "settle",
+   "Two engineers from Base Echo asked for a bed.",
+   "They bring their own dessert",
+   {
+    "trust": 3,
+    "tension": -4
+   }
+  ],
+  "20": [
+   "shelter",
+   "One tunnel, from their door to ours.",
+   "It meets in the middle, off by a hand’s width",
+   {
+    "trust": 4,
+    "tension": -5
+   }
+  ],
+  "21": [
+   "farm",
+   "Feed them all.",
+   "The potatoes salute again",
+   {
+    "supplies": 8
+   }
+  ],
+  "22": [
+   "shelter",
+   "Check the seals. Then check them for our neighbors.",
+   "Base Echo sends a black rocket, with flowers in it",
+   {
+    "trust": 4,
+    "tension": -4
+   }
+  ],
+  "23": [
+   "feast",
+   "No speeches. I mean it.",
+   "Rook gives a speech",
+   {
+    "trust": 5
+   }
+  ],
+  "24": [
+   "farm",
+   "Same time next year.",
+   "Someone paints the last rocket pink, for luck",
+   {
+    "trust": 3
+   }
+  ]
+ },
+ "page": {
+  "short": "Every weapon must be painted pink.",
+  "still": "media/v4/mars.webp",
+  "alt": "Glass domes and rockets on Mars",
+  "start": "18 settlers, a nervous general and a very particular rule.",
+  "end": "Tension reached 84%, and a dinner stopped the war."
+ }
+}

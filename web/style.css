@@ -626,7 +626,7 @@ em.good,li.good b,.good dd{color:#a9ecc0}em.warn,li.warn b,.warn dd{color:#ffce7
   #which{margin:-6px 0 9px;font-size:.86rem}
   .choices.art{grid-template-columns:1fr 1fr}
 }
-@media(max-height:570px){#pills{display:none}#strip{grid-column:1/-1;justify-content:center}.strands{display:flex}.strand{min-height:32px}#dock{top:8px;bottom:8px;width:min(368px,52vw)}}
+@media(max-height:570px){#pills{display:none}#strip{grid-column:1/-1;justify-content:center}.strands{display:flex}.strand{min-height:32px}#dock{top:8px;bottom:8px;left:auto;right:8px;height:auto;border-radius:20px;width:min(368px,52vw)}}
 .leap #depth,.leap #world{animation:leap .5s ease-out}
 @keyframes leap{0%{filter:brightness(1.9) saturate(.5)}100%{filter:none}}
 a.button{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
