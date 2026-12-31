@@ -9,7 +9,7 @@ import { sampleTrace } from '../src/sample.js';
 import { packs, parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
 import { clamp, packFor } from '../src/scenario.js';
 import { importRun } from '../src/trace.js';
-import { compileScenario, endpointURL, suggest } from '../src/model.js';
+import { compileScenario, endpointURL, suggest, usageSummary } from '../src/model.js';
 import { drawFrame } from './scene.js';
 import { stillFor,stillURL } from './previews.js';
 import { mountAtlas,placeTitle,places } from './atlas.js';
@@ -380,6 +380,9 @@ function inspect(which=0){
     }else html+='<p>The first strategies compete in generation 1.</p>';
     html+='<small>Illustrative rules and representative characters. These rules illustrate possible outcomes and have no predictive calibration.</small>';
   }
+  // What this tab has spent on model calls so far, including reused replies that cost nothing.
+  const spent=usageSummary();
+  if(spent)html+='<small class="spend">'+esc(spent)+'</small>';
   html+='<div class="actions">'+(!run.trace?'<button class="secondary" id="edit">Edit scenario</button>':'')+
     (guide?'<button class="secondary" id="stopGuide">Stop model calls</button>':'')+'<button class="primary" id="export">'+icon('save')+'Save run</button></div>';
   openPanel((run.trace?'Evaluation '+(f.t+1):'Generation '+current().t),html);

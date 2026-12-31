@@ -47,6 +47,13 @@ export const modelCache={hits:0,misses:0,calls:0,rejected:0,sent:0,received:0,in
     while(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
     return n;
   }};
+// One line on model use so far, for the CLI and the player. Empty when nothing was asked.
+export function usageSummary(c=modelCache){
+  if(!c.calls&&!c.hits)return '';
+  const tokens=c.reported===c.calls&&c.calls?'The provider reported '+c.inputTokens+' input and '+c.outputTokens+' output tokens.':
+    'About '+Math.round(c.sent/4)+' input and '+Math.round(c.received/4)+' output tokens'+(c.reported?' (the provider reported '+c.inputTokens+' and '+c.outputTokens+' for '+c.reported+' of them)':'')+'.';
+  return 'Model calls: '+c.calls+' new'+(c.rejected?' ('+c.rejected+' rejected)':'')+', '+c.hits+' reused. '+tokens;
+}
 function parseReply(raw){
   try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
   catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
