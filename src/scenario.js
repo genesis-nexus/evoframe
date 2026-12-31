@@ -2,6 +2,7 @@ import { activityName, promptScenes, schedule } from './activities.js';
 import { normalizePlace } from './environment.js';
 import { disasters,surpriseLevels } from './disasters.js';
 import { MAX_STEPS,MAX_EVENTS,LONG_RUN,lengthen } from './eras.js';
+import { isRuler,idea,ruleBook } from './rulebook.js';
 export { MAX_STEPS,MAX_EVENTS,LONG_RUN };
 // World packs share the same three stocks and policy genes, but use different transition functions.
 export const packs = {
@@ -71,6 +72,31 @@ export function decision(raw){
   const weights=policy(raw.weights);
   return raw.activity===undefined?weights:{weights,activity:activityName(raw.activity)};
 }
+// A turn changes who leads, how, or the luck of the run from one generation on. Everything
+// before it stays as it was, so a branch is a complete spec and replays like any other.
+const MAX_TURNS=60;
+function turnList(raw,n,ruled){
+  if(!Array.isArray(raw)||raw.length>MAX_TURNS)throw Error('A run holds up to '+MAX_TURNS+' changes.');
+  return raw.map(x=>{
+    if(!x||typeof x!=='object')throw Error('Invalid change.');
+    const out={at:Math.round(finite(x.at,1,n,'the round of a change'))};
+    if(x.goal!==undefined){if(!goals.includes(x.goal))throw Error('Invalid objective.');out.goal=x.goal;}
+    if(x.plan!==undefined)out.plan=policy(x.plan);
+    if(x.seed!==undefined)out.seed=Math.round(finite(x.seed,0,4294967295,'seed'));
+    if(ruled){
+      if(x.ruler!==undefined){if(!isRuler(x.ruler))throw Error('Unknown ruler.');out.ruler=x.ruler;}
+      if(x.whisper!==undefined)out.whisper=idea(x.whisper);
+      if(x.rules!==undefined)out.rules=ruleBook(x.rules);
+    }
+    if(Object.keys(out).length<2)throw Error('A change needs something to change.');
+    return out;
+  }).map((x,i)=>[x,i]).sort((a,b)=>a[0].at-b[0].at||a[1]-b[1]).map(([x])=>x);
+}
+function realmOf(raw,world){
+  if(!raw||!isRuler(raw.ruler??'caretaker'))throw Error('Unknown ruler.');
+  if(world==='office'||world==='wild')throw Error('Only a village, a city or a colony can have a ruler.');
+  return {ruler:raw.ruler??'caretaker',rules:ruleBook(raw.rules??[])};
+}
 const props=['factory','tower','housing','solar','clinic','park','depot','lab'];
 function cityDesign(raw={}) {
   const k=packs.city;
@@ -94,7 +120,9 @@ export function validateSpec(raw) {
   const events=(raw.events||[]).map(e=>{
     if(!e||!effects.includes(e.effect)) throw Error('Unknown event effect.');
     return {at:Math.round(finite(e.at,1,n,'event time')),effect:e.effect,name:words(e.name,48),
-      duration:Math.round(finite(e.duration??1,1,MAX_STEPS,'duration')),force:finite(e.force??1,0.1,2,'intensity')};
+      duration:Math.round(finite(e.duration??1,1,MAX_STEPS,'duration')),force:finite(e.force??1,0.1,2,'intensity'),
+      // Nobody can know about an event before the generation in which it was added.
+      ...(e.since!==undefined?{since:Math.round(finite(e.since,1,Math.round(e.at),'event notice'))}:{})};
   }).sort((a,b)=>a.at-b.at);
   if(raw.surprises&&!Object.hasOwn(surpriseLevels,raw.surprises))throw Error('Surprise disasters are rare or often.');
   if(!Array.isArray(raw.policies??[])||(raw.policies||[]).length>6)throw Error('Expected up to six initial strategies.');
@@ -104,7 +132,8 @@ export function validateSpec(raw) {
     people:Math.round(finite(raw.people??k.start,1,1000000,'population')),stock:finite(raw.stock??k.supply,0,100),
     health:finite(raw.health??k.health0,0,100),pressure:finite(raw.pressure??1,0.4,2,'pressure'),
     ...(raw.capacity!==undefined?{capacity:finite(raw.capacity,2,1000,'capacity')}:{}),
-    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),...(raw.horizon?{horizon:raw.horizon}:{}),policies:(raw.policies??[]).map(policy)};
+    ...(raw.activities!==undefined?{activities:schedule(raw.activities,n)}:{}),events,...(raw.surprises?{surprises:raw.surprises}:{}),...(raw.horizon?{horizon:raw.horizon}:{}),
+    ...(raw.realm?{realm:realmOf(raw.realm,world)}:{}),...(raw.turns?.length?{turns:turnList(raw.turns,n,!!raw.realm)}:{}),policies:(raw.policies??[]).map(policy)};
 }
 const numbers={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,twenty:20};
 function inferWorld(q){

@@ -40,7 +40,9 @@ function lane(spec,item) {
 }
 export function compare(input,items=[{controller:'growth'},{controller:'resilience'}]){
   validateLanes(items);
-  const spec=validateSpec(located(input));
+  // Each lane has its own strategy from start to end, so changes made along the way and a
+  // ruler stay out of a comparison.
+  const {turns,realm,...plain}=validateSpec(located(input)),spec=plain;
   const lanes=items.map(v=>lane(spec,v));
   // A collapsed branch stays visible at zero while the other branches continue.
   const longest=lanes.reduce((a,b)=>a.frames.length>=b.frames.length?a:b);
