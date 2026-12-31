@@ -80,7 +80,7 @@ export function fury(v,list,{indoors=false,still=false}={}){
   // Lightning: at most one flash in about four seconds, somewhere along the horizon.
   const slot=Math.floor(t/4.1),since=t-slot*4.1-hash(slot,3)*1.4,bolt=thunder>.15&&hash(slot,1)<.35+.5*thunder&&since>=0&&since<.5?{f:since<.09?1:since<.16?.25:since<.24?.8:Math.max(0,1-(since-.24)/.26)*.6,x:(hash(slot,5)-.5)*1.5,seed:slot}:null;
   // A nuclear strike: a white flash, then a cloud that rises over the horizon for two rounds.
-  const bomb=list.find(d=>d.blast),blast=bomb&&!indoors?{age:bomb.age,k:bomb.k,x:-.42,seed:3}:null,glare=blast?Math.max(0,1-bomb.age/.3)**1.5*1.6:0;
+  const bomb=list.find(d=>d.blast),blast=bomb&&!indoors?{age:bomb.age,k:bomb.k,x:-.2}:null,glare=blast?Math.max(0,1-bomb.age/.3)**1.5*1.6:0;
   const own={list,wind,shock,flash:Math.max(bolt?bolt.f:0,glare),bolt,blast};
   own.shake=still||!shock?[0,0]:[0,1].map(i=>(wave(t*17+i*31,i*7,997,997)-.5)*shock*17+(wave(t*31+i*13,i*3+2,997,997)-.5)*shock*7);
   // Racing clouds and the bolt stand behind the land.

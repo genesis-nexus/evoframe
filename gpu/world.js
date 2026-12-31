@@ -349,8 +349,10 @@ export class WorldView{
     // a balloon, rain, a flood. Each is made ready now, behind the still picture.
     const moments=[],known=new Set(),calm={...settings,settled:false};
     for(let at=time,n=0;at<run.frames.length-.01&&moments.length<10;at+=.25){
-      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.blast?'!blast':'',weather?.bolt?'!bolt':'',v.squall?'!rain':''];
-      if(!moments.length||kinds.some(k=>!known.has(k)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();
+      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.blast?'!blast':'',weather?.bolt?'!bolt':'',v.squall?'!rain':'',weather?.fires?.length?'!fire':'',weather?.torn?.size?'!torn':'',weather?.meteors?.some(m=>m.after>=0)?'!crater':''];
+      // A thing in someone's hands is quick to make later on, so only weather and disasters are
+      // looked for beyond the first rounds.
+      if(!moments.length||kinds.some(k=>!known.has(k)&&(k[0]==='!'||at<time+2)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();
     }
     // People and boats come one by one, then every shader, then the shadows a few at a time.
     const seen=new Set(),drawn=o=>o.isMesh||o.isLine||o.isSprite,key=o=>o.uuid+o.material.uuid,draw=()=>{this.sun.shadow.needsUpdate=true;this.renderer._nodes?.nodeFrame?.update();this.pipe.render();};

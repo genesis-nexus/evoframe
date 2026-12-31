@@ -146,14 +146,14 @@ function flame(smoke){
 // drawn on one picture that faces the eye. It glows from inside at first and then cools.
 function mushroom(){
   const time=uniform(0),grown=uniform(0),k=uniform(0),lit=uniform(1),m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,fog:false}),p=uv();
-  const x=p.x.sub(.5).mul(2),y=p.y,high=grown.mul(.62).add(.12),n=noise(x.mul(3.4).add(time.mul(.05)),y.mul(5).sub(time.mul(.22))).mul(.62).add(noise(x.mul(8),y.mul(11).sub(time.mul(.4))).mul(.38));
+  const x=p.x.sub(.5).mul(2),y=p.y,high=grown.mul(.62).add(.12),n=noise(x.mul(5).add(time.mul(.06)),y.mul(8).sub(time.mul(.25))).mul(.56).add(noise(x.mul(13),y.mul(19).sub(time.mul(.45))).mul(.44));
   const wide=grown.mul(.5).add(.14),cap=float(1).sub(vec2(x.div(wide),y.sub(high).div(wide.mul(.36))).length()),under=float(1).sub(vec2(x.div(wide.mul(.62)),y.sub(high.sub(wide.mul(.2))).div(wide.mul(.2))).length());
   const thick=float(.1).add(smoothstep(.16,0,y).mul(.13)).add(smoothstep(high.sub(.2),high,y).mul(.07)),stem=float(1).sub(abs(x).div(thick)).mul(smoothstep(high.add(.02),high.sub(.05),y));
   const skirt=float(1).sub(vec2(x.div(grown.mul(.55).add(.1)),y.sub(.02).div(.075)).length());
-  const body=cap.max(under).max(stem).max(skirt).add(n.sub(.5).mul(.95)),solid=smoothstep(.02,.3,body);
-  const heat=smoothstep(.85,0,grown).mul(.7).add(smoothstep(1,.55,grown).mul(.3)),glow=smoothstep(.15,.85,body.add(n.mul(.4))).mul(heat);
+  const body=cap.max(under).max(stem).max(skirt).add(n.sub(.5).mul(.72)),solid=smoothstep(.02,.42,body).mul(smoothstep(.99,.72,abs(x))).mul(smoothstep(0,.05,y)).mul(smoothstep(.995,.9,y));
+  const heat=smoothstep(.95,.1,grown),glow=smoothstep(.3,1.15,body.mul(.6).add(n.mul(1.1))).mul(heat);
   const smoke=mix(vec3(.2,.155,.13),vec3(.62,.5,.42),smoothstep(-.4,.75,y.sub(high).mul(2.2).add(n.sub(.3)).add(x.mul(-.25)))).mul(lit);
-  m.colorNode=vec4(mix(smoke,vec3(3.2,1.15,.28),glow.clamp(0,1)),solid.mul(k));
+  m.colorNode=vec4(mix(smoke,vec3(1.5,.42,.08),glow.clamp(0,1)),solid.mul(k));
   const s=new THREE.Sprite(m);s.center.set(.5,.03);s.visible=false;s.frustumCulled=false;s.renderOrder=6;return {sprite:s,time,grown,k,lit};
 }
 // A bolt of lightning on the horizon: a jagged ribbon, too bright for the sky around it.

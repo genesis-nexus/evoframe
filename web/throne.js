@@ -9,6 +9,7 @@ import { begin, simulate } from '../src/engine.js';
 // ruler, so a change is a new timeline from the present round.
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let goal='';
+const at=(api,run)=>run.frames[Math.min(Math.floor(api.time()),run.frames.length-1)].realm;
 const lead=(id,on)=>'<button type="button" class="ruler" data-ruler="'+id+'" aria-pressed="'+on+'">'+icon(rulers[id].icon)+'<span><strong>'+rulers[id].name+'</strong><small>'+esc(rulers[id].about)+'</small></span></button>';
 export function throneHTML(api,run){
   const s=run.spec,ai=api.settings();
@@ -17,13 +18,13 @@ export function throneHTML(api,run){
   const book=rulesAt(s,Math.min(s.steps,Math.floor(api.time())+1)),quick=(kind)=>Object.entries(rules).filter(([id,r])=>r.kind===kind&&!book.includes(id)).map(([id,r])=>'<button type="button" class="chip '+kind+'" data-rule="'+id+'">'+esc(r.label)+'</button>').join('');
   return '<div class="throne"><div class="face" id="face"></div><div><strong id="rulerName"></strong><small id="rulerBy"></small></div></div><blockquote id="speech"></blockquote>'+
     '<dl class="gauges">'+[['trust','Trust'],['tension','Tension'],['arms','Weapons'],['lore','Age']].map(([k,label])=>'<div data-gauge="'+k+'"><dt>'+label+'</dt><dd></dd><i><b></b></i></div>').join('')+'</dl><p id="omens" class="tipline"></p>'+brain(ai)+
-    '<h3>Rule book</h3><ul class="book">'+(book.map((r,i)=>'<li'+(!ai&&!isRule(r)&&!understands(r)?' class="unread"':'')+'><span>'+esc(ruleText(r))+(!ai&&!isRule(r)&&!understands(r)?'<small>Only a connected AI can follow this one.</small>':'')+'</span><button type="button" data-drop="'+i+'" aria-label="Remove this rule">'+icon('x')+'</button></li>').join('')||'<li class="none">No rules yet. '+rulers[run.frames.at(-1).realm.ruler].name+' may do anything.</li>')+'</ul>'+
+    '<h3>Rule book</h3><ul class="book">'+(book.map((r,i)=>'<li'+(!ai&&!isRule(r)&&!understands(r)?' class="unread"':'')+'><span>'+esc(ruleText(r))+(!ai&&!isRule(r)&&!understands(r)?'<small>Only a connected AI can follow this one.</small>':'')+'</span><button type="button" data-drop="'+i+'" aria-label="Remove this rule">'+icon('x')+'</button></li>').join('')||'<li class="none">No rules yet. '+rulers[at(api,run).ruler].name+' may do anything.</li>')+'</ul>'+
     '<form id="ruleForm" class="line"><input id="ruleText" maxlength="'+RULE_LENGTH+'" placeholder="Write a rule in your own words" aria-label="A new rule"><button class="secondary">Add</button></form>'+
     few(quick('kind')+quick('cruel'))+
     '<h3>Whisper an idea</h3><form id="ideaForm" class="line"><input id="ideaText" maxlength="'+RULE_LENGTH+'" placeholder="Tell them something evil" aria-label="An idea to whisper"><button class="secondary">Whisper</button></form>'+
     few(Object.entries(whispers).map(([id,w])=>'<button type="button" class="chip '+(w.kind==='evil'?'cruel':'kind')+'" data-idea="'+id+'">'+esc(w.label.replace(/[“”]/g,''))+'</button>').join(''))+
     '<h3>Challenges</h3><div class="chips">'+Object.entries(challenges).map(([id,c])=>'<button type="button" class="chip goal" data-goal="'+id+'" aria-pressed="'+(goal===id)+'">'+esc(c.label)+'</button>').join('')+'</div><p id="goalState" class="tipline" role="status"></p>'+
-    '<h3>The chair</h3><div class="rulers small">'+Object.keys(rulers).map(id=>lead(id,run.frames.at(-1).realm.ruler===id)).join('')+'</div>'+
+    '<h3>The chair</h3><div class="rulers small">'+Object.keys(rulers).map(id=>lead(id,at(api,run).ruler===id)).join('')+'</div>'+
     '<div class="actions"><button type="button" class="primary" id="again">Play it again</button><button type="button" class="secondary" id="abdicate">End the reign</button></div>';
 }
 // A short list first, and the rest on request.

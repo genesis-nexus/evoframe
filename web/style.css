@@ -635,3 +635,5 @@ a.button{display:inline-flex;align-items:center;justify-content:center;text-deco
 .few:not(.all) .chip:nth-child(n+6):not(.more){display:none}.chip.more{border-style:dashed;color:#afe2ff}
 .strand{white-space:nowrap}
 @media(max-width:760px){.strands{grid-template-columns:1.3fr 1.05fr 1fr .85fr}.strand{font-size:.78rem;gap:4px}#scrub{margin-left:5px}}
+.pill em{white-space:nowrap}
+@media(min-width:761px){#stage:not(.docked) #strip:has(.pill em) #share span{display:none}#strip:has(.pill em) .pill{padding:4px 10px}#strip:has(.pill em) .strand{padding:0 11px}}
