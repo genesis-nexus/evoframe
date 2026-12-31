@@ -6,9 +6,9 @@ import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
 import { createDirector } from '../src/scene-model.js';
 import { compileScenario, suggest, advise, modelCache, MODEL_CACHE_VERSION } from '../src/model.js';
-import { requests, tokensFor } from '../src/model.js';
 import { longRun, advisorPolicy, adviceMemory, rememberAdvice, ADVICE_VERSION } from '../src/advisor.js';
 import { claudeTransport, claudeUsage } from './claude-transport.js';
+import { requests, tokensFor } from '../src/model.js';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   director:{type:'string'},'director-model':{type:'string'},'director-port':{type:'string'},'director-budget':{type:'string'},
   compare:{type:'string'},planet:{type:'string'},location:{type:'string'},hour:{type:'string'},
