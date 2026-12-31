@@ -79,13 +79,16 @@ export function fury(v,list,{indoors=false,still=false}={}){
   const beat=find('earthquake'),shock=beat?quake*(Math.exp(-(beat.age%1)*2.6)*(beat.age<1?1:.5)+.34*Math.max(0,Math.sin(t*.9)-.55)+.1):0;
   // Lightning: at most one flash in about four seconds, somewhere along the horizon.
   const slot=Math.floor(t/4.1),since=t-slot*4.1-hash(slot,3)*1.4,bolt=thunder>.15&&hash(slot,1)<.35+.5*thunder&&since>=0&&since<.5?{f:since<.09?1:since<.16?.25:since<.24?.8:Math.max(0,1-(since-.24)/.26)*.6,x:(hash(slot,5)-.5)*1.5,seed:slot}:null;
-  const own={list,wind,shock,flash:bolt?bolt.f:0,bolt};
+  // A nuclear strike: a white flash, then a cloud that rises over the horizon for two rounds.
+  const bomb=list.find(d=>d.blast),blast=bomb&&!indoors?{age:bomb.age,k:bomb.k,x:-.42,seed:3}:null,glare=blast?Math.max(0,1-bomb.age/.3)**1.5*1.6:0;
+  const own={list,wind,shock,flash:Math.max(bolt?bolt.f:0,glare),bolt,blast};
   own.shake=still||!shock?[0,0]:[0,1].map(i=>(wave(t*17+i*31,i*7,997,997)-.5)*shock*17+(wave(t*31+i*13,i*3+2,997,997)-.5)*shock*7);
   // Racing clouds and the bolt stand behind the land.
   own.sky=(b,cam,w)=>{
     const {ctx}=b,Y=cam.horizon;ctx.save();
     const scud=Math.max(cyclone,twister*.9,flood*.5,gale*.35);
     if(scud>.05&&planet!=='moon'){const tone=shade(twister>cyclone?mix(grey,'#2c332c',.45):grey);for(let i=0;i<26;i++){const far=.4+hash(i,2)*.6,x=((hash(i,1)*3000+t*(22+70*cyclone+26*gale)*far)%3000)-1500,y=Y-40-hash(3,i)**.8*330,s=(120+hash(i,4)*150)*far;if(Math.abs(x)<w+s)stamp(ctx,puff(ctx,tone,i%3),x,y,s*1.5,s*.46,scud*.55);}}
+    if(blast)mushroom(b,blast.x*w,Y+8,blast);
     if(bolt){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;const x=bolt.x*w;b.glow(x,Y-190,430,300,alpha('#b9c8ff',.42*bolt.f));if(hash(slot,8)<.75)strike(b,x,Y-380,x+(hash(slot,9)-.5)*150,Y+4,bolt);}
     if(stars>.02){ctx.globalCompositeOperation='lighter';for(let i=0;i<9;i++){const q=(t*.55+i*.37)%1.6,x=(hash(i,Math.floor((t*.55+i*.37)/1.6))-.3)*2*w,y=Y-430+q*330;if(q<1)b.line([[x-q*260,y],[x-q*260+46,y-52]],alpha('#ffdcae',.75*stars*(1-q)),1.5);}}
     if(level('heatwave')>.02&&planet!=='earth'){ctx.globalCompositeOperation='lighter';const e=level('heatwave');for(let i=0;i<5;i++){const x=-w*.55+i*26,y=Y-250;b.glow(x,y,520+90*Math.sin(t*.8+i),190,alpha(['#ffb45a','#ff7a4a','#ffe0a0'][i%3],.1*e));}}
@@ -93,6 +96,13 @@ export function fury(v,list,{indoors=false,still=false}={}){
   };
   function strike(b,x0,y0,x1,y1,{f,seed}){
     const run=(x,y,X,Z,n,w,s)=>{const pts=[[x,y]];for(let i=1;i<=n;i++){const q=i/n;pts.push([x+(X-x)*q+(i<n?(hash(s+i,3)-.5)*Math.abs(Z-y)*.16:0),y+(Z-y)*q]);if(w>1.4&&i<n-1&&hash(s+i,6)<.42)run(...pts[i],pts[i][0]+(hash(s,i)-.5)*180,pts[i][1]+60+hash(i,s)*70,5,.8,s+i*11);}b.line(pts,alpha('#7f9dff',.35*f),w*5);b.line(pts,alpha('#e8eeff',.95*f),w);};run(x0,y0,x1,y1,13,2,seed*17);
+  }
+  function mushroom(b,x,y,{age,k}){
+    const {ctx}=b,g=smooth(0,.9,age),H=330*(.25+.75*g),hot=Math.max(0,1-age/1.1);ctx.save();
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=1;b.glow(x,y-H*.55,H*1.5,H*1.2,alpha('#ff9a4a',.75*hot*k));ctx.globalCompositeOperation='source-over';
+    for(let i=0;i<54;i++){const cap=i>17,u=hash(i,21),r=hash(i,22),a=u*TAU+t*.12*(r-.5),px=cap?x+Math.cos(a)*H*.34*g*(.3+.7*r):x+(u-.5)*H*(.1+.12*(i<6?1:0)),py=cap?y-H*.78+Math.sin(a)*H*.13:y-H*.72*(i/18),s=H*(cap?.17:.1)*(.8+.5*r);
+      stamp(ctx,puff(ctx,hot>.35&&r>.45?'#e07a34':cap?'#8d7768':'#6e5b50',i%3),px,py,s,s*.86,k*(.5+.4*r));}
+    ctx.restore();
   }
   // Marks on the ground: rings on the water, cracks, craters and burnt earth.
   own.floor=(b,city)=>{

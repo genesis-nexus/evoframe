@@ -142,6 +142,20 @@ function flame(smoke){
   }
   m.fog=!smoke;const s=new THREE.Sprite(m);s.center.set(.5,smoke?0:.05);s.visible=false;s.renderOrder=smoke?8:11;return {sprite:s,time,k};
 }
+// The cloud of a nuclear strike, far over the land: a stem, a rolling cap and a skirt of dust,
+// drawn on one picture that faces the eye. It glows from inside at first and then cools.
+function mushroom(){
+  const time=uniform(0),grown=uniform(0),k=uniform(0),lit=uniform(1),m=new THREE.SpriteNodeMaterial({transparent:true,depthWrite:false,fog:false}),p=uv();
+  const x=p.x.sub(.5).mul(2),y=p.y,high=grown.mul(.62).add(.12),n=noise(x.mul(3.4).add(time.mul(.05)),y.mul(5).sub(time.mul(.22))).mul(.62).add(noise(x.mul(8),y.mul(11).sub(time.mul(.4))).mul(.38));
+  const wide=grown.mul(.5).add(.14),cap=float(1).sub(vec2(x.div(wide),y.sub(high).div(wide.mul(.36))).length()),under=float(1).sub(vec2(x.div(wide.mul(.62)),y.sub(high.sub(wide.mul(.2))).div(wide.mul(.2))).length());
+  const thick=float(.1).add(smoothstep(.16,0,y).mul(.13)).add(smoothstep(high.sub(.2),high,y).mul(.07)),stem=float(1).sub(abs(x).div(thick)).mul(smoothstep(high.add(.02),high.sub(.05),y));
+  const skirt=float(1).sub(vec2(x.div(grown.mul(.55).add(.1)),y.sub(.02).div(.075)).length());
+  const body=cap.max(under).max(stem).max(skirt).add(n.sub(.5).mul(.95)),solid=smoothstep(.02,.3,body);
+  const heat=smoothstep(.85,0,grown).mul(.7).add(smoothstep(1,.55,grown).mul(.3)),glow=smoothstep(.15,.85,body.add(n.mul(.4))).mul(heat);
+  const smoke=mix(vec3(.2,.155,.13),vec3(.62,.5,.42),smoothstep(-.4,.75,y.sub(high).mul(2.2).add(n.sub(.3)).add(x.mul(-.25)))).mul(lit);
+  m.colorNode=vec4(mix(smoke,vec3(3.2,1.15,.28),glow.clamp(0,1)),solid.mul(k));
+  const s=new THREE.Sprite(m);s.center.set(.5,.03);s.visible=false;s.frustumCulled=false;s.renderOrder=6;return {sprite:s,time,grown,k,lit};
+}
 // A bolt of lightning on the horizon: a jagged ribbon, too bright for the sky around it.
 const jag=(seed,k)=>{const x=Math.sin(seed*127.1+k*311.7)*43758.5453;return x-Math.floor(x);};
 function lightning(){
@@ -153,7 +167,7 @@ function lightning(){
 export class Weather{
   constructor(scene,metres){
     this.scene=scene;this.metres=metres;this.twister=funnel();scene.add(this.twister.mesh);this.scar=scar();scene.add(this.scar.mesh);this.ground=litter(520);this.flying=litter(180);scene.add(this.ground,this.flying);this.piece=new THREE.Object3D();
-    this.dust=bands([.3,.25,.2],.55);this.chasm=bands([.03,.025,.02],.95);scene.add(this.dust.mesh,this.chasm.mesh);this.craters=[];this.cracked='';this.flames=[];this.bolt=lightning();scene.add(this.bolt.mesh);
+    this.dust=bands([.3,.25,.2],.55);this.chasm=bands([.03,.025,.02],.95);scene.add(this.dust.mesh,this.chasm.mesh);this.craters=[];this.cracked='';this.flames=[];this.bolt=lightning();scene.add(this.bolt.mesh);this.cloud=mushroom();scene.add(this.cloud.sprite);
     this.rain=streaks(7000,{box:[150,70,150],fall:11,length:.9,color:[.78,.84,.9]});
     this.snow=streaks(9000,{box:[120,60,120],fall:1.4,length:.12,color:[1,1,1]});
     for(const f of [this.rain,this.snow])scene.add(f.lines);
@@ -181,6 +195,13 @@ export class Weather{
         const pos=[];for(let i=0;i<16;i++){const w=(1-i/20)*5,[p,q]=[pts[i],pts[i+1]],a=p.clone().addScaledVector(side,-w),c=p.clone().addScaledVector(side,w),d=q.clone().addScaledVector(side,-w),e=q.clone().addScaledVector(side,w);pos.push(...a.toArray(),...c.toArray(),...d.toArray(),...c.toArray(),...e.toArray(),...d.toArray());}
         L.mesh.geometry.dispose();L.mesh.geometry=new THREE.BufferGeometry();L.mesh.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
       }
+    }
+    // A nuclear strike stands on the horizon, where the canvas puts it too.
+    const c=weather?.blast,C=this.cloud;C.sprite.visible=!!c&&c.k>.01;
+    if(C.sprite.visible){
+      const D=1500,half=Math.tan(camera.fov*Math.PI/360)*camera.aspect,dir=ahead.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-Math.atan(c.x*Math.min(half,.75))),tall=D*Math.tan(camera.fov*Math.PI/360)*1.25;
+      C.sprite.position.copy(camera.position).addScaledVector(dir,D).setY(-10);C.sprite.scale.set(tall,tall,1);
+      const g=Math.min(1,c.age/1.25);C.grown.value=1-(1-g)**2.2;C.k.value=Math.min(1,c.k*1.4);C.time.value=time;C.lit.value=.22+.78*day;
     }
     // Fires burn on the trees the canvas burns, each with its smoke.
     const fires=weather?.fires||[];

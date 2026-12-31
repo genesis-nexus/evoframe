@@ -74,7 +74,7 @@ export function hazardIn(frame){
 // How strong each disaster is right now. It builds up, holds and fades within its span.
 export function dangers(run,frame,time){
   const ease=x=>{const k=clamp(x,0,1);return k*k*(3-2*k);};
-  return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,k:ease(age/.22)*ease((span-age)/.26)};});
+  return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,...(e.name==='Nuclear strike'?{blast:true}:{}),k:ease(age/.22)*ease((span-age)/.26)};});
 }
 // Season, hour and disaster at a moment of a run.
 function weatherAt(run,time){

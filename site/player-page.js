@@ -15,6 +15,7 @@ export function player(html,tail){
 <meta property="og:image" content="https://evoframe.invalid/media/share.jpg">
 <meta name="twitter:card" content="summary_large_image">`);
   swap('</style>\n</head>','\na.brand{color:inherit;text-decoration:none}\n@view-transition{navigation:auto}\n</style>\n</head>');
+  swap('<body>','<body data-site="true">');
   const a=html.indexOf('<div class="brand">'),b=html.indexOf('</div>',a);if(a<0)throw Error('No logo');
   html=html.slice(0,a)+'<a class="brand" href="../" title="About Evoframe">'+html.slice(a+19,b)+'</a>'+html.slice(b+6);
   const end='requestAnimationFrame(tick);\n\nreturn {};})();',i=html.lastIndexOf(end);if(i<0)throw Error('No end of the app');

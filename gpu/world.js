@@ -349,7 +349,7 @@ export class WorldView{
     // a balloon, rain, a flood. Each is made ready now, behind the still picture.
     const moments=[],known=new Set(),calm={...settings,settled:false};
     for(let at=time,n=0;at<run.frames.length-.01&&moments.length<10;at+=.25){
-      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.bolt?'!bolt':'',v.squall?'!rain':''];
+      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.blast?'!blast':'',weather?.bolt?'!bolt':'',v.squall?'!rain':''];
       if(!moments.length||kinds.some(k=>!known.has(k)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();
     }
     // People and boats come one by one, then every shader, then the shadows a few at a time.

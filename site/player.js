@@ -17,8 +17,9 @@
   function openLink(){
     const q=new URLSearchParams(location.hash.slice(1));
     try{
-      const text=(q.get('p')||'').slice(0,1500).trim(),rows=q.has('plan')&&planOf(q.get('plan'));
-      const next=text?simulate(located(parsePrompt(text))):rows?planRun(rows):q.has('world')?placeRun(q.get('world')):q.has('show')?pick(presets,q.get('show'))?.():q.has('disaster')?(t=>t&&simulate(located(parsePrompt(t.prompt))))(trials.find(t=>t.id===q.get('disaster'))):null;
+      if(q.has('p')||q.has('x'))return openShared();
+      const rows=q.has('plan')&&planOf(q.get('plan'));
+      const next=rows?planRun(rows):q.has('world')?placeRun(q.get('world')):q.has('show')?pick(presets,q.get('show'))?.():q.has('disaster')?(t=>t&&simulate(located(parsePrompt(t.prompt))))(trials.find(t=>t.id===q.get('disaster'))):null;
       if(!next)return false;
       releasePlace();showRun(next,{play:!reduced});
       if(q.get('show')==='studio')jump(1.12,reduced);

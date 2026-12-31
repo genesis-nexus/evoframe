@@ -143,7 +143,7 @@ function shatter(weather,city,height){
   });
 }
 export function fury(v,list,o={}){
-  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
+  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,blast:f.blast||null,fires:[],char:new Map(),lean:new Map()};
   // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
   const pose=(b,city,o)=>{
     if(!weather.fires.length&&!weather.seen){weather.seen=true;weather.fires=f.burning(city).filter(x=>x.state==='fire').map(({a,q,heat,o:tree})=>({a,q,z:city.floorAt?.(a,q)??0,heat,tall:tree.tall||40}));}

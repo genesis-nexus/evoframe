@@ -132,7 +132,7 @@ export function govern(run,t,c,answer=null){
   }
   function exchange(who){
     r.nuclear=t;r.bomb=r.rivalBomb=false;r.war=0;r.active=r.active.filter(e=>!e.war);
-    strike({effect:'meteor',name:'Nuclear strike',force:2,duration:1,blast:true});
+    strike({effect:'meteor',name:'Nuclear strike',force:2,duration:2,blast:true});
     if(possible('wildfire',planet))strike({effect:'wildfire',name:'Firestorm',force:1.7,duration:3});
     r.winter=possible('blizzard',planet)?t+3:0;
     c.ruin=.42+rng()*.34;fx.shortage+=1.4;bump('trust',-38);r.tension=30;r.arms=r1(r.arms*.2);
