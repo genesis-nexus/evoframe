@@ -109,15 +109,16 @@ function draw(){
 // itself, so it stays wide in every other round, and in one with a war or a disaster to watch.
 const CLOSER=.7,closeUps=new WeakMap();
 let follow=true,near=0;try{follow=localStorage.getItem('evoframe.follow')!=='off';}catch{/* the choice lasts for this visit */}
+// An event that a person wrote is always worth it.
+const described=f=>f.events.some(e=>e.scene&&e.at===f.t);
 function worthALook(f){
   const said=sceneAt(f);if(!said||said.by==='rules'&&!f.realm?.news?.some(x=>/falls|Riots/.test(x)))return false;
-  if(f.events.some(e=>e.scene&&e.at===f.t))return true;
   return !f.events.some(e=>e.at===f.t&&isDisaster(e.effect));
 }
 function closeAt(t){
   if(run.lanes||run.trace||run.spec.world==='office'||run.spec.world==='wild'||!run.frames[t])return false;
   let known=closeUps.get(run);if(!known)closeUps.set(run,known=[]);
-  for(let i=known.length;i<=t;i++)known[i]=!known[i-1]&&worthALook(run.frames[i]);
+  for(let i=known.length;i<=t;i++)known[i]=described(run.frames[i])||!known[i-1]&&worthALook(run.frames[i]);
   return known[t];
 }
 // A round that is seen from close by lasts longer. The clock of everything that moves follows,

@@ -336,7 +336,7 @@ export class WorldView{
     if(take.focus&&!settings.leaving||!this.seen)this.seen=take.focus;const scene=settings.leaving?this.seen||take.focus:take.focus||this.seen;
     this.aim(city.cam,settings,scene);this.weather.lit=take.flames;
     // By night a scene close by is lit a little, as if by lamps behind the eye.
-    const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.42*lamp;this.moon.intensity+=.9*lamp;}
+    const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.58*lamp;this.moon.intensity+=.9*lamp;}
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
     const w=this.weather.update(take.weather||(v.squall?squall(v,v.world==='wild'||!!city.climate?.light?.snow):undefined),this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;

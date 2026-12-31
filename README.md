@@ -43,6 +43,12 @@ Every world shows its best, typical and worst outcome above the timeline. **100 
 
 ## Watch an event become a scene
 
+Open **What if…** in a village, a city or a colony and describe an event, such as “Pirates raid the harbor and burn two boats”. The camera goes down to the shore and shows it. The eye button keeps the camera wide instead. You can also put an event in a scenario: “A coastal village. Pirates raid the harbor in season 4.”
+
+With your AI in charge, every round comes with a scene: who is there, what they do, which things stand around and in which state. The engine draws it from a catalogue of 73 things, 13 kinds of people and 16 actions. **Drawn: 5 of 6** under the caption says how much of the event is in the picture. Tap it to see each part and what is missing.
+
+The pictures grow with use. When your AI needs something that the catalogue lacks, it designs it from up to 28 simple shapes. The engine checks the design, draws it and keeps it in your browser for next time. This shelf holds up to 80 drawings or 48 KB, and what is used least makes room. A saved or shared run carries only the drawings that it shows. **Save my drawings** in the same panel writes them to a file, and `node bin/things.js evoframe-drawings.json` adds the good ones to the catalogue for everyone. The catalogue is text with a limit of 40 KB, half of which is in use, so the app stays small.
+
 Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.
 
 ![An office party, an expansion, a power cut and a prototype exhibition in the same studio](docs/scenes.jpg)

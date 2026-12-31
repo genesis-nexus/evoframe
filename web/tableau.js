@@ -54,8 +54,8 @@ const looks={village:{ids:[0,1,4,7,9,12,5,3]},child:{ids:[5,0,1,4]},guard:{ids:[
 // The ground for a scene in each view, in floor units: where its middle is and how tall an
 // adult is there. A world without the place that was asked for uses its square.
 export const grounds={
-  island:{tall:10.4,square:[88,111],shore:[-140,140],field:[290,120],hill:[198,-76]},
-  city:{tall:9.8,square:[50,143],field:[50,143],shore:[17,209]},metro:{tall:9,square:[182,225],field:[182,225],shore:[292,291]},
+  island:{tall:10.4,square:[88,111],shore:[-118,117],field:[290,120],hill:[198,-76]},
+  city:{tall:9.8,square:[17,209],field:[24,214],shore:[17,209]},metro:{tall:9,square:[270,262],field:[262,270],shore:[276,256]},
   dystopia:{tall:11,square:[-2,337],hill:[196,414]},
   orbit:{tall:11,square:[77,287],field:[-154,320],hill:[-330,320]},alien:{tall:10.6,square:[0,166],shore:[-66,155],field:[88,276],hill:[-330,320]}
 };
