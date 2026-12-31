@@ -138,8 +138,9 @@ export function drawFrame(canvas,run,time,settings={}) {
   else if(world==='city')sunport(b,v,w,h);
   else if(world==='trace')evolution(b,v,w,h);
   };
-  scene(v);
-  if(world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
+  // `cover` asks for the still picture alone, while the graphics card gets the place ready.
+  if(settings.cover)v.blank=true;else scene(v);
+  if(!settings.cover&&world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
   // Outdoors only a blackout changes the light of the whole place.
   if(v.staging&&['emergency','dark'].includes(v.cue.light))sceneLight(b,v,w,h);
   v.fury?.over(b,w,h);

@@ -11,7 +11,7 @@ import { clamp, packFor } from '../src/scenario.js';
 import { importRun } from '../src/trace.js';
 import { compileScenario, endpointURL, suggest } from '../src/model.js';
 import { drawFrame } from './scene.js';
-import { stillFor,stillURL } from './previews.js';
+import { still,stillFor,stillURL } from './previews.js';
 import { mountAtlas,placeTitle,places } from './atlas.js';
 import { hazardPanel } from './hazards.js';
 import { trials } from '../src/demos.js';
@@ -66,6 +66,7 @@ function size(){
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;pace.reset({hold:4000});}
   dirty=true;
 }
+let covered='';
 function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760;
   // A landscape fills the screen. Phones held upright see a narrower part of it.
@@ -85,7 +86,12 @@ function draw(){
   }
   // The still picture covers a place while the graphics card gets ready for it. The canvas
   // rests meanwhile, so that everything else on the page moves freely and 3D is there sooner.
-  if(deep.starting&&playing&&pace.holding({waiting:true})){pace.wait();camera={waiting:true,pending:true};dirty=true;return;}
+  if(deep.starting&&playing&&pace.holding({waiting:true})){
+    const id=stillFor(run.spec.world,run.spec.environment?.planet,tower),key=[id,!!still(id),canvas.width,canvas.height].join();
+    if(key!==covered){covered=key;drawFrame(canvas,run,time,{clock:0,officeView:currentView(),...frame,static:reduced,reduced,steady:true,cover:true});}
+    pace.wait();camera={waiting:true,pending:true};dirty=true;return;
+  }
+  covered='';
   camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
