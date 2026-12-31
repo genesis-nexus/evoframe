@@ -194,6 +194,12 @@ The CLI can keep that cache between runs. Add `--cache FILE` with `--model` and 
 node bin/simulate.js --model --proposals 4 "A city of 80 robots facing a power outage in month 4" --cache robots-cache.json --out robots.json
 ```
 
+To price a run before paying for it, add `--estimate`. The CLI builds every request the run would send and prints how many calls and about how many input tokens that comes to, without a key and without sending anything. A long run is priced along the path the search takes on its own, so moments that would reuse advice are counted as free.
+
+```sh
+node bin/simulate.js --model --proposals 4 "A city of 80 robots facing a power outage in month 4" --estimate
+```
+
 The browser sends requests directly to the selected provider. The app keeps keys in tab memory. Saved comparisons include model IDs and decisions. Recipes omit API keys and endpoint URLs. The text you enter as a prompt is part of the recipe. Use a trusted endpoint and a restricted, revocable key. Only HTTPS and HTTP loopback endpoints are accepted. CORS, local-network permissions or hosting policies can restrict browser access. Use the CLI with environment variables if browser requests are unavailable or you prefer to keep a key out of the browser.
 
 ```sh

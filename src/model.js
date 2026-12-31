@@ -109,13 +109,17 @@ async function request(settings,instruction,body,signal,check=x=>x) {
 export async function compileScenario(prompt,settings,signal){
   return request(settings,schema,prompt,signal,raw=>validateSpec(lengthen({...raw,prompt,seed:hashText(prompt)})));
 }
-export async function suggest(run,settings,signal){
+function suggestion(run){
   const {spec,frames}=run, last=frames.at(-1);
   const body=JSON.stringify({scenario:spec.prompt,world:spec.world,design:spec.design,goal:spec.goal,state:last.state,
     environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),surprises:spec.surprises,
     activities:spec.activities?.filter(a=>a.at<=last.t+1&&a.at+a.duration>last.t+1),
     lastWinner:last.candidates[0]?.genes});
   const instruction='Propose one strategy. Return only {"weights":[40,35,25],"activity":"Prototype review"} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. Protection and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold. The optional activity is a short physical action for the group to perform, up to 80 plain-text characters. Never declare results. The simulated world evaluates it independently.';
+  return {instruction,body};
+}
+export async function suggest(run,settings,signal){
+  const {instruction,body}=suggestion(run);
   return request(settings,instruction,body,signal,decision);
 }
 // Advice at one decision point of a long run. The briefing is short and the reply is one split.
@@ -123,3 +127,11 @@ const adviceInstruction='You advise a long evolutionary simulation at one decisi
 export async function advise(briefing,settings,signal){
   return request(settings,adviceInstruction,JSON.stringify(briefing),signal,decision);
 }
+// The text of each kind of request, built without sending anything, so a run can be priced
+// before it starts. tokensFor uses the same four characters per token as usageSummary.
+export const requests={
+  compile:prompt=>({instruction:schema,body:prompt}),
+  suggest:run=>suggestion(run),
+  advise:briefing=>({instruction:adviceInstruction,body:JSON.stringify(briefing)})
+};
+export const tokensFor=list=>Math.round(list.reduce((n,r)=>n+r.instruction.length+r.body.length,0)/4);
