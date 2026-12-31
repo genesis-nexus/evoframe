@@ -31,7 +31,7 @@ function finish(run,past,stop){while(advance(run,past?.[run.frames.length]??null
 export function changed(spec,at,change){
   const next=Math.min(spec.steps,at+1),turns=[...(spec.turns||[])],events=[...spec.events];
   if(change.event){
-    const e=change.event;events.push({effect:e.effect,name:e.name,force:e.force??1,at:next,since:next,duration:Math.min(e.duration??disasters[e.effect]?.lasts??1,spec.steps-next+1)});
+    const e=change.event;events.push({effect:e.effect,name:e.name,...(e.says?{says:e.says}:{}),...(e.scene?{scene:e.scene,...(e.by?{by:e.by}:{})}:{}),force:e.force??1,at:next,since:next,duration:Math.min(e.duration??disasters[e.effect]?.lasts??1,spec.steps-next+1)});
   }else turns.push({at:next,...change});
   return validateSpec({...spec,events,turns});
 }
@@ -143,5 +143,11 @@ export function changeName(change,spec){
   if(change.plan)return change.plan.map(x=>Math.round(x*100)).join('/')+' '+k.actions.map(a=>a.split(' ')[0].toLowerCase()).join('/');
   return 'Other luck';
 }
+// What an event that somebody wrote does to the world, going by its words.
+const guesses=[['wildfire',/\b(?:wildfire|fire|burn\w*|blaze|ablaze|flames?)\b/],['flood',/\b(?:flood\w*|wave|drown\w*)\b/],['storm',/\b(?:storm|thunder|lightning)\b/],['meteor',/\b(?:meteor\w*|asteroid|comet)\b/],['earthquake',/\b(?:quake|earthquake|tremor)\b/],
+  ['shortage',/\b(?:raid\w*|pirates?|bandits?|thie\w+|steal\w*|stole\w*|rob\w*|attack\w*|invad\w*|army|soldiers?|plague|sick\w*|strikes?|riot\w*|protest\w*|broke\w*|collaps\w*|sink\w*|sank|sunk\w*|wolf|wolves|monsters?|dragons?|rats?|poison\w*|curse\w*|loses?|lost|hungry|starv\w*)\b/],
+  ['boom',/\b(?:arriv\w*|settlers?|newcomers?|famil\w+|migrants?|born|bab(?:y|ies)|wedding|marr\w+|move in)\b/]];
+// Fire set by people harms their stores, while a fire that nobody set is a wildfire.
+export function guessEffect(words,may){const q=words.toLowerCase(),hit=(/\b(?:raid|attack|pirate|bandit|riot)/.test(q)?guesses.slice(5):guesses).find(([id,re])=>may.includes(id)&&re.test(q));return hit?.[0]||(may.includes('aid')?'aid':may[0]);}
 export const happenings=[{effect:'aid',name:'Relief arrives'},{effect:'boom',name:'New arrivals'},{effect:'shortage',name:'Shortage',force:1.3}];
 export const strikes=isDisaster;

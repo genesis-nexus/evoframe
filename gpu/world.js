@@ -232,7 +232,11 @@ export class WorldView{
     // Only one new kind is painted in a frame, unless the picture stands still.
     let fresh=0;this.short=false;
     for(const p of list){
-      if(!this.pieces.has(p.name)){if(this.crowd.patient&&fresh++){this.short=true;continue;}const m=model();p.draw(m);const painter=new Painter({unit:UNIT,size:512,density:6}),parts=painter.add(m,{name:p.name}),atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)];this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
+      if(!this.pieces.has(p.name)){if(this.crowd.patient&&fresh++){this.short=true;continue;}const m=model();p.draw(m);
+        // The things of a scene have plain colors. Painted at their corners they share two
+        // materials, so a new one needs no picture and no new shader.
+        if(p.corners){const two=this.corners??=[painted(false),painted(true)],parts=new Painter({unit:UNIT}).add(m,{corners:true,name:p.name});this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),two[g.two?1:0]]),copies:[],used:0});}else{
+        const painter=new Painter({unit:UNIT,size:512,density:6}),parts=painter.add(m,{name:p.name}),atlas=painter.finish(),solid=[pictured(atlas,false),pictured(atlas,true)];this.pieces.set(p.name,{parts:parts.map(g=>[geometry(g),g.kind==='atlas'?solid[g.two?1:0]:g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}}
       const piece=this.pieces.get(p.name);let copy=piece.copies[piece.used];
       if(!copy){copy=new THREE.Group();for(const [g,m] of piece.parts){const x=new THREE.Mesh(g,m);x.castShadow=x.receiveShadow=true;copy.add(x);}piece.copies.push(copy);this.scene.add(copy);}
       piece.used++;copy.position.copy(metres(p.a,p.b,p.z));copy.rotation.y=-(p.angle||0);copy.scale.setScalar(p.size??1);
@@ -253,12 +257,22 @@ export class WorldView{
     for(const p of this.pieces.values())if(p.herd)p.copies.forEach((c,i)=>{c.visible=i<p.used;});
   }
   // The canvas player's eye: the same place, height and lens, with the horizon where it was.
-  aim(cam,settings={}){
+  // `settings.close` brings the eye down to the scene of an event, from 0 to 1.
+  aim(cam,settings={},focus=null){
     const {camera,canvas,look}=this,W=canvas.width,H=canvas.height,narrow=canvas.clientWidth<=760,wide=settings.widthUnit??(narrow?620:1060),high=settings.heightUnit??(narrow?760:800),scale=Math.max(Math.min(W/wide,H/high),W/1680,H/1330)*look.zoom;
     const units=H/scale,center=settings.center??(narrow?.493:.464),[ea,eb,ez]=cam.eye;camera.position.copy(metres(ea,eb,ez));camera.rotation.set(look.tilt,cam.yaw+look.yaw,0,'YXZ');
     camera.fov=2*Math.atan(units/2/cam.focal)*180/Math.PI;camera.aspect=W/H;camera.far=16000;camera.near=1.5;
     // Where the horizon lies in the canvas picture, and so how far the lens slides.
-    const horizon=H*center+cam.horizon*scale;camera.setViewOffset(W,H,0,(H/2-horizon)*(1-Math.min(1,Math.abs(look.tilt)*3)),W,H);camera.updateMatrixWorld();
+    const horizon=H*center+cam.horizon*scale;const slide=(H/2-horizon)*(1-Math.min(1,Math.abs(look.tilt)*3)),near=focus?settings.close||0:0;
+    if(near>0){
+      // The eye stands before the scene, a little above it, on the line from the wide view, and
+      // far enough away that all of it fits between the edges of the picture.
+      const [fa,fb,fz]=focus.at,m=focus.tall/1.75,da=ea-fa,db=eb-fb,l=Math.hypot(da,db)||1,turned=Math.atan2(da,db),yaw=turned+(turned-cam.yaw>Math.PI?-2*Math.PI:turned-cam.yaw<-Math.PI?2*Math.PI:0),lens=36,half=Math.tan(lens*Math.PI/360),span=(settings.span??(narrow?1:.62))*camera.aspect;
+      const away=Math.max(8.5,(focus.reach+.9)/(half*span),(focus.top+1.1)/half*.72)*m,lift=away*.3+1.1*m,mid=fz+Math.min(1.5,.55+focus.top*.28)*m,tilt=-Math.atan2(fz+lift-mid,away),to=metres(fa+da/l*away,fb+db/l*away,fz+lift);
+      // It glides low along the way, and turns down only when it gets there.
+      camera.position.lerp(to,near);camera.position.y+=Math.sin(near*Math.PI)*6;camera.rotation.set(look.tilt+(tilt-0)*near,cam.yaw+(yaw-cam.yaw)*near+look.yaw,0,'YXZ');camera.fov+=(lens/look.zoom-camera.fov)*near;camera.near=1.5-1.2*near;
+      camera.setViewOffset(W,H,(settings.aside||0)*W*near,slide*(1-near)+H*.06*near,W,H);camera.updateMatrixWorld();
+    }else{camera.setViewOffset(W,H,0,slide,W,H);camera.updateMatrixWorld();}
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
   // Three.js draws a scene once for each turn of its own clock, which ticks with the screen.
@@ -318,14 +332,18 @@ export class WorldView{
     const f=light.fog;haze.value.setRGB(...f.day.map((x,i)=>(x*day+f.night[i]*night)**2.1));this.glow.strength.value=.12+.3*night;
     // In such a world the air turns blue sooner, so ridge stands behind ridge.
     [hazeNear.value,hazeFar.value,hazeMost.value]=look.haze;this.glow.threshold.value=.9+2.6*day;
-    this.aim(city.cam,settings);
+    // On its way out the eye still looks at the scene it leaves, also when the next one has begun.
+    if(take.focus&&!settings.leaving||!this.seen)this.seen=take.focus;const scene=settings.leaving?this.seen||take.focus:take.focus||this.seen;
+    this.aim(city.cam,settings,scene);this.weather.lit=take.flames;
+    // By night a scene close by is lit a little, as if by lamps behind the eye.
+    const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.42*lamp;this.moon.intensity+=.9*lamp;}
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
     const w=this.weather.update(take.weather||(v.squall?squall(v,v.world==='wild'||!!city.climate?.light?.snow):undefined),this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
-    const at=w=>({...w,id:((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
+    const at=w=>({...w,id:w.exact??((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
     // Walkers outdoors, and people at work behind a tower's windows.
     take.people=[...take.people.map(at),...take.walkers.map(w=>at({outfit:'village',...w}))];take.chairs=[];this.crowd.patient=!settings.settled;
     this.crowd.pose(take,([x,y,z])=>lens/Math.hypot(eye.x-x,eye.y-y-1,eye.z-z));this.props(take.props);this.animals(take.animals);
@@ -349,7 +367,7 @@ export class WorldView{
     // a balloon, rain, a flood. Each is made ready now, behind the still picture.
     const moments=[],known=new Set(),calm={...settings,settled:false};
     for(let at=time,n=0;at<run.frames.length-.01&&moments.length<10;at+=.25){
-      const {props=[],people=[],walkers=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.blast?'!blast':'',weather?.bolt?'!bolt':'',v.squall?'!rain':'',weather?.fires?.length?'!fire':'',weather?.torn?.size?'!torn':'',weather?.meteors?.some(m=>m.after>=0)?'!crater':''];
+      const {props=[],people=[],walkers=[],flames=[],weather,v}=stageAt(run,at,calm),kinds=[...props.map(p=>p.name),...[...people,...walkers].map(p=>p.prop?.kind||p.carry).filter(Boolean),...(weather?.list||[]).map(d=>'!'+d.id),weather?.blast?'!blast':'',weather?.bolt?'!bolt':'',v.squall?'!rain':'',weather?.fires?.length?'!fire':'',weather?.torn?.size?'!torn':'',weather?.meteors?.some(m=>m.after>=0)?'!crater':'',flames.length?'!flame':''];
       // A thing in someone's hands is quick to make later on, so only weather and disasters are
       // looked for beyond the first rounds.
       if(!moments.length||kinds.some(k=>!known.has(k)&&(k[0]==='!'||at<time+2)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();

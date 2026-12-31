@@ -22,6 +22,9 @@ import { depth } from './depth.js';
 import { mountVerse } from './verse.js';
 import { fromLink } from '../src/multiverse.js';
 import { helper } from './helper.js';
+import { sceneAt } from '../src/scenery.js';
+import { sceneLine, sceneNow, scenePanel } from './scenecard.js';
+import { furnish, learned } from './library.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -82,7 +85,7 @@ function draw(){
   }
   const office=run.spec.world==='office';
   const tower=office&&currentView()==='tower',frame={center:tower?(filmMode?.535:compact?.533:.51):center,heightUnit:tower?(filmMode?745:compact?920:1000):heightUnit,widthUnit:tower?410:widthUnit};
-  if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing,even:pace.every()*1000/60})){
+  if((!office||tower)&&deep.draw(run,time,{clock:clockAt(time),close:near,leaving:!wanted(),aside:$('stage').classList.contains('docked')&&canvas.clientWidth>760?.12:0,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing,even:pace.every()*1000/60})){
     // The pan and the zoom keep the same reach as on the canvas.
     const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/frame.widthUnit,H/frame.heightUnit),W/1680,H/1330)*zoom,deep:true};
     dirty=deep.fresh;return;
@@ -95,12 +98,37 @@ function draw(){
     pace.wait();camera={waiting:true,pending:true};dirty=true;return;
   }
   covered='';
-  camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
+  camera=drawFrame(canvas,run,time,{clock:clockAt(time),officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
     zoom,panX:dx,panY:dy,static:reduced,reduced,follow:!wallpaper&&compact&&zoom===1&&!dx&&!dy,rise:wallpaper||filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live,budget,steady:wallpaper});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
+}
+// The camera goes to see what an event looks like. Two in a row would keep it from the world
+// itself, so it stays wide in every other round, and in one with a war or a disaster to watch.
+const CLOSER=.7,closeUps=new WeakMap();
+let follow=true,near=0;try{follow=localStorage.getItem('evoframe.follow')!=='off';}catch{/* the choice lasts for this visit */}
+function worthALook(f){
+  const said=sceneAt(f);if(!said||said.by==='rules'&&!f.realm?.news?.some(x=>/falls|Riots/.test(x)))return false;
+  if(f.events.some(e=>e.scene&&e.at===f.t))return true;
+  return !f.events.some(e=>e.at===f.t&&isDisaster(e.effect));
+}
+function closeAt(t){
+  if(run.lanes||run.trace||run.spec.world==='office'||run.spec.world==='wild'||!run.frames[t])return false;
+  let known=closeUps.get(run);if(!known)closeUps.set(run,known=[]);
+  for(let i=known.length;i<=t;i++)known[i]=!known[i-1]&&worthALook(run.frames[i]);
+  return known[t];
+}
+// A round that is seen from close by lasts longer. The clock of everything that moves follows,
+// so that nobody walks slower for it.
+const roundSeconds=t=>generationSeconds*(follow&&closeAt(t)?1+CLOSER:1);
+function clockAt(t){let n=0;const at=Math.floor(t);if(follow)for(let i=0;i<at;i++)if(closeAt(i))n++;return generationSeconds*(t+CLOSER*(n+(follow&&closeAt(at)?t-at:0)));}
+const wanted=()=>{const t=Math.floor(time),part=time-t;return follow&&!wallpaper&&zoom===1&&!dx&&!dy&&closeAt(t)&&part>=.05&&(part<.86||!playing)?1:0;};
+let glide=0;
+function approach(dt){
+  const to=wanted();if(glide===to)return;
+  glide=reduced||document.hidden?to:to?Math.min(1,glide+dt/1.5):Math.max(0,glide-dt/1.3);near=glide*glide*glide*(glide*(glide*6-15)+10);dirty=true;
 }
 function current(){return run.frames[Math.min(Math.floor(time),run.frames.length-1)];}
 function endTime(){return guide?run.spec.steps:run.frames.length-1;}
@@ -124,6 +152,8 @@ function update(){
   $('metrics').innerHTML=metrics.map(([name,x,id])=>'<div class="stat">'+icon(id)+'<div><strong>'+esc(x)+'</strong><small>'+esc(name.slice(0,17))+'</small></div></div>').join('');
   if(run.lanes)laneLabels(run,f.t);
   let story=run.lanes?compareStory(run,time):sceneCaption(run,f);
+  // The words of an event that a person described come first.
+  const told=!run.lanes&&f.events.find(e=>e.scene&&e.at===f.t);if(told&&!story.startsWith(told.says))story=told.says.replace(/[.!?]*$/,'. ')+(f.realm||story.includes(told.name)?'':story);
   if(run.lanes&&currentOffice()>=0){
     const branch=run.lanes[currentOffice()],snap=laneFrame(branch,time);
     const event=snap.journal?.find(e=>['agent','schedule'].includes(e.origin))?.name||snap.events.map(e=>e.name).join(' · ');
@@ -133,6 +163,8 @@ function update(){
     $('story').textContent=story;
     $('story').classList.remove('fade');void $('story').offsetWidth;$('story').classList.add('fade');
   }
+  // What an AI or a person described, and how much of it can be seen.
+  const line=sceneLine(sceneNow(run,time));$('drawn').hidden=!line;if($('drawnText').textContent!==line)$('drawnText').textContent=line;
   $('play').innerHTML=icon(playing?'pause':finished()?'history':'play');
   $('play').setAttribute('aria-label',playing?'Pause':finished()?'Replay':'Play');
   $('stage').classList.toggle('stopped',!playing);
@@ -195,7 +227,7 @@ async function requestStrategy(){
   g.waiting=true;g.ctrl=new AbortController();
   try{
     let weights;
-    if(run.spec.realm&&!run.frames.at(-1).realm.vacant)try{weights=await rule(run,g.settings,g.ctrl.signal);g.misses=0;}
+    if(run.spec.realm&&!run.frames.at(-1).realm.vacant)try{weights=await rule(run,g.settings,g.ctrl.signal,learned());furnish(weights.scene);g.misses=0;}
       // One missed answer is no reason to stop: the built-in ruler fills in for that round.
       catch(e){if(guide!==g)return;if(++g.misses>2)throw e;weights=null;notify('No answer from '+(g.settings.name||g.settings.model)+' this round, so the built-in ruler decided. '+e.message,6000);}
     else if(!run.spec.realm)weights=await suggest(run,g.settings,g.ctrl.signal);
@@ -220,7 +252,7 @@ function tick(now){
     const turn=Math.floor(time);
     // A place that is still loading holds the clock, so that playback starts sharp.
     if(!waitingForScene(turn)&&!pace.holding(camera)){
-      time+=dt*speed/generationSeconds;
+      time+=dt*speed/roundSeconds(turn);
       if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
     }
     time=Math.min(time,run.frames.length-.001);
@@ -228,6 +260,7 @@ function tick(now){
     if(finished()&&wallpaper)rest(now);
     dirty=true;
   }
+  approach(dt);
   // A wallpaper is content with 30 frames per second, to leave the computer to its owner.
   if(dirty&&((wallpaper?now-lastPaint>1000/31:due)||!playing)){
     lastPaint=now;update();
@@ -541,6 +574,9 @@ $('moviePlay').onclick=$('play').onclick=playPause;
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('speed').onclick=()=>{speed=speeds[(speeds.indexOf(speed)+1)%speeds.length];$('speed').textContent=speed+'×';};
 $('zoomIn').onclick=()=>scaleBy(1.22);$('zoomOut').onclick=()=>scaleBy(1/1.22);$('fit').onclick=resetCamera;
+const showFollow=()=>{$('follow').setAttribute('aria-pressed',String(follow));$('follow').title=follow?'The camera goes to events. Click to stay wide':'The camera stays wide. Click to go to events';};
+$('follow').onclick=()=>{follow=!follow;try{localStorage.setItem('evoframe.follow',follow?'on':'off');}catch{/* the choice lasts for this visit */}showFollow();dirty=true;notify(follow?'The camera goes to see what happens.':'The camera stays wide.',2500);};showFollow();
+$('drawn').onclick=()=>scenePanel(studio,run,time);
 $('seek').oninput=e=>{jump(+e.target.value);};
 $('seek').onpointerdown=()=>{autoplayAfterSeek=playing;playing=false;};
 $('seek').onpointerup=()=>{playing=autoplayAfterSeek;dirty=true;};

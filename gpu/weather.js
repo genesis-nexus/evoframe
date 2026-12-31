@@ -207,7 +207,7 @@ export class Weather{
       const g=Math.min(1,c.age/1.25);C.grown.value=1-(1-g)**2.2;C.k.value=Math.min(1,c.k*1.4);C.time.value=time;C.lit.value=.22+.78*day;
     }
     // Fires burn on the trees the canvas burns, each with its smoke.
-    const fires=weather?.fires||[];
+    const fires=[...(weather?.fires||[]),...(this.lit||[])];
     while(this.flames.length<fires.length){const pair=[flame(false),flame(true)];for(const x of pair)this.scene.add(x.sprite);this.flames.push(pair);}
     this.flames.forEach(([fl,sm],i)=>{
       const x=fires[i];fl.sprite.visible=sm.sprite.visible=!!x;if(!x)return;

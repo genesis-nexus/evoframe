@@ -1,10 +1,13 @@
 import { drawFan, nearest } from './fan.js';
 import { icon } from './icons.js';
-import { branch, changeName, fork, future, futures, happenings, leaderName, summarize, toLink } from '../src/multiverse.js';
+import { branch, changeName, fork, future, futures, guessEffect, happenings, leaderName, summarize, toLink } from '../src/multiverse.js';
 import { controllerName } from '../src/comparison.js';
 import { disasterName, disasters, possible } from '../src/disasters.js';
 import { endings, endingOf, governable } from '../src/realm.js';
 import { goals, packFor } from '../src/scenario.js';
+import { cast, readScene, vocabulary } from '../src/scenery.js';
+import { stage } from '../src/model.js';
+import { furnish, learned } from './library.js';
 import { throneHTML, throneBind, throneUpdate } from './throne.js';
 
 // The multiverse of the world on the stage: a hundred futures, the branches a person made
@@ -132,10 +135,27 @@ export function mountVerse(api){
     api.open('What if…','<p class="hazardLead">Change one thing from '+unit+' '+(now+1)+' on. Everything before it stays, and your present world stays too.</p>'+
       (spec.realm?'':'<h3>Someone else leads</h3><div class="choices">'+goals.map(g=>'<button type="button" data-goal="'+g+'">'+esc(controllerName(g,spec))+'</button>').join('')+'</div>'+
         '<details id="ownPlan"><summary>Set the split yourself</summary>'+k.actions.map((a,i)=>'<label class="share">'+esc(a)+'<input type="range" min="0" max="100" value="'+pick.split[i]+'" data-share="'+i+'"><output>'+pick.split[i]+'%</output></label>').join('')+'<button type="button" class="secondary wide" id="useSplit">Use this split</button></details>')+
+      (spec.world==='office'||spec.world==='wild'?'':'<h3>Describe an event</h3><form id="tell" class="line"><input id="tellText" aria-label="What happens?" maxlength="140" autocomplete="off" placeholder="Pirates raid the harbor and burn two boats"><button class="primary" type="submit">Show it</button></form><p class="tipline" id="tellTip">'+(api.settings()?'Your AI turns the words into a scene. It designs what the app can\'t draw yet.':'The app reads the words and draws what it knows. Connect your AI and it can also design new things.')+'</p>')+
       '<h3>Something happens</h3><div class="choices art">'+acts.map((h,i)=>'<button type="button" data-act="'+i+'">'+icon(h.art)+'<span>'+esc(h.label)+'</span></button>').join('')+'</div>'+
       '<div class="segments" role="group" aria-label="Strength">'+[[.6,'Mild'],[1,'Strong'],[1.45,'Extreme']].map(([v,label])=>'<button type="button" data-force="'+v+'" aria-pressed="'+(pick.force===v)+'">'+label+'</button>').join('')+'</div>'+
       '<h3>Same plan, other luck</h3><button type="button" class="secondary wide" id="reroll">Roll the dice again from '+unit+' '+(now+1)+'</button>');
     const content=$('content'),each=(sel,f)=>{for(const el of content.querySelectorAll(sel))f(el);},use=(change,name)=>{api.close(true);adopt(change,name);};
+    if($('tell')){
+      const tip=$('tellTip'),field=$('tellText'),first=tip.textContent;
+      field.oninput=()=>{const scene=readScene(field.value),found=scene&&cast(scene,field.value);tip.textContent=found?'In the picture: '+found.report.filter(r=>r.drawn).map(r=>r.name).join(', ')+(found.report.some(r=>!r.drawn)?'. '+(api.settings()?'For your AI to design: ':'Not drawn yet: ')+found.report.filter(r=>!r.drawn).map(r=>r.name).join(', '):'')+'.':first;};
+      $('tell').onsubmit=async e=>{
+        e.preventDefault();const words=field.value.trim().replace(/\s+/g,' ');if(words.length<4)return field.focus();
+        const mayDo=acts.map(a=>a.effect),button=$('tell').querySelector('button');let told=null;
+        if(api.settings()){button.disabled=true;tip.textContent='Your AI is describing the scene…';
+          try{told={...await stage(words,{world:packFor(spec).name||spec.world,mayDo,mayDraw:vocabulary(learned())},api.settings()),by:'model'};furnish(told.scene);}
+          catch(error){api.notify('No scene from your AI, so the app read the words itself. '+error.message,6000);}}
+        if(!field.isConnected)return;
+        const scene=told?.scene||readScene(words);
+        if(!scene){button.disabled=false;tip.textContent='The app found nothing in these words that it can draw. Name somebody or something, like guards, a boat or a fire.';return;}
+        const effect=told?.effect||guessEffect(words,mayDo);
+        use({event:{effect,name:words.length>48?words.slice(0,47).replace(/\s+\S*$/,'')+'…':words,says:words,scene:told?scene:furnish(scene),...(told?{by:'model'}:{}),force:Math.min(2,(told?.force||1)*pick.force),duration:1}});
+      };
+    }
     each('[data-goal]',el=>el.onclick=()=>use({goal:el.dataset.goal}));
     each('[data-force]',el=>el.onclick=()=>{pick.force=+el.dataset.force;each('[data-force]',o=>o.setAttribute('aria-pressed',String(o===el)));});
     each('[data-act]',el=>el.onclick=()=>{const h=acts[+el.dataset.act];use({event:{effect:h.effect,name:h.name,force:Math.min(2,(h.force||1)*pick.force)}});});

@@ -125,7 +125,7 @@ export function drawFrame(canvas,run,time,settings={}) {
     v.sharpen=scale*1.44*1.018/z;v.screen=[Math.min(0,at(0,cx,bx)),Math.min(0,at(0,cy,by)),Math.max(W,at(W,cx,bx)),Math.max(H,at(H,cy,by))];
   }else v.sharpen=1+.018*drift;
   ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';ctx.imageSmoothingQuality='low';
-  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}
+  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging&&!v.staging.plan)v.festive=()=>fireworks(b,v,w,h);}
   const scene=v=>{
   if(world==='orbit')colony(b,v,w,h);
   else if(world==='alien')glowwood(b,v,w,h);

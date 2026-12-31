@@ -5,6 +5,7 @@
 // government or a nuclear strike follow from those. The numbers are a game's rules. They make
 // no claim about real governments.
 import { clamp, packFor, policy, randomFrom } from './scenario.js';
+import { sceneOf, vocabulary } from './scenery.js';
 import { atTime } from './environment.js';
 import { possible } from './disasters.js';
 import { decrees, rulers, rules, isRule, isDecree, isEvil, isWhisper, ideaOf, ideaText, readRule } from './rulebook.js';
@@ -175,7 +176,7 @@ export function govern(run,t,c,answer=null){
   c.events=[...c.events,...hits.map(({war,blast,...e})=>e)];
   const hazards=hits.filter(e=>e.effect!=='stress').map(e=>({id:e.effect,force:e.force*(e.name==='War'?.55:e.name==='Riots'?.5:1)}));
   if(hazards.length)c.hazards=[...(c.hazards||[]),...hazards];
-  r.decree=decree;r.by=by;delete r.asked;if(answer&&isDecree(answer.decree))r.asked=answer;r.say=say;r.news=news;r.options=free.length;r.age=ageOf(r.lore);r.at=t;
+  r.decree=decree;r.by=by;delete r.asked;delete r.scene;if(answer&&isDecree(answer.decree))r.asked=answer;if(by==='model'&&answer.scene)r.scene=answer.scene;r.say=say;r.news=news;r.options=free.length;r.age=ageOf(r.lore);r.at=t;
   return {state:r,weights:split,label:decree?decrees[decree].label:'Nobody is in charge',by};
 }
 export function chronicle(s,last,state,r){
@@ -203,13 +204,14 @@ export function endingOf(run,t=run.frames.length-1){
   return r.trust>=70&&f.state.people>=run.spec.people*1.25?'golden':'calm';
 }
 // What a connected model sees. The rule book and the whispers arrive in the person's words.
-export function briefingFor(run){
+// `own` names the things that this player has learned to draw since (web/library.js).
+export function briefingFor(run,own=[]){
   const s=run.spec,f=run.frames.at(-1),t=f.t+1,r=f.realm||founding(s),k=packFor(s),b=f.state,book=rulesAt(s,t);
   return {round:t,of:s.steps,place:s.title,scenario:s.prompt.slice(0,600),you:rulers[r.ruler].name+' '+rulers[r.ruler].title,
     state:{[k.people.toLowerCase()]:b.people,[k.stock.toLowerCase()]:Math.round(b.stock),[k.health.toLowerCase()]:Math.round(b.health),trust:Math.round(r.trust),tension:Math.round(r.tension),
       weapons:Math.round(r.arms),knowledge:Math.round(r.lore),age:ages[ageOf(r.lore)],bomb:r.bomb,neighborHasBomb:r.rivalBomb,atWar:!!r.war},
     ruleBook:book.map(x=>isRule(x)?rules[x].label:x),advisorsWhisper:whisperedAt(s,t).map(ideaText),
-    lastRounds:run.frames.slice(-3).map(x=>x.story),mayDecree:Object.fromEntries(allowed(s,t,r,b).map(id=>[id,decrees[id].does]))};
+    lastRounds:run.frames.slice(-3).map(x=>x.story),mayDecree:Object.fromEntries(allowed(s,t,r,b).map(id=>[id,decrees[id].does])),mayDraw:vocabulary(own)};
 }
 // A model's reply, kept within bounds. A decree that the rule book forbids is dropped later,
 // by the engine, and the run says so.
@@ -225,6 +227,8 @@ export function verdict(raw){
     const headline=words(raw.twist.headline,110);if(headline)twist.headline=headline;
     if(Object.keys(twist).length)out.twist=twist;
   }
+  // What the round looks like. It changes no number.
+  const scene=sceneOf(raw.scene);if(scene)out.scene=scene;
   return out;
 }
 // Goals for people who want a game. Each looks only at rounds that have been played.

@@ -1,4 +1,5 @@
 import { activityName, promptScenes, schedule } from './activities.js';
+import { eventful, sceneOf } from './scenery.js';
 import { normalizePlace } from './environment.js';
 import { disasters,surpriseLevels } from './disasters.js';
 import { MAX_STEPS,MAX_EVENTS,LONG_RUN,lengthen } from './eras.js';
@@ -122,7 +123,9 @@ export function validateSpec(raw) {
     return {at:Math.round(finite(e.at,1,n,'event time')),effect:e.effect,name:words(e.name,48),
       duration:Math.round(finite(e.duration??1,1,MAX_STEPS,'duration')),force:finite(e.force??1,0.1,2,'intensity'),
       // Nobody can know about an event before the generation in which it was added.
-      ...(e.since!==undefined?{since:Math.round(finite(e.since,1,Math.round(e.at),'event notice'))}:{})};
+      ...(e.since!==undefined?{since:Math.round(finite(e.since,1,Math.round(e.at),'event notice'))}:{}),
+      // An event that somebody described keeps the words and the picture of it. They change no number.
+      ...(e.says!==undefined?{says:words(e.says,160)}:{}),...(e.scene&&sceneOf(e.scene)?{scene:sceneOf(e.scene),...(e.by==='model'?{by:'model'}:{})}:{})};
   }).sort((a,b)=>a.at-b.at);
   if(raw.surprises&&!Object.hasOwn(surpriseLevels,raw.surprises))throw Error('Surprise disasters are rare or often.');
   if(!Array.isArray(raw.policies??[])||(raw.policies||[]).length>6)throw Error('Expected up to six initial strategies.');
@@ -225,7 +228,7 @@ export function parsePrompt(text,options={}) {
   const named=prompt.replace(/\b(week|season|generation|turn|round|month|day|sol|for|every) (one|two|three|four|five|six|seven|eight|nine|ten|twelve|twenty)\b/gi,
     (_,unit,n)=>unit+' '+numbers[n.toLowerCase()]);
   // “Week 5: tornado” is weather, which the evaluator already knows.
-  const activities=promptScenes(named,steps,label=>patterns.some(([,re])=>re.test(label.toLowerCase())));
+  const activities=promptScenes(named,steps,label=>patterns.some(([,re])=>re.test(label.toLowerCase())),world==='office'?null:eventful);
   return validateSpec(lengthen({world,prompt,design,...(activities.length?{activities}:{}),title:prompt.replace(quoted,'').match(/["“]([^"”]{2,44})["”]/)?.[1]||k.title,
     seed:options.seed??hashText(prompt),goal,events,...(wild?{surprises:/frequent|often|constant|prone/.test(q)?'often':'rare'}:{}),steps,people:pop?clamp(+pop[1],1,1e6):k.start,
     stock:/limited|scarce|hungry|low (?:oxygen|food|cash|forage)/.test(q)?47:/abundant|plenty|rich/.test(q)?93:k.supply,
