@@ -28,7 +28,12 @@ export const shots=[
   {id:'earthquake',time:7.2,pace:.05,run:()=>trouble('surprise',7.2)}
 ];
 const FRAME={center:.505,heightUnit:735,widthUnit:1060},wait=ms=>new Promise(r=>setTimeout(r,ms)),beat=()=>new Promise(r=>requestAnimationFrame(r));
-let view=null;const canvas=$('view');
+let view=null,canvas=$('view');
+// Every third film starts on a new canvas, so that the graphics card can let go of old places.
+async function renew(){
+  if(!view)return;const old=canvas;canvas=old.cloneNode(false);try{view.renderer.dispose();}catch{}
+  view=null;old.replaceWith(canvas);await wait(400);await begin();
+}
 async function begin(){const {WorldView}=load();view=new WorldView(canvas);await view.start();log('Drawing with '+view.backend);}
 const runs=new Map(),runOf=s=>{if(!runs.has(s.id))runs.set(s.id,s.run());return runs.get(s.id);};
 async function settle(run,time,settings,frames=40){
@@ -65,7 +70,7 @@ async function film(name,{frames,fps,w,h,bitrate,key=fps},draw){
 const PART=28e6;
 async function send(name,blob){
   if(self.keep){keep(name,blob);return;}const assets=await claude.use('assets');if(!assets)throw Error('This page cannot save files here');
-  for(let at=0;at<blob.size;at+=PART){const a=await assets.upload(blob.slice(at,at+PART,'video/mp4'));log('SAVED '+name+' '+a.id+' '+a.sizeBytes);}
+  for(let at=0;at<blob.size;at+=PART){let a=null;for(let k=0;!a;k++)try{a=await assets.upload(blob.slice(at,at+PART,'video/mp4'));}catch(e){log('Upload of '+name+' failed: '+(e?.code||'')+' '+(e?.message||e));if(k===3)throw e;await wait(6000);}log('SAVED '+name+' '+a.id+' '+a.sizeBytes);}
   self.saved?.(name);
 }
 const K=1.5,big=[1920,1080],small=[1280,720],shot=(s,{seconds=9,fps=30}={},[W,H]=shots.indexOf(s)>10?small:big)=>film(s.id,{frames:seconds*fps+shots.indexOf(s),fps,w:W,h:H,bitrate:3e7},(()=>{let ready=false;const run=runOf(s);return async(i,x)=>{
@@ -92,8 +97,8 @@ async function recall(){try{for(const a of (await(await store()).list()).assets)
 async function mark(id){saved.add(id);try{await(await store()).upload(new Blob([' '.repeat(ROUND+names.indexOf(id))],{type:'text/plain'}));}catch(e){log('No note for '+id+': '+(e?.message||e));}}
 $('films').onclick=job(async()=>{
   await recall();const list=wanted().filter(id=>!saved.has(id));self.begun?.(list.length);
-  let missed=0;
-  for(const id of list)try{const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));await mark(id);}catch(e){missed++;log('MISSED '+id+': '+(e?.message||e?.code||e));}
+  let missed=0,n=0;
+  for(const id of list)try{if(n&&n%3===0)await renew();n++;const s=shots.find(s=>s.id===id);await send(id,await(s?shot(s):seasons()));await mark(id);}catch(e){missed++;log('MISSED '+id+': '+(e?.message||e?.code||e));}
   self.finished?.(missed);
 });
 // Opened for the website's owner, the page makes every film by itself.
