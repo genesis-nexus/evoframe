@@ -38,8 +38,9 @@ export const skylight=()=>new Skylight();
 export function open(air,{climate,light,toward,day,night,gloom,flash=0,warmth=.07,time=0}){
   const k=air.intensity/Math.PI,set=(u,f)=>u.value.setRGB(f(0),f(1),f(2)),dull=sky.cloud.value.toArray();
   heaven.fill.value.copy(air.color).multiplyScalar(k);heaven.ground.value.copy(air.groundColor).multiplyScalar(k);air.intensity=0;
+  // Lightning lights the sky a little, as it does the clouds, and not the whole sea white.
   // By night the sky is palest at the horizon, where the last light and the moon's haze lie.
-  const over=(c,lift,late)=>i=>(c[i]*(1-gloom)+dull[i]*lift*gloom)*day+climate.night[i]*late*(1-.5*gloom)*night+flash*.8;
+  const over=(c,lift,late)=>i=>(c[i]*(1-gloom)+dull[i]*lift*gloom)*day+climate.night[i]*late*(1-.5*gloom)*night+flash*[.07,.09,.12][i];
   set(heaven.high,over(climate.top,1,.8));set(heaven.low,over(climate.low,1.25,2.8));
   set(heaven.warm,i=>light.sun[i]*warmth*day*(1-gloom));heaven.sun.value.copy(toward).normalize();heaven.time.value=time;
 }
