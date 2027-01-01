@@ -13,7 +13,7 @@ npm run check   # tests, then builds every player into dist/
 npm start       # http://127.0.0.1:4178
 ```
 
-Only the Three.js pages have dependencies. To work on them, also run `npm ci && npm run check` in `gpu/`. The README covers the optional [film renderer](README.md#render-a-film).
+Only the Three.js pages have dependencies. To work on them, also run `npm ci && npm run check` in `gpu/`. The guide covers the optional [film renderer](docs/guide.md#render-a-film).
 
 ## Choose something to work on
 
