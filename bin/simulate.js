@@ -8,6 +8,10 @@ import { createDirector } from '../src/scene-model.js';
 import { compileScenario, suggest, advise, modelCache, MODEL_CACHE_VERSION, usageSummary } from '../src/model.js';
 import { longRun, advisorPolicy, adviceMemory, rememberAdvice, ADVICE_VERSION } from '../src/advisor.js';
 import { claudeTransport, claudeUsage } from './claude-transport.js';
+import { rule } from '../src/model.js';
+import { crown } from '../src/multiverse.js';
+import { governable } from '../src/realm.js';
+import { isRuler, rulers, RULE_LIMIT, RULE_LENGTH } from '../src/rulebook.js';
 import { requests, tokensFor } from '../src/model.js';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   director:{type:'string'},'director-model':{type:'string'},'director-port':{type:'string'},'director-budget':{type:'string'},
@@ -15,7 +19,7 @@ const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
   season:{type:'string'},length:{type:'string'},
   input:{type:'string'},seed:{type:'string'},out:{type:'string'},audit:{type:'string'},
   metric:{type:'string'},horizon:{type:'string'},model:{type:'boolean'},proposals:{type:'string'},cache:{type:'string'},help:{type:'boolean'},
-  long:{type:'boolean'},claude:{type:'boolean'},estimate:{type:'boolean'},budget:{type:'string'},gap:{type:'string'},hold:{type:'string'},stall:{type:'string'},checkpoint:{type:'string'}
+  long:{type:'boolean'},claude:{type:'boolean'},ruler:{type:'string'},rule:{type:'string',multiple:true},estimate:{type:'boolean'},budget:{type:'string'},gap:{type:'string'},hold:{type:'string'},stall:{type:'string'},checkpoint:{type:'string'}
 }});
 async function main(){
   if(opt.help){
@@ -27,6 +31,8 @@ async function main(){
     console.log('  --budget 24 calls, --gap 40, --hold 20 and --stall 30 generations. --checkpoint FILE saves progress and resumes from it.');
     console.log('  Without --model or --claude, --long runs the search alone with no calls.');
     console.log('Add --estimate to --model or --claude to see how many calls and input tokens a run would use, without sending anything.');
+    console.log('Reigns: add --ruler '+Object.keys(rulers).join('|')+' to give a village, city or colony a ruler, and --rule TEXT for each rule in its book (up to '+RULE_LIMIT+').');
+    console.log('  Without --model or --claude the built-in ruler decides. With either, the AI decides each round, one call a round.');
     console.log('Compare two or three of growth, resilience, reserves, balanced, fixed. Season IDs follow the local order, starting at 0.');
     console.log('Add --horizon 1..24 to let the search credit each strategy with what it would earn over that many more generations. 8 is a good start.');
     for(const [id,p] of Object.entries(planets))console.log(id+'   '+Object.keys(p.sites).join(', '));
@@ -39,7 +45,10 @@ async function main(){
   if(opt.model&&opt.claude)throw Error('Choose --model or --claude.');
   if(opt.cache!==undefined&&!asks)throw Error('Use --cache with --model or --claude.');
   if(opt.estimate&&(!asks||opt.input||opt.out||opt.audit||opt.director))throw Error('Use --estimate with --model or --claude for a new run, without --input, --out, --audit or --director.');
-  if(opt.claude&&!opt.long)throw Error('Use --claude with --long.');
+  if(opt.claude&&!opt.long&&opt.ruler===undefined)throw Error('Use --claude with --long or --ruler.');
+  if(opt.rule&&opt.ruler===undefined)throw Error('Use --rule with --ruler.');
+  if(opt.ruler!==undefined&&(opt.long||opt.input||opt.compare||opt.proposals||opt.director||opt.estimate))throw Error('Use --ruler for a new single run, without --long, --input, --compare, --proposals, --director or --estimate.');
+  if(opt.ruler!==undefined&&!isRuler(opt.ruler))throw Error('Choose a ruler: '+Object.keys(rulers).join(', ')+'.');
   const tuning=['budget','gap','hold','stall','checkpoint'].filter(k=>opt[k]!==undefined);
   if(tuning.length&&!opt.long)throw Error('Use --'+tuning[0]+' with --long.');
   let memory=new Map();
@@ -58,7 +67,8 @@ async function main(){
     if(!prompt||prompt.length>1500)throw Error('Provide a 1–1500 character scenario or --input. Use --help for syntax.');
     const budget=Number(opt.proposals??0);
     if(!Number.isInteger(budget)||budget<0||budget>120||budget&&!opt.model)throw Error('Use --model with a proposal count from 0 to 120.');
-    const settings={base:process.env.EVOFRAME_BASE_URL,model:process.env.EVOFRAME_MODEL,key:process.env.EVOFRAME_API_KEY};
+    const settings=opt.claude?{via:'claude',model:process.env.EVOFRAME_MODEL||'haiku',transport:claudeTransport()}
+      :{base:process.env.EVOFRAME_BASE_URL,model:process.env.EVOFRAME_MODEL,key:process.env.EVOFRAME_API_KEY};
     if(opt.model&&!opt.estimate&&(!settings.base||!settings.model))throw Error('Set EVOFRAME_BASE_URL and EVOFRAME_MODEL before using --model.');
     if(opt.seed!==undefined&&(!Number.isSafeInteger(+opt.seed)||+opt.seed<0||+opt.seed>4294967295))throw Error('Use an unsigned 32-bit integer seed.');
     const strategies=opt.compare?.split(',').map(id=>({controller:id.trim()}));
@@ -85,7 +95,8 @@ async function main(){
     if(opt.model)spec=located(await compileScenario(prompt,settings),spec.environment);
     if(opt.seed!==undefined)spec.seed=Number(opt.seed);
     spec=farther(spec);
-    if(strategies)run=compare(spec,strategies);
+    if(opt.ruler!==undefined)run=await reign(spec,settings);
+    else if(strategies)run=compare(spec,strategies);
     else if(budget){
       run=begin(spec);
       for(let i=0;i<spec.steps&&run.frames.at(-1).state.people;i++){
@@ -180,6 +191,30 @@ async function long(memory){
   const {stats}=result;
   console.error('Advisor: '+stats.calls+' calls, '+stats.reused+' reused in this run, '+stats.remembered+' from saved advice and '+stats.skipped+' moments left to the search, over '+(result.run.frames.length-1)+' generations. The advice won '+stats.selected+' of the '+stats.offered+' generations it joined.');
   return result.run;
+}
+// A reign: the ruler issues one decree a round. With an AI connected it asks for each one, and
+// a round it cannot answer goes to the built-in ruler, as in the player. After three missed
+// rounds in a row the built-in ruler finishes the reign.
+async function reign(spec,settings){
+  if(!governable(spec.world))throw Error('A ruler needs a place with a public, such as a village, a city or a colony. This scenario\'s world is '+spec.world+'.');
+  const rules=(opt.rule||[]).map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);
+  if(rules.length>RULE_LIMIT||rules.some(x=>x.length>RULE_LENGTH))throw Error('A rule book holds up to '+RULE_LIMIT+' rules of up to '+RULE_LENGTH+' characters.');
+  const crowned=crown(spec,{ruler:opt.ruler,rules});
+  if(!opt.model&&!opt.claude)return simulate(crowned);
+  const run=begin(crowned);
+  let misses=0;
+  for(let f=run.frames.at(-1);f.t<crowned.steps&&f.state.people;f=run.frames.at(-1)){
+    let reply=null;
+    if(!f.realm.vacant){
+      try{reply=await rule(run,settings);misses=0;}
+      catch(e){
+        console.error('Round '+(f.t+1)+': no answer ('+e.message+'), so the built-in ruler decided.');
+        if(++misses>2){console.error('The built-in ruler finishes the reign.');while(advance(run));return run;}
+      }
+    }
+    if(!advance(run,reply))break;
+  }
+  return run;
 }
 // Prints what a run would send, without sending it.
 function estimate(sent,note=''){
