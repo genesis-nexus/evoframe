@@ -27,15 +27,19 @@ Turn the actual scenario into initial conditions, strategies and timed shocks. E
 // Only the raw reply text is kept, in memory. API keys are never part of the cache.
 // Pass settings.cache=false to ask the model again, for example to sample a second answer.
 const memo=new Map(), MEMO_LIMIT=200;
+// Requests still waiting for a reply, by the same key as memo. A second identical request,
+// such as two comparison lanes asking the same model about the same opening state, waits
+// for the first reply instead of paying for another call.
+const pending=new Map();
 // Version 2 files can also carry advice saved by situation for long runs.
 export const MODEL_CACHE_VERSION='evoframe/model-cache-2';
 const cacheFormats=['evoframe/model-cache-1',MODEL_CACHE_VERSION];
 // calls counts every reply a provider returned, billed or not, including ones that failed
 // validation (rejected) and ones asked with cache:false. misses counts replies kept in the cache.
 // When an endpoint reports token usage, inputTokens and outputTokens add it up.
-export const modelCache={hits:0,misses:0,calls:0,rejected:0,sent:0,received:0,inputTokens:0,outputTokens:0,reported:0,
+export const modelCache={hits:0,shared:0,misses:0,calls:0,rejected:0,sent:0,received:0,inputTokens:0,outputTokens:0,reported:0,
   get size(){return memo.size;},
-  clear(){memo.clear();for(const k of ['hits','misses','calls','rejected','sent','received','inputTokens','outputTokens','reported'])this[k]=0;},
+  clear(){memo.clear();for(const k of ['hits','shared','misses','calls','rejected','sent','received','inputTokens','outputTokens','reported'])this[k]=0;},
   // A saved cache lets a later process replay the same requests without calls.
   // Every reply is validated again when it is reused, so an edited file cannot bypass the checks.
   save(){return {format:MODEL_CACHE_VERSION,entries:[...memo]};},
@@ -49,28 +53,27 @@ export const modelCache={hits:0,misses:0,calls:0,rejected:0,sent:0,received:0,in
     while(memo.size>MEMO_LIMIT)memo.delete(memo.keys().next().value);
     return n;
   }};
+// One line on model use so far, for the CLI and the player. Empty when nothing was asked.
+export function usageSummary(c=modelCache){
+  if(!c.calls&&!c.hits)return '';
+  const tokens=c.reported===c.calls&&c.calls?'The provider reported '+c.inputTokens+' input and '+c.outputTokens+' output tokens.':
+    'About '+Math.round(c.sent/4)+' input and '+Math.round(c.received/4)+' output tokens'+(c.reported?' (the provider reported '+c.inputTokens+' and '+c.outputTokens+' for '+c.reported+' of them)':'')+'.';
+  return 'Model calls: '+c.calls+' new'+(c.rejected?' ('+c.rejected+' rejected)':'')+', '+c.hits+' reused. '+tokens;
+}
 function parseReply(raw){
   try{return JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));}
   catch{throw Error('The model did not return valid JSON. Try again or choose another model.');}
 }
-async function request(settings,instruction,body,signal,check=x=>x) {
-  const model=settings.model.trim();
-  if(!model)throw Error('Enter a model ID.');
-  const headers={'Content-Type':'application/json'};
-  if(settings.key?.trim())headers.Authorization='Bearer '+settings.key.trim();
-  // A transport, such as a local command signed in to a subscription, replaces the HTTP call.
-  const transport=typeof settings.transport==='function'?settings.transport:null;
-  const target=transport?'transport:'+String(settings.via||'local').slice(0,40):endpointURL(settings.base);
-  signal?.throwIfAborted();
-  const cache=settings.cache!==false, key=JSON.stringify([target,model,instruction,body]);
-  if(cache&&memo.has(key)){
-    const raw=memo.get(key);
-    memo.delete(key);
-    // A reply that no longer passes validation (for example from an edited file) is dropped and asked again.
-    let value,ok=true;
-    try{value=check(parseReply(raw));}catch{ok=false;}
-    if(ok){memo.set(key,raw);modelCache.hits++;return value;}
-  }
+// Waits for a shared reply, but stops as soon as this caller's own signal is aborted.
+function waitFor(promise,signal){
+  if(!signal)return promise;
+  return new Promise((resolve,reject)=>{
+    const stop=()=>reject(Error('Request cancelled.'));
+    signal.addEventListener('abort',stop,{once:true});
+    promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',stop));
+  });
+}
+async function fetchReply(transport,target,headers,model,instruction,body,signal){
   let raw;
   if(transport){
     // The transport keeps its own time limit.
@@ -97,6 +100,36 @@ async function request(settings,instruction,body,signal,check=x=>x) {
     throw e;
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
   }
+  return raw;
+}
+async function request(settings,instruction,body,signal,check=x=>x) {
+  const model=settings.model.trim();
+  if(!model)throw Error('Enter a model ID.');
+  const headers={'Content-Type':'application/json'};
+  if(settings.key?.trim())headers.Authorization='Bearer '+settings.key.trim();
+  // A transport, such as a local command signed in to a subscription, replaces the HTTP call.
+  const transport=typeof settings.transport==='function'?settings.transport:null;
+  const target=transport?'transport:'+String(settings.via||'local').slice(0,40):endpointURL(settings.base);
+  signal?.throwIfAborted();
+  const cache=settings.cache!==false, key=JSON.stringify([target,model,instruction,body]);
+  if(cache&&memo.has(key)){
+    const raw=memo.get(key);
+    memo.delete(key);
+    // A reply that no longer passes validation (for example from an edited file) is dropped and asked again.
+    let value,ok=true;
+    try{value=check(parseReply(raw));}catch{ok=false;}
+    if(ok){memo.set(key,raw);modelCache.hits++;return value;}
+  }
+  if(cache&&pending.has(key)){
+    // The shared reply is validated by this caller's own check. If the first request failed
+    // or its reply does not pass here, this caller asks for itself.
+    try{const value=check(parseReply(await waitFor(pending.get(key),signal)));modelCache.hits++;modelCache.shared++;return value;}
+    catch{if(signal?.aborted)throw Error('Request cancelled.');}
+  }
+  const asked=fetchReply(transport,target,headers,model,instruction,body,signal);
+  if(cache)pending.set(key,asked);
+  let raw;
+  try{raw=await asked;}finally{if(pending.get(key)===asked)pending.delete(key);}
   // Every returned reply counts toward the spend, including one that is then rejected.
   modelCache.calls++;modelCache.sent+=instruction.length+body.length;modelCache.received+=raw.length;
   // Only replies that pass validation are kept, so a rejected answer can be retried.
@@ -111,13 +144,17 @@ async function request(settings,instruction,body,signal,check=x=>x) {
 export async function compileScenario(prompt,settings,signal){
   return request(settings,schema,prompt,signal,raw=>validateSpec(lengthen({...raw,prompt,seed:hashText(prompt)})));
 }
-export async function suggest(run,settings,signal){
+function suggestion(run){
   const {spec,frames}=run, last=frames.at(-1);
   const body=JSON.stringify({scenario:spec.prompt,world:spec.world,design:spec.design,goal:spec.goal,state:last.state,
     environment:spec.environment?atTime(spec.environment,last.t+1):undefined,next:last.t+1,events:spec.events.filter(e=>e.at<=last.t+1&&e.at+e.duration>last.t+1),surprises:spec.surprises,
     activities:spec.activities?.filter(a=>a.at<=last.t+1&&a.at+a.duration>last.t+1),
     lastWinner:last.candidates[0]?.genes});
   const instruction='Propose one strategy. Return only {"weights":[40,35,25],"activity":"Prototype review"} with three relative weights in 0..100 for production, protection and expansion. Account for the next shock and resource constraints. Protection and good health soften floods, storms, fires and quakes. Full reserves soften drought, heat and cold. The optional activity is a short physical action for the group to perform, up to 80 plain-text characters. Never declare results. The simulated world evaluates it independently.';
+  return {instruction,body};
+}
+export async function suggest(run,settings,signal){
+  const {instruction,body}=suggestion(run);
   return request(settings,instruction,body,signal,decision);
 }
 // Advice at one decision point of a long run. The briefing is short and the reply is one split.
@@ -145,3 +182,11 @@ export async function stage(text,briefing,settings,signal){
 export async function rule(run,settings,signal,own=[]){
   return request({...settings,cache:false},rulerInstruction,JSON.stringify(briefingFor(run,own)),signal,verdict);
 }
+// The text of each kind of request, built without sending anything, so a run can be priced
+// before it starts. tokensFor uses the same four characters per token as usageSummary.
+export const requests={
+  compile:prompt=>({instruction:schema,body:prompt}),
+  suggest:run=>suggestion(run),
+  advise:briefing=>({instruction:adviceInstruction,body:JSON.stringify(briefing)})
+};
+export const tokensFor=list=>Math.round(list.reduce((n,r)=>n+r.instruction.length+r.body.length,0)/4);

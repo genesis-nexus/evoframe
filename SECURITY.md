@@ -18,8 +18,8 @@ A maintainer will reply on the report, agree on a date to publish with you, and 
 | --- | --- |
 | Opening a run or trace | A file from someone else is data. It cannot run code, reach the network or change files. |
 | Model replies | A reply is parsed as JSON, checked against limits and never executed. |
-| API keys | They stay in tab memory or the environment. They never enter a run, an export, a cache file or a log. |
-| Local server | It listens on `127.0.0.1` and serves only the built player. |
+| API keys | They stay in tab memory or the environment. They never enter a run, a shared link, an export, a cache file or a log. |
+| Local server | It listens on `127.0.0.1` and serves only the built player. It passes a question to your AI plan only when that player asks. |
 | Assistant tools | They write only to a new folder in `~/Evoframe-Runs`, and run no commands. |
 | Exported movies | They play offline. Their content policy blocks network requests. |
 
@@ -29,5 +29,5 @@ A way around any of these is a vulnerability.
 
 - What a model provider does with the text that you send to it
 - Files that you choose to overwrite or publish yourself
-- Attacks that need control of your computer, your browser or the command behind `EVOFRAME_CLAUDE_BIN`
+- Attacks that need control of your computer, your browser or the command behind `EVOFRAME_CLAUDE_BIN` or `EVOFRAME_CODEX_BIN`
 - Simulation results that differ from the real world, which are illustrative by design

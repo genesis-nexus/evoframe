@@ -51,3 +51,23 @@ test('the CLI prints the tokens the provider reported', async t => {
     {env}, (error, stdout, stderr) => resolve({error, stderr})));
   assert.match(stderr, /Model calls: 3 new, 0 reused\. The provider reported 300 input and 30 output tokens\./);
 });
+
+test('one summary line serves the CLI and the player', async t => {
+  const {usageSummary} = await import('../src/model.js');
+  assert.equal(usageSummary(), '', 'nothing to say before any call');
+  const answers = [reply('not json'), reply(plan, {prompt_tokens: 50, completion_tokens: 5}), reply(plan, {prompt_tokens: 60, completion_tokens: 6})];
+  t.mock.method(globalThis, 'fetch', async () => new Response(answers.shift()));
+  await assert.rejects(compileScenario('Line A', remote));
+  await compileScenario('Line A', remote);
+  await compileScenario('Line B', remote);
+  await compileScenario('Line B', remote);
+  // Three replies came back, one was rejected and one request was answered from the cache.
+  assert.match(usageSummary(), /^Model calls: 3 new \(1 rejected\), 1 reused\. About \d+ input and \d+ output tokens \(the provider reported 110 and 11 for 2 of them\)\.$/);
+});
+
+test('the player shows the summary in the inspector', async () => {
+  const {readFileSync} = await import('node:fs');
+  const app = readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+  assert.match(app, /import \{[^}]*\busageSummary\b[^}]*\} from '\.\.\/src\/model\.js';/);
+  assert.match(app, /const spent=usageSummary\(\);\s*if\(spent\)html\+='<small class="spend">'\+esc\(spent\)\+'<\/small>';/);
+});
