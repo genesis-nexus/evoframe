@@ -49,6 +49,8 @@ The alpine valley, Tidehaven and Glowwood share a finish past what their climate
 | Soft shade in hollows and under trees, from a half-size picture of what faces where. A phone goes without | `finish()` in `world.js` |
 | The finish of the picture: saturation, contrast and a tint for shadows and highlights, which a storm pulls toward grey (`grade` in `looks.js`) | `grade` and `openSky()` in `world.js` |
 | Pines, leafy trees with leaf sprays, shrubs, grass, flowers and stones | `trees.js` |
+| The trees that stand one by one, drawn together while each still grows, falls and burns on its own | `grove.js` |
+| Animals drawn as one herd of each kind, between two poses of their walk | `herd.js`, the deer's poses in `deer.js` |
 | Foxes, rabbits, ducks and birds that the run does not count (valley only) | `critters.js` |
 | Finer ground mesh where a scene's ground sheet passes `peaks:true` | `sheet` in `record.js` |
 

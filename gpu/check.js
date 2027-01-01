@@ -33,4 +33,10 @@ try{
     assert.equal(plain(a),plain(b),'the same valley moment is staged the same way');assert.ok(a.animals.every(d=>[d.a,d.b,d.z,d.angle,d.size].every(Number.isFinite)&&(d.stride===null||d.stride>=0&&d.stride<1)));deer+=a.animals.length;
   }
   assert.ok(deer>0,'the herd is on the meadow');assert.equal(JSON.stringify(valley),then);console.log('Staged the valley '+valley.frames.length*2+' times with '+deer+' deer. The run stayed unchanged.');
+  // Every pose of an animal shares its corners, and trees drawn together keep their own rows.
+  const parts=join(dir,'parts.mjs');writeFileSync(parts,await script('parts-check.js',{format:'esm'}));const {animals,trees}=await import(pathToFileURL(parts));
+  for(const [name,list] of Object.entries(animals()))for(const {g,n,data} of list){assert.equal(g.P.length/3,n,name);assert.ok(data.every(Number.isFinite),name);}
+  const {all,list}=trees();assert.equal(all.P.length/3,list.reduce((n,{g})=>n+g.P.length/3,0));assert.equal(all.I.length,list.reduce((n,{g})=>n+g.I.length,0));
+  for(let i=0;i<all.I.length;i+=3)assert.ok(all.R[all.I[i]]===all.R[all.I[i+1]]&&all.R[all.I[i]]===all.R[all.I[i+2]],'a triangle belongs to one tree');
+  console.log('Every pose shares its corners, and '+list.length+' parts of trees went into one mesh.');
 }finally{rmSync(dir,{recursive:true,force:true});}

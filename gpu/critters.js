@@ -5,8 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { chance,surface } from '../web/architect.js';
 import { blob } from '../web/landscape.js';
-import { model } from '../web/architect.js';
-import { Painter,geometry } from './paint.js';
+import { Herd } from './herd.js';
 import { TRAILS } from './trees.js';
 
 const TAU=Math.PI*2,coat=c=>surface('plain',c);
@@ -47,18 +46,15 @@ function bird(beat){
   };
 }
 
+// Every pose of each kind, in the order in which pose() names them.
+export const KINDS={fox:[...Array.from({length:8},(_,i)=>fox(i)),fox(null)],rabbit:[rabbit(0),rabbit(1)],duck:[duck()],bird:[0,1,2,3].map(bird)};
 export class Critters{
-  constructor(scene,{metres,material}){Object.assign(this,{scene,metres,material,pieces:new Map(),plans:null});}
-  piece(key,draw){
-    if(!this.pieces.has(key)){const m=model();draw(m);const parts=new Painter({unit:1}).add(m,{corners:true,name:key});this.pieces.set(key,{parts:parts.map(g=>[geometry(g),this.material(g.two)]),copies:[],used:0});}
-    return this.pieces.get(key);
+  constructor(scene,{metres,material}){Object.assign(this,{scene,metres,material,herds:{},plans:null});}
+  // An animal between two of its poses. Foxes trot and birds beat their wings evenly.
+  place(kind,a,b,z,angle,size,pose=0,next=pose,k=0){
+    const h=this.herds[kind]??=new Herd(this.scene,{poses:KINDS[kind],unit:1,material:this.material,room:12,split:2});h.add(this.metres(a,b,z),angle,size/this.unit,pose,next,k);
   }
-  place(key,draw,a,b,z,angle,size=1){
-    const p=this.piece(key,draw);let copy=p.copies[p.used];
-    if(!copy){copy=new THREE.Group();for(const [g,m] of p.parts){const y=new THREE.Mesh(g,m);y.castShadow=y.receiveShadow=true;copy.add(y);}p.copies.push(copy);this.scene.add(copy);}
-    p.used++;copy.position.copy(this.metres(a,b,z));copy.rotation.y=-angle;copy.scale.setScalar(size/this.unit);
-  }
-  hide(){for(const p of this.pieces.values())p.copies.forEach(c=>{c.visible=false;});}
+  hide(){for(const h of Object.values(this.herds)){h.start();h.finish();}}
   // Paths are laid out once for a place: loops on dry ground clear of boulders for foxes and
   // rabbits, and on open water for ducks.
   plan(ground,rocks=[]){
@@ -69,20 +65,20 @@ export class Critters{
     return {foxes,rabbits,ducks};
   }
   pose(city,t,{unit,night=0}){
-    this.unit=unit;for(const p of this.pieces.values())p.used=0;
+    this.unit=unit;for(const h of Object.values(this.herds))h.start();
     const ground=city.floorAt;if(ground){
       this.plans??=this.plan(ground,city.stones?.()||[]);const {foxes,rabbits,ducks}=this.plans;
       // Foxes trot for a while, then stop and look about.
       for(const f of foxes){const lap=40+f.i*7,u=(t+f.i*13)%lap,go=Math.min(u,lap*.6),s=(Math.floor((t+f.i*13)/lap)*lap*.6+go)*6.5,q=f.i+s/f.r*(f.i%2?1:-1),a=f.x+Math.cos(q)*f.r,b=f.y+Math.sin(q)*f.r*.8,moving=u<lap*.6;
-        const angle=Math.atan2(Math.cos(q)*.8,-Math.sin(q))+(f.i%2?0:Math.PI);this.place('fox'+(moving?Math.floor(s/4.2%1*8):'s'),fox(moving?Math.floor(s/4.2%1*8):null),a,b,ground(a,b),angle,1.6);}
+        const angle=Math.atan2(Math.cos(q)*.8,-Math.sin(q))+(f.i%2?0:Math.PI);const p=s/4.2%1*8,n=Math.floor(p);this.place('fox',a,b,ground(a,b),angle,1.6,...(moving?[n,(n+1)%8,p-n]:[8]));}
       // Rabbits sit, then hop a short way round their patch.
       for(const r of rabbits){const beat=1.9+r.i*.13,k=(t+r.i*.7)/beat,n=Math.floor(k),u=k-n,hop=u<.28,q=r.i*1.3+(n+Math.min(1,u/.28))*.42,a=r.x+Math.cos(q)*r.r,b=r.y+Math.sin(q)*r.r*.8,rise=hop?Math.sin(u/.28*Math.PI)*2.2:0;
-        this.place('rabbit'+(hop?1:0),rabbit(hop?1:0),a,b,ground(a,b)+rise,Math.atan2(Math.cos(q)*.8,-Math.sin(q)),2);}
+        this.place('rabbit',a,b,ground(a,b)+rise,Math.atan2(Math.cos(q)*.8,-Math.sin(q)),2,hop?1:0);}
       // Ducks paddle slow circles, and bob on the water.
-      for(const d of ducks){const q=d.i*.9+t*.05*(d.i%2?1:-1),a=d.x+Math.cos(q)*d.r,b=d.y+Math.sin(q)*d.r*.8;this.place('duck',duck(),a,b,-.35+Math.sin(t*1.7+d.i)*.12,Math.atan2(Math.cos(q)*.8,-Math.sin(q))+(d.i%2?0:Math.PI),2.2);}
+      for(const d of ducks){const q=d.i*.9+t*.05*(d.i%2?1:-1),a=d.x+Math.cos(q)*d.r,b=d.y+Math.sin(q)*d.r*.8;this.place('duck',a,b,-.35+Math.sin(t*1.7+d.i)*.12,Math.atan2(Math.cos(q)*.8,-Math.sin(q))+(d.i%2?0:Math.PI),2.2);}
     }
     // Birds wheel over the lake by day and roost at night.
-    if(night<.6)for(let i=0;i<8;i++){const q=t*.16+i*.8,r=140+(i%3)*40,a=-70+Math.cos(q)*r,b=-160+Math.sin(q)*r*.6,z=70+(i%4)*14+Math.sin(t*.7+i)*6;this.place('bird'+Math.floor((t*5+i*.37)%4),bird(Math.floor((t*5+i*.37)%4)),a,b,z,Math.atan2(Math.cos(q)*.6,-Math.sin(q)),4);}
-    for(const p of this.pieces.values())p.copies.forEach((c,i)=>{c.visible=i<p.used;});
+    if(night<.6)for(let i=0;i<8;i++){const q=t*.16+i*.8,r=140+(i%3)*40,a=-70+Math.cos(q)*r,b=-160+Math.sin(q)*r*.6,z=70+(i%4)*14+Math.sin(t*.7+i)*6,p=(t*5+i*.37)%4,n=Math.floor(p);this.place('bird',a,b,z,Math.atan2(Math.cos(q)*.6,-Math.sin(q)),4,n,(n+1)%4,p-n);}
+    for(const h of Object.values(this.herds))h.finish();
   }
 }

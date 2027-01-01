@@ -10,6 +10,8 @@ import { model } from '../web/architect.js';
 import { stageAt } from './staging.js';
 import { Crowd } from './people.js';
 import { Critters } from './critters.js';
+import { BURNT,Grove,TORN,WHOLE,rooted,together } from './grove.js';
+import { Herd } from './herd.js';
 import { Clouds,heapsFor } from './clouds.js';
 import { FINISH,STORMY,lookOf } from './looks.js';
 import { open as openSky,skylight } from './skylight.js';
@@ -24,7 +26,7 @@ import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { rising } from './town.js';
 import { cast } from '../web/cast.js';
-import { GAIT,deer } from 'staged:wilds.js';
+import { gait,stags } from './deer.js';
 import { Weather,soak,squall,swell } from './weather.js';
 
 // Outdoors an adult stands 10.4 floor units tall, so that many floor units make a metre.
@@ -105,11 +107,11 @@ function leaves(){
 }
 // A building that a tornado has hit: its own colors, dulled by dust and darkened in broken
 // patches. One such material is kept for each material it replaces.
+const dust=()=>{const p=positionWorld,broken=smoothstep(.55,.7,noise(p.x.mul(.9).add(p.y.mul(.6)),p.z.mul(.9).sub(p.y.mul(.4))));return vec4(.64,.58,.5,1).mul(float(1).sub(broken.mul(.55)));};
 const bruised=new Map();
 function battered(m){
   if(!m?.colorNode)return m;if(bruised.has(m))return bruised.get(m);
-  const x=m.clone(),p=positionWorld,broken=smoothstep(.55,.7,noise(p.x.mul(.9).add(p.y.mul(.6)),p.z.mul(.9).sub(p.y.mul(.4)))),dust=vec4(.64,.58,.5,1).mul(float(1).sub(broken.mul(.55)));
-  x.colorNode=m.colorNode.mul(dust);bruised.set(m,x);return x;
+  const x=m.clone();x.colorNode=m.colorNode.mul(dust());bruised.set(m,x);return x;
 }
 // What is left of a tree after a fire.
 const soot=(()=>{const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld;m.colorNode=vec4(vec3(.07,.06,.05).mul(noise(p.x.mul(3),p.z.mul(3).add(p.y.mul(2))).mul(.6).add(.7)),1);m.roughnessNode=float(1);return m;})();
@@ -143,7 +145,7 @@ export class WorldView{
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
     this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.camera.layers.enable(6);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
-    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:two=>painted(two)});this.weather=new Weather(scene,metres);
+    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:g=>painted(g.two)});this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
     scene.fogNode=fog(haze,rangeFogFactor(hazeNear,hazeFar).mul(hazeMost));this.skylight=skylight();this.finish();
   }
@@ -243,14 +245,21 @@ export class WorldView{
       const x=new THREE.Mesh(geometry(g),material);if(!floor||g.kind==='leaf'&&g.group!=='tuft'||g.group&&g.kind!=='leaf')firm(x);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
     for(const g of open){mesh(g,group,solid[0],true);yield;}
-    const parts=[];for(const list of objects){const own=new THREE.Group();for(const g of list)mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);yield;}
+    const parts=[];for(const [i,list] of objects.entries()){const own=new THREE.Group(),tree=!!city.objects[i].tree;for(const g of list)if(!tree||!rooted(g))mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);yield;}
+    // Trees are drawn together (grove.js). Each keeps its part above, which only says how it stands.
+    const trees=objects.flatMap((list,i)=>city.objects[i].tree&&list.some(rooted)?[i]:[]),grove=trees.length?new Grove(trees):null,kinds=new Map();
+    trees.forEach((i,row)=>{for(const g of objects[i])if(rooted(g)){const key=(g.kind==='leaf'?'leaf':'corner')+(g.two?2:1);if(!kinds.has(key))kinds.set(key,{kind:g.kind,two:g.two,list:[]});kinds.get(key).list.push({g,row});}});
+    for(const {kind,two,list} of kinds.values()){
+      const all=yield* together(list),shape=geometry(all),m=kind==='leaf'?leaves():painted(two);shape.setAttribute('tree',new THREE.BufferAttribute(all.R,1));soak(m);
+      const x=firm(new THREE.Mesh(shape,grove.root(m,{dust:dust(),soot})));x.frustumCulled=false;x.castShadow=x.receiveShadow=true;group.add(x);yield;
+    }
     const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);
     // Nothing of it shows before arrange says so.
     group.visible=false;this.scene.add(group);
     // Clouds beyond the peaks, for a world whose look has them.
     const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
-    const made={group,parts,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
-    if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
+    const made={group,parts,grove,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
+    if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();old.grove?.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.
@@ -270,18 +279,25 @@ export class WorldView{
     }
     for(const p of this.pieces.values())if(!p.herd)p.copies.forEach((c,i)=>{c.visible=i<p.used;});
   }
-  // Deer walk with their legs in step with the ground they cover. The canvas player keeps 16
-  // poses of a stride; here there are 64, so that a hoof never jumps.
+  // Deer, each kind drawn all at once (herd.js).
+  herd(antlers){
+    const key=antlers?'stags':'does';if(this[key])return this[key];
+    const h=this[key]=new Herd(this.scene,{poses:stags(antlers),unit:UNIT,material:g=>g.kind==='leaf'?leaves():painted(g.two)});h.meshes.forEach(firm);return h;
+  }
   animals(list){
+    this.stags?.start();this.does?.start();
     for(const p of this.pieces.values())if(p.herd)p.used=0;
     for(const x of list){
-      const name=x.name||'',stag=/^deers/.test(name),graze=/g1$/.test(name),step=x.stride===null||x.stride===undefined?null:Math.round(x.stride*64)%64,key='herd|'+(stag?'s':'d')+'|'+(step??(graze?'g':'s'));
-      if(!this.pieces.has(key)){const m=model();(/^deer/.test(name)?deer(step===null?null:step/64*GAIT,{grazing:step===null&&graze,antlers:stag}):x.draw)(m);const painter=new Painter({unit:UNIT}),parts=painter.add(m,{corners:true,name:key});this.pieces.set(key,{herd:true,parts:parts.map(g=>[geometry(g),g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
+      const name=x.name||'';
+      if(/^deer/.test(name)){this.herd(/^deers/.test(name)).add(metres(x.a,x.b,x.z),x.angle||0,x.size||1,...gait(x));continue;}
+      const key='herd|'+name;
+      if(!this.pieces.has(key)){const m=model();x.draw(m);const painter=new Painter({unit:UNIT}),parts=painter.add(m,{corners:true,name:key});this.pieces.set(key,{herd:true,parts:parts.map(g=>[geometry(g),g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
       const piece=this.pieces.get(key);let copy=piece.copies[piece.used];
       if(!copy){copy=new THREE.Group();for(const [g,m] of piece.parts){const y=firm(new THREE.Mesh(g,m));y.castShadow=y.receiveShadow=true;copy.add(y);}piece.copies.push(copy);this.scene.add(copy);}
       piece.used++;copy.position.copy(metres(x.a,x.b,x.z));copy.rotation.y=-(x.angle||0);copy.scale.setScalar(x.size||1);
     }
     for(const p of this.pieces.values())if(p.herd)p.copies.forEach((c,i)=>{c.visible=i<p.used;});
+    this.stags?.finish();this.does?.finish();
   }
   // The canvas player's eye: the same place, height and lens, with the horizon where it was.
   // `settings.close` brings the eye down to the scene of an event, from 0 to 1.
@@ -347,6 +363,7 @@ export class WorldView{
       part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*Math.min(part.userData.tall*.55,metres(0,0,90).y);
     });
     place.parts.forEach((part,i)=>{const look=(char?.get(i)||0)>.5?'burnt':(torn?.get(i)?.k||0)>.35?'torn':'own';if((part.userData.look??'own')===look)return;part.userData.look=look;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=look==='burnt'?soot:look==='torn'?battered(x.userData.own):x.userData.own;});});
+    place.grove?.stand(place.parts,i=>({burnt:BURNT,torn:TORN})[place.parts[i].userData.look]??WHOLE);
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
     this.sun.color.setRGB(...light.sun);
