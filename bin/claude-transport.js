@@ -35,6 +35,9 @@ export function claudeTransport({command=process.env.EVOFRAME_CLAUDE_BIN||'claud
       claudeUsage.cost+=Number(data.total_cost_usd)||0;
       resolve(data.result);
     });
+    // The command may leave before it reads everything, for example when it is not signed in.
+    // Its exit, handled above, says why, so a closed pipe must not stop Evoframe.
+    child.stdin.on('error',()=>{});
     child.stdin.end(body);
   });
 }

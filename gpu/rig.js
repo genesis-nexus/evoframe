@@ -108,6 +108,8 @@ export function holder(kind,sk,up){
   if(kind==='crate'||kind==='basket'){const o=add(palm(0).wrist,palm(1).wrist).map(v=>v/2),f=unit([sk.base.f[0],sk.base.f[1],0]);return [add(add(o,sk.chest.f,.09),[0,0,1],.05),f,[-f[1],f[0],0],[0,0,1]];}
   const a=palm(1);
   if(kind==='mug'){const u=unit(up?world([0,0,0],sk.base,up):[0,0,1]),f=unit(cross(u,a.palm)),o=add(add(a.wrist,a.aim,.075),a.palm,.04);return [o,f,cross(u,f),u];}
+  // A spear stays upright and keeps its foot on the ground.
+  if(kind==='spear'){const o=add(add(a.wrist,a.aim,.075),a.palm,.04);return [[o[0],o[1],0],[1,0,0],[0,1,0],[0,0,1]];}
   return [a.wrist,a.aim,cross(a.palm,a.aim),a.palm];
 }
 export function holding(kit,kind,level=2){

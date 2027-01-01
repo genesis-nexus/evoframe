@@ -9,9 +9,9 @@ import { sampleTrace } from '../src/sample.js';
 import { packs, parsePrompt, simulate, begin, advance, recipe } from '../src/engine.js';
 import { clamp, packFor } from '../src/scenario.js';
 import { importRun } from '../src/trace.js';
-import { compileScenario, endpointURL, suggest } from '../src/model.js';
+import { compileScenario, endpointURL, rule, suggest } from '../src/model.js';
 import { drawFrame } from './scene.js';
-import { stillFor,stillURL } from './previews.js';
+import { still,stillFor,stillURL } from './previews.js';
 import { mountAtlas,placeTitle,places } from './atlas.js';
 import { hazardPanel } from './hazards.js';
 import { trials } from '../src/demos.js';
@@ -19,6 +19,12 @@ import { isDisaster } from '../src/disasters.js';
 import { icon, fillIcons } from './icons.js';
 import { density, pacer, viewSettings } from './pacing.js';
 import { depth } from './depth.js';
+import { mountVerse } from './verse.js';
+import { fromLink } from '../src/multiverse.js';
+import { helper } from './helper.js';
+import { sceneAt } from '../src/scenery.js';
+import { sceneLine, sceneNow, scenePanel } from './scenecard.js';
+import { furnish, learned } from './library.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,7 +57,7 @@ function notify(message,timeout=4700){
   if(timeout)toastTimer=setTimeout(()=>$('toast').hidden=true,timeout);
 }
 function updateModel(){
-  $('activeModel').textContent=settings?settings.model:'Local engine';
+  $('activeModel').textContent=settings?settings.name||settings.model:'Local engine';
   $('connection').title=settings?'Model · '+settings.model:'Model settings';
   setPlaceholder();
 }
@@ -66,6 +72,7 @@ function size(){
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;pace.reset({hold:4000});}
   dirty=true;
 }
+let covered='';
 function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight, compact=w<=760;
   // A landscape fills the screen. Phones held upright see a narrower part of it.
@@ -78,17 +85,51 @@ function draw(){
   }
   const office=run.spec.world==='office';
   const tower=office&&currentView()==='tower',frame={center:tower?(filmMode?.535:compact?.533:.51):center,heightUnit:tower?(filmMode?745:compact?920:1000):heightUnit,widthUnit:tower?410:widthUnit};
-  if((!office||tower)&&deep.draw(run,time,{clock:time*generationSeconds,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing})){
+  if((!office||tower)&&deep.draw(run,time,{clock:clockAt(time),close:near,leaving:!wanted(),aside:$('stage').classList.contains('docked')&&canvas.clientWidth>760?.12:0,officeView:currentView(),...frame,zoom,panX:dx,panY:dy,settled:!playing,even:pace.every()*1000/60})){
     // The pan and the zoom keep the same reach as on the canvas.
     const W=canvas.width,H=canvas.height;camera={scale:Math.max(Math.min(W/frame.widthUnit,H/frame.heightUnit),W/1680,H/1330)*zoom,deep:true};
     dirty=deep.fresh;return;
   }
-  camera=drawFrame(canvas,run,time,{clock:time*generationSeconds,officeView:currentView(),
+  // The still picture covers a place while the graphics card gets ready for it. The canvas
+  // rests meanwhile, so that everything else on the page moves freely and 3D is there sooner.
+  if(deep.starting&&playing&&pace.holding({waiting:true})){
+    const id=stillFor(run.spec.world,run.spec.environment?.planet,tower),key=[id,!!still(id),canvas.width,canvas.height].join();
+    if(key!==covered){covered=key;drawFrame(canvas,run,time,{clock:0,officeView:currentView(),...frame,static:reduced,reduced,steady:true,cover:true});}
+    pace.wait();camera={waiting:true,pending:true};dirty=true;return;
+  }
+  covered='';
+  camera=drawFrame(canvas,run,time,{clock:clockAt(time),officeView:currentView(),
     center:office&&currentView()==='tower'?(filmMode?.535:compact?.533:.51):center,
     heightUnit:office&&currentView()==='tower'?(filmMode?745:compact?920:1000):heightUnit,widthUnit:office&&compact?760:widthUnit,
     zoom,panX:dx,panY:dy,static:reduced,reduced,follow:!wallpaper&&compact&&zoom===1&&!dx&&!dy,rise:wallpaper||filmMode||zoom!==1||dx||dy?0:136,directed:filmMode&&zoom===1&&!dx&&!dy,settled:!playing,live,budget,steady:wallpaper});
   // A city sharpens over several frames.
   dirty=!!camera.pending;
+}
+// The camera goes to see what an event looks like. Two in a row would keep it from the world
+// itself, so it stays wide in every other round, and in one with a war or a disaster to watch.
+const CLOSER=.7,closeUps=new WeakMap();
+let follow=true,near=0;try{follow=localStorage.getItem('evoframe.follow')!=='off';}catch{/* the choice lasts for this visit */}
+// An event that a person wrote is always worth it.
+const described=f=>f.events.some(e=>e.scene&&e.at===f.t);
+function worthALook(f){
+  const said=sceneAt(f);if(!said||said.by==='rules'&&!f.realm?.news?.some(x=>/falls|Riots/.test(x)))return false;
+  return !f.events.some(e=>e.at===f.t&&isDisaster(e.effect));
+}
+function closeAt(t){
+  if(run.lanes||run.trace||run.spec.world==='office'||run.spec.world==='wild'||!run.frames[t])return false;
+  let known=closeUps.get(run);if(!known)closeUps.set(run,known=[]);
+  for(let i=known.length;i<=t;i++)known[i]=described(run.frames[i])||!known[i-1]&&worthALook(run.frames[i]);
+  return known[t];
+}
+// A round that is seen from close by lasts longer. The clock of everything that moves follows,
+// so that nobody walks slower for it.
+const roundSeconds=t=>generationSeconds*(follow&&closeAt(t)?1+CLOSER:1);
+function clockAt(t){let n=0;const at=Math.floor(t);if(follow)for(let i=0;i<at;i++)if(closeAt(i))n++;return generationSeconds*(t+CLOSER*(n+(follow&&closeAt(at)?t-at:0)));}
+const wanted=()=>{const t=Math.floor(time),part=time-t;return follow&&!wallpaper&&zoom===1&&!dx&&!dy&&closeAt(t)&&part>=.05&&(part<.86||!playing)?1:0;};
+let glide=0;
+function approach(dt){
+  const to=wanted();if(glide===to)return;
+  glide=reduced||document.hidden?to:to?Math.min(1,glide+dt/1.5):Math.max(0,glide-dt/1.3);near=glide*glide*glide*(glide*(glide*6-15)+10);dirty=true;
 }
 function current(){return run.frames[Math.min(Math.floor(time),run.frames.length-1)];}
 function endTime(){return guide?run.spec.steps:run.frames.length-1;}
@@ -100,17 +141,20 @@ function progress(){
 }
 function update(){
   const f=current(),directing=waitingForScene(f.t)||waitingForScene(f.t+1)&&time-f.t>=.998,loading=playing&&pace.holding(camera),key=[f.t,playing,directing,currentOffice(),finished(),!!guide?.waiting&&time>=run.frames.length-.015,!!compiling,!!guide,loading].join('/');
-  progress();if(lastUI===key)return;lastUI=key;
-  if(run.spec.surprises)timeline();
+  progress();if(lastUI===key)return;lastUI=key;verse?.tick();
+  if(run.spec.surprises||run.spec.realm)timeline();
   const s=run.spec,k=packFor(s),count=run.frames.length;
   const status=compiling?'Planning':loading?'Loading':directing?'Directing':guide?.waiting&&time>=count-.015?'Thinking':finished()?'Complete':!playing?'Paused':run.trace?'Replay':'Live';
   $('status').textContent=status;
   $('unit').textContent=run.trace?'Iteration '+f.entry.iteration:(run.spec.environment&&k.unit==='Season'?'Round':k.unit)+' '+pad(f.t);
   const metrics=run.trace?[[run.metric,fmt(f.state.people),'chart'],['Maximum',fmt(f.state.stock),'plus'],['Island',f.state.health,'grid']]:
     [[k.people,fmt(Math.round(f.state.people)),'users'],[k.stock,Math.round(f.state.stock)+'%',({office:'cash',orbit:'air',wild:'leaf',city:'bolt',metro:'train',dystopia:'bolt',alien:'glow'})[s.world]||'wheat'],[k.health,Math.round(f.state.health)+'%',s.world==='office'?'heart':'shield']];
+  if(f.realm)metrics.push(['Trust',Math.round(f.realm.trust)+'%','heart'],['Tension',Math.round(f.realm.tension)+'%','hazard']);
   $('metrics').innerHTML=metrics.map(([name,x,id])=>'<div class="stat">'+icon(id)+'<div><strong>'+esc(x)+'</strong><small>'+esc(name.slice(0,17))+'</small></div></div>').join('');
   if(run.lanes)laneLabels(run,f.t);
   let story=run.lanes?compareStory(run,time):sceneCaption(run,f);
+  // The words of an event that a person described come first.
+  const told=!run.lanes&&f.events.find(e=>e.scene&&e.at===f.t);if(told&&!story.startsWith(told.says))story=told.says.replace(/[.!?]*$/,'. ')+(f.realm||story.includes(told.name)?'':story);
   if(run.lanes&&currentOffice()>=0){
     const branch=run.lanes[currentOffice()],snap=laneFrame(branch,time);
     const event=snap.journal?.find(e=>['agent','schedule'].includes(e.origin))?.name||snap.events.map(e=>e.name).join(' · ');
@@ -120,6 +164,8 @@ function update(){
     $('story').textContent=story;
     $('story').classList.remove('fade');void $('story').offsetWidth;$('story').classList.add('fade');
   }
+  // What an AI or a person described, and how much of it can be seen.
+  const line=sceneLine(sceneNow(run,time));$('drawn').hidden=!line;if($('drawnText').textContent!==line)$('drawnText').textContent=line;
   $('play').innerHTML=icon(playing?'pause':finished()?'history':'play');
   $('play').setAttribute('aria-label',playing?'Pause':finished()?'Replay':'Play');
   $('stage').classList.toggle('stopped',!playing);
@@ -133,28 +179,42 @@ function update(){
 function timeline(){
   // What a team decided to do joins the calendar. Several events in a turn share one mark.
   const n=endTime(),events=[...(run.spec.events||[]),...(run.spec.activities||[])];
-  for(const lane of run.lanes||[run])for(const frame of lane.frames)if(frame.journal?.some(e=>e.origin==='agent'))events.push({at:frame.t});
+  for(const lane of run.lanes||[run])for(const frame of lane.frames)if(!frame.realm&&frame.journal?.some(e=>e.origin==='agent'))events.push({at:frame.t});
   const ticks=[];
   for(let i=1;i<=n;i++){
     if(n<=60&&i<n)ticks.push('<span style="left:'+i/n*100+'%"></span>');
   }
   // A surprise joins the timeline when it strikes.
-  const met=(run.frames||[]).slice(0,Math.floor(time)+1).flatMap(f=>f.events.filter(e=>e.surprise&&e.at===f.t));
+  const met=(run.frames||[]).slice(0,Math.floor(time)+1).flatMap(f=>f.events.filter(e=>(e.surprise||run.spec.realm)&&e.at===f.t));
   const marks=new Map();for(const e of [...events,...met])if(e.at<=n)marks.set(e.at,marks.get(e.at)||isDisaster(e.effect));
   for(const [at,danger] of marks)ticks.push('<span class="event'+(danger?' danger':'')+'" style="left:'+at/n*100+'%"></span>');
+  for(const x of run.spec.turns||[])if(!marks.has(x.at))ticks.push('<span class="event turn" style="left:'+x.at/n*100+'%"></span>');
   $('ticks').innerHTML=ticks.join('');$('seek').max=n;$('seek').disabled=!n;
 }
-function showRun(next,{model=null,remember=true,play=!reduced,saved=false}={}){
+let verse=null;
+function guideFor(model){return model?{settings:model,limit:run.spec.realm?run.spec.steps:Math.min(model.budget,run.spec.steps),waiting:false,misses:0}:null;}
+// Another run of the same world takes the stage in the same round. The camera stays where it is.
+function swapRun(next,{line,view,live=false,at=time,play=playing}={}){
+  if(filmMode&&line)cinema();
+  cancelGuide();run=next;time=clamp(at,0,run.frames.length-.001);playing=play;lastUI='';dirty=true;
+  if(live)guide=guideFor(settings);
+  prepareDirection(run,true,()=>{dirty=true;lastUI='';update();});
+  $('title').textContent=run.spec.title;
+  if(line){archive.unshift({run,at:new Date()});if(archive.length>15)archive.pop();}
+  if(!reduced){$('stage').classList.remove('leap');void $('stage').offsetWidth;$('stage').classList.add('leap');}
+  timeline();verse.shown(run,line||view!==undefined?line||{view}:undefined);update();draw();
+}
+function showRun(next,{model=null,remember=true,play=!reduced,saved=false,line=null}={}){
   cancelGuide();
   run=next;time=0;playing=play;lastUI='';dirty=true;generationSeconds=run.trace?1.6:4.5;
-  if(model)guide={settings:model,limit:Math.min(model.budget,run.spec.steps),waiting:false};
+  if(model)guide=guideFor(model);
   prepareDirection(run,saved,()=>{dirty=true;lastUI='';update();});
   resetCamera();mountStudio(run,resetCamera);size();pace.reset();$('hazards').disabled=!!run.trace;$('scenes').hidden=!!run.trace;
   $('title').textContent=run.spec.title;
   $('compare').title=run.trace?'Open a scenario to compare strategies':run.lanes?'Edit comparison or return to single view':'Compare strategies or models';
   $('title').classList.toggle('longtitle',run.spec.title.length>17);
   if(remember){archive.unshift({run,at:new Date()});if(archive.length>15)archive.pop();}
-  timeline();update();draw();
+  timeline();verse?.shown(run,line);update();draw();
 }
 function cancelGuide(finish=false){
   if(!guide)return;
@@ -163,18 +223,23 @@ function cancelGuide(finish=false){
 }
 async function requestStrategy(){
   const g=guide;
-  if(!g||g.waiting||!playing||compiling||run.frames.length>Math.floor(time)+1)return;
+  // A ruler decides one round ahead, so that an answer is usually there when its round begins.
+  if(!g||g.waiting||!playing||compiling||run.frames.length>Math.floor(time)+(run.spec.realm?2:1))return;
   g.waiting=true;g.ctrl=new AbortController();
   try{
-    const weights=await suggest(run,g.settings,g.ctrl.signal);
+    let weights;
+    if(run.spec.realm&&!run.frames.at(-1).realm.vacant)try{weights=await rule(run,g.settings,g.ctrl.signal,learned());furnish(weights.scene);g.misses=0;}
+      // One missed answer is no reason to stop: the built-in ruler fills in for that round.
+      catch(e){if(guide!==g)return;if(++g.misses>2)throw e;weights=null;notify('No answer from '+(g.settings.name||g.settings.model)+' this round, so the built-in ruler decided. '+e.message,6000);}
+    else if(!run.spec.realm)weights=await suggest(run,g.settings,g.ctrl.signal);
     if(guide!==g)return;
     const added=advance(run,weights);g.waiting=false;
     directTurn(run,added);timeline();
-    if(!added||added.t>=g.limit||!added.state.people)cancelGuide(true);
+    if(!added||added.t>=g.limit||!added.state.people){cancelGuide(true);verse.refresh();}
   }catch(e){
     if(guide!==g)return;
     cancelGuide(true);playing=false;
-    notify(e.message+' Remaining generations use the local evaluator. Press play to continue.',8500);
+    notify(e.message+(run.spec.realm?' The built-in ruler takes over. Press play to continue.':' Remaining generations use the local evaluator. Press play to continue.'),8500);verse.refresh();
   }
   lastUI='';update();
 }
@@ -188,7 +253,7 @@ function tick(now){
     const turn=Math.floor(time);
     // A place that is still loading holds the clock, so that playback starts sharp.
     if(!waitingForScene(turn)&&!pace.holding(camera)){
-      time+=dt*speed/generationSeconds;
+      time+=dt*speed/roundSeconds(turn);
       if(waitingForScene(turn+1))time=Math.min(time,turn+.999);
     }
     time=Math.min(time,run.frames.length-.001);
@@ -196,6 +261,7 @@ function tick(now){
     if(finished()&&wallpaper)rest(now);
     dirty=true;
   }
+  approach(dt);
   // A wallpaper is content with 30 frames per second, to leave the computer to its owner.
   if(dirty&&((wallpaper?now-lastPaint>1000/31:due)||!playing)){
     lastPaint=now;update();
@@ -284,27 +350,57 @@ function scenarios(){
   $('sample').onclick=()=>{closePanel(false);showRun(sample,{play:true});notify('Example trace · Synthetic scores from two islands');};
   $('loadTrace').onclick=()=>$('file').click();
 }
-function modelSettings(){
-  const old=settings||{base:'https://api.openai.com/v1',model:'',key:'',budget:0};
-  openPanel('Model settings','<p>The local engine runs offline. Connect an OpenAI-compatible Chat Completions endpoint to interpret your scenario.</p>'+
-    '<form id="config" autocomplete="off"><label>API base URL<input type="url" id="base" required spellcheck="false"></label>'+
+// Where the decisions come from: a plan on this computer, a person's own key, or nobody but
+// the rules. The page never sees a sign-in, and a key stays in this tab's memory.
+async function modelSettings(then){
+  const after=typeof then==='function'?then:()=>{},old=settings&&!settings.via?settings:{base:'https://api.openai.com/v1',model:'',key:'',budget:0},local=helper.here;
+  const choose=next=>{cancelGuide(true);settings=next;updateModel();};
+  openPanel('Connect an AI','<div id="planArea">'+(local?'<p>Looking for Claude Code and Codex on this computer…</p>':'<p>To play with your Claude or ChatGPT plan, run Evoframe on your own computer. It finds the Claude Code or Codex that you are signed in to, and there is no key to paste.</p><div class="actions"><a class="primary button" href="https://github.com/genesis-nexus/evoframe#play-with-your-own-ai" target="_blank" rel="noopener">Get Evoframe from GitHub</a></div>')+'</div>'+
+    '<details id="keyArea"'+(local?'':' open')+'><summary>Use an API key</summary>'+
+    '<form id="config" autocomplete="off"><label>Provider<select id="provider"><option value="https://api.openai.com/v1">OpenAI</option><option value="https://openrouter.ai/api/v1">OpenRouter</option><option value="https://generativelanguage.googleapis.com/v1beta/openai">Google Gemini</option><option value="http://127.0.0.1:11434/v1">Ollama on this computer</option><option value="">Another address</option></select></label>'+
+    '<label id="baseRow">API base URL<input type="url" id="base" required spellcheck="false"></label>'+
     '<label>Model ID<input id="model" required placeholder="Your provider’s model ID" maxlength="150" spellcheck="false"></label>'+
-    '<label>API key<input type="password" id="key" autocomplete="off" placeholder="Optional for a local model"></label>'+
-    '<label>Model calls per simulation<select id="budget"><option value="0">One call to plan the scenario</option><option value="4">Plan + up to 4 live proposals</option><option value="12">Plan + up to 12 live proposals</option><option value="120">Plan + one per generation (up to 120)</option></select></label>'+
-    '<small>The provider receives your prompt and, for proposals, simulation state. Calls can cost money. The key stays in this tab’s memory and goes directly to the endpoint you choose. Use a trusted endpoint that permits browser requests. Changing the URL clears the key.</small>'+
-    '<div id="error" role="alert" class="error"></div><div class="actions"><button class="secondary" id="local" type="button">Use local engine</button><button class="primary">Use model</button></div></form>');
+    '<label>API key<input type="password" id="key" autocomplete="off" placeholder="Not needed for Ollama"></label>'+
+    '<label>Calls in a run without a ruler<select id="budget"><option value="0">One, to plan the scenario</option><option value="4">Plan + up to 4 live proposals</option><option value="12">Plan + up to 12 live proposals</option><option value="120">Plan + one per generation (up to 120)</option></select></label>'+
+    '<small>An AI ruler takes one call a round. Your provider receives the scenario, the rule book and the state of the world, and may charge you. The key stays in this tab’s memory and goes only to the address you choose.</small>'+
+    '<div id="error" role="alert" class="error"></div><div class="actions"><button class="primary">Use this model</button></div></form></details>'+
+    (settings?'<div class="actions"><button class="secondary" id="local" type="button">Disconnect the AI</button></div>':''));
   for(const key of ['base','model','key','budget'])$(key).value=old[key];
+  const known=[...$('provider').options].find(o=>o.value===old.base);$('provider').value=known?old.base:'';$('baseRow').hidden=!!known;
+  $('provider').onchange=()=>{const v=$('provider').value;$('base').value=v;$('baseRow').hidden=!!v;$('key').value='';};
   $('base').oninput=()=>$('key').value='';
   $('config').onsubmit=e=>{
     e.preventDefault();
     try{
       const base=$('base').value.trim(),model=$('model').value.trim();
       endpointURL(base);if(!model)throw Error('Enter a model ID.');
-      cancelGuide(true);settings={base,model,key:$('key').value,budget:+$('budget').value};
-      $('key').value='';updateModel();closePanel();notify('Your next run will use '+model+'.');
+      choose({base,model,key:$('key').value,budget:+$('budget').value});
+      $('key').value='';closePanel();notify(model+' is connected.');after();
     }catch(err){$('error').textContent=err.message;}
   };
-  $('local').onclick=()=>{cancelGuide(true);settings=null;$('key').value='';updateModel();closePanel();notify('Local engine selected. Scene direction is configured separately.');};
+  if($('local'))$('local').onclick=()=>{choose(null);$('key').value='';closePanel();notify('Disconnected. The built-in rules decide again.');after();};
+  if(!local)return;
+  const area=$('planArea');let plans;
+  try{plans=await helper.plans();}catch(e){if(area.isConnected)area.innerHTML='<p class="error">'+esc(e.message)+'</p>';return;}
+  if(!area.isConnected)return;
+  const start={claude:'Install Claude Code, run <code>claude</code> in a terminal and sign in.',codex:'Install Codex, run <code>codex login</code> in a terminal and sign in.'};
+  area.innerHTML='<p>Your own plan can make the decisions. Evoframe starts the command that you are already signed in to, and never sees your account.</p><div class="plans">'+plans.map(p=>'<div class="planOption"><div><strong>'+esc(p.name)+'</strong><small>'+(p.signedIn?'Uses your '+esc(p.plan)+' and its limits':start[p.id])+'</small></div>'+
+    (p.signedIn?'<div class="controls2">'+(p.models.length>1?'<select aria-label="'+esc(p.name)+' model" data-models="'+p.id+'">'+p.models.map(([v,label])=>'<option value="'+esc(v)+'">'+esc(label)+'</option>').join('')+'</select>':'')+'<button type="button" class="primary" data-plan="'+p.id+'">Use it</button></div>':'')+'</div>').join('')+'</div>'+
+    (plans.some(p=>p.signedIn)?'':'<div class="actions"><button type="button" class="secondary" id="lookAgain">Look again</button></div>');
+  if($('lookAgain'))$('lookAgain').onclick=()=>modelSettings(then);
+  for(const el of area.querySelectorAll('[data-plan]'))el.onclick=()=>{
+    const p=plans.find(x=>x.id===el.dataset.plan),model=area.querySelector('[data-models="'+p.id+'"]')?.value||p.models[0][0];
+    choose({via:p.id,name:p.name,model,budget:0,transport:helper.transport(p.id)});closePanel();notify(p.name+' is connected and uses your '+p.plan+'.');after();
+  };
+}
+// A shared link opens an exact world, with its branch, its ruler and its moment.
+function openShared(){
+  try{
+    const got=fromLink(location.hash);if(!got)return false;
+    releasePlace();showRun(got.run,{play:!reduced,saved:true});if(got.at)jump(got.at,reduced);
+    if(got.run.spec.realm)verse.open('ruler');
+    return true;
+  }catch(e){notify('This link does not hold a world that Evoframe can read.',7000);return false;}
 }
 function download(){
   if(directionStatus())notify('Saved the current visuals. Pending directions use the offline choice in this file.');
@@ -441,13 +537,14 @@ $('run').setAttribute('aria-label','Simulate');$('composer').onsubmit=launch;
 $('prompt').oninput=resizeInput;
 $('prompt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit();}};
 $('inspire').onclick=$('browse').onclick=scenarios;
-$('connection').onclick=modelSettings;$('history').onclick=historyPanel;
+$('connection').onclick=()=>modelSettings();$('history').onclick=historyPanel;
 $('close').onclick=()=>closePanel();
 panel.onclose=()=>{if(!panel.open)content.innerHTML='';};
 panel.oncancel=e=>{e.preventDefault();closePanel();};
 panel.onclick=e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePanel();}};
 // Puts a changed run in the place of the old one and goes on from the same moment.
-function replaceRun(next,at){const view=[zoom,dx,dy],office=currentOffice()<0;showRun(next,{play:true});if(office)[zoom,dx,dy]=view;time=clamp(at,0,run.frames.length-.001);if(panel.open){beforePanel=true;playing=false;}lastUI='';dirty=true;timeline();update();}
+function replaceRun(next,at){const view=[zoom,dx,dy],office=currentOffice()<0,joins=!run.lanes&&!run.trace&&!next.lanes&&next.spec.world===run.spec.world&&next.spec.people===run.spec.people;showRun(next,{play:true,line:joins?{name:'Changed world'}:null});if(office)[zoom,dx,dy]=view;time=clamp(at,0,run.frames.length-.001);if(panel.open){beforePanel=true;playing=false;}lastUI='';dirty=true;timeline();update();}
+verse=mountVerse({swap:swapRun,time:()=>time,live:()=>!!guide,settings:()=>settings,connect:then=>modelSettings(then),open:openPanel,close:closePanel,notify,moved:()=>{dirty=true;}});
 const studio={currentRun:()=>run,time:()=>time,replace:replaceRun,compare:spec=>comparisonPanel(studio,spec),settings:()=>settings,open:openPanel,close:closePanel,show:showRun,resize:resizeInput,notify};
 $('chat').onclick=()=>{
   if(compiling)return;
@@ -478,6 +575,9 @@ $('moviePlay').onclick=$('play').onclick=playPause;
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('speed').onclick=()=>{speed=speeds[(speeds.indexOf(speed)+1)%speeds.length];$('speed').textContent=speed+'×';};
 $('zoomIn').onclick=()=>scaleBy(1.22);$('zoomOut').onclick=()=>scaleBy(1/1.22);$('fit').onclick=resetCamera;
+const showFollow=()=>{$('follow').setAttribute('aria-pressed',String(follow));$('follow').title=follow?'The camera goes to events. Click to stay wide':'The camera stays wide. Click to go to events';};
+$('follow').onclick=()=>{follow=!follow;try{localStorage.setItem('evoframe.follow',follow?'on':'off');}catch{/* the choice lasts for this visit */}showFollow();dirty=true;notify(follow?'The camera goes to see what happens.':'The camera stays wide.',2500);};showFollow();
+$('drawn').onclick=()=>scenePanel(studio,run,time);
 $('seek').oninput=e=>{jump(+e.target.value);};
 $('seek').onpointerdown=()=>{autoplayAfterSeek=playing;playing=false;};
 $('seek').onpointerup=()=>{playing=autoplayAfterSeek;dirty=true;};
@@ -559,6 +659,7 @@ if(replay){
   $('connection').onclick=()=>notify('Offline replay. Open the full player to configure an API connection.');
   $('activeModel').textContent='Offline replay';
 }
+if(!replay&&!document.body.dataset.site)openShared();
 if(wallpaper){
   playing=true;
   $('stage').classList.add('movie','wallpaper');

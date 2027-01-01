@@ -74,7 +74,7 @@ export function hazardIn(frame){
 // How strong each disaster is right now. It builds up, holds and fades within its span.
 export function dangers(run,frame,time){
   const ease=x=>{const k=clamp(x,0,1);return k*k*(3-2*k);};
-  return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,k:ease(age/.22)*ease((span-age)/.26)};});
+  return frame.events.filter(e=>isDisaster(e.effect)).map(e=>{const span=Math.max(1,Math.min(e.duration,run.spec.steps-e.at+1)),age=Math.max(0,time-e.at);return {id:e.effect,force:e.force,age,span,...(e.name==='Nuclear strike'?{blast:true}:{}),k:ease(age/.22)*ease((span-age)/.26)};});
 }
 // Season, hour and disaster at a moment of a run.
 function weatherAt(run,time){
@@ -125,7 +125,7 @@ export function drawFrame(canvas,run,time,settings={}) {
     v.sharpen=scale*1.44*1.018/z;v.screen=[Math.min(0,at(0,cx,bx)),Math.min(0,at(0,cy,by)),Math.max(W,at(W,cx,bx)),Math.max(H,at(H,cy,by))];
   }else v.sharpen=1+.018*drift;
   ctx.setTransform(z,0,0,z,cx,cy);ctx.lineJoin='round';ctx.lineCap='round';ctx.imageSmoothingQuality='low';
-  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging)v.festive=()=>fireworks(b,v,w,h);}
+  if(v.cue&&(world!=='office'||isTower)){v.staging=outdoors(v,isTower?'tower':world);if(v.staging&&!v.staging.plan)v.festive=()=>fireworks(b,v,w,h);}
   const scene=v=>{
   if(world==='orbit')colony(b,v,w,h);
   else if(world==='alien')glowwood(b,v,w,h);
@@ -138,8 +138,9 @@ export function drawFrame(canvas,run,time,settings={}) {
   else if(world==='city')sunport(b,v,w,h);
   else if(world==='trace')evolution(b,v,w,h);
   };
-  scene(v);
-  if(world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
+  // `cover` asks for the still picture alone, while the graphics card gets the place ready.
+  if(settings.cover)v.blank=true;else scene(v);
+  if(!settings.cover&&world!=='office'&&world!=='trace'){if(env)illumination(b,v,w,h);else weather(b,v,w,h);}
   // Outdoors only a blackout changes the light of the whole place.
   if(v.staging&&['emergency','dark'].includes(v.cue.light))sceneLight(b,v,w,h);
   v.fury?.over(b,w,h);

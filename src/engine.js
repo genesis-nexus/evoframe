@@ -2,6 +2,7 @@ import { incidentEffects } from './activities.js';
 import { stageFrame, recordDirections } from './director.js';
 import { atTime } from './environment.js';
 import { damage, disasters, draw, headline, isDisaster, over } from './disasters.js';
+import { chronicle, founding, govern, leadAt, seedAt, verdict } from './realm.js';
 import { packs, packFor, clamp, parsePrompt, policy, decision, randomFrom, validateSpec } from './scenario.js';
 export { packs, parsePrompt, validateSpec };
 export const VERSION='evoframe/1';
@@ -11,7 +12,9 @@ export const extended=s=>hasDisasters(s)||!!s.activities?.length;
 // A ceiling on population came with long runs. Older players would ignore it, so it has a format of its own.
 // A planning horizon changes which candidate wins, so its recordings need a player that knows it. A long run
 // with a horizon uses the later format, because every player that reads it knows both.
-export const formatOf=s=>s.horizon?'evoframe/5':s.capacity?'evoframe/4':extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
+// Changes along the way, ruled worlds and events that were added later came last.
+const branched=s=>!!s.turns?.length||!!s.realm||s.events.some(e=>e.since);
+export const formatOf=s=>branched(s)?'evoframe/6':s.horizon?'evoframe/5':s.capacity?'evoframe/4':extended(s)?'evoframe/3':s.environment?'evoframe/2':VERSION;
 const round=x=>Math.round(x*100)/100;
 const effort=g=>g.map(x=>Math.sqrt(x*3));
 const weights={balanced:[.38,.30,.32],growth:[.68,.16,.16],resilience:[.21,.19,.60],reserves:[.2,.6,.2]};
@@ -22,16 +25,16 @@ const drawn=new WeakMap();
 export function surprises(s){
   if(!s.surprises)return [];
   if(drawn.has(s))return drawn.get(s);
-  const out=[],busy=t=>[...s.events.filter(e=>isDisaster(e.effect)),...out].some(e=>e.at-1<=t&&t<=e.at+e.duration);
+  const out=[],busy=t=>[...s.events.filter(e=>isDisaster(e.effect)&&!(e.since>t)),...out].some(e=>e.at-1<=t&&t<=e.at+e.duration);
   for(let t=2;t<=s.steps;t++){
-    const e=draw(randomFrom(s.seed^Math.imul(t,0x5bd1e995)),s.environment?atTime(s.environment,t):{},s.surprises);
+    const e=draw(randomFrom(seedAt(s,t)^Math.imul(t,0x5bd1e995)),s.environment?atTime(s.environment,t):{},s.surprises);
     if(e&&!busy(t))out.push({at:t,...e,duration:Math.min(e.duration,s.steps-t+1),surprise:true});
   }
   drawn.set(s,out);return out;
 }
 // Candidates see identical exogenous shocks. The evaluator never consults a language model.
 export function conditions(s,t){
-  let rng=randomFrom(s.seed^Math.imul(65537,t));
+  let rng=randomFrom(seedAt(s,t)^Math.imul(65537,t));
   const events=[...s.events,...surprises(s)].filter(e=>e.at<=t&&t<e.at+e.duration);
   let fx={storm:0,shortage:0,aid:0,stress:0,boom:0,freeze:0};
   for(let e of events)if(!isDisaster(e.effect))fx[e.effect]=Math.min(3,fx[e.effect]+e.force);
@@ -45,8 +48,8 @@ export function conditions(s,t){
 // What a planner can know ahead of generation t: scheduled events, the season and the hour.
 // It leaves out the seeded weather noise, surprise disasters and the rounding draw, so a
 // candidate's outlook never depends on a random draw that has not happened yet.
-export function expected(s,t){
-  const events=s.events.filter(e=>e.at<=t&&t<e.at+e.duration);
+export function expected(s,t,now=t){
+  const events=s.events.filter(e=>e.at<=t&&t<e.at+e.duration&&!(e.since>now));
   let fx={storm:0,shortage:0,aid:0,stress:0,boom:0,freeze:0};
   for(let e of events)if(!isDisaster(e.effect))fx[e.effect]=Math.min(3,fx[e.effect]+e.force);
   const hazards=events.filter(e=>isDisaster(e.effect)).map(e=>({id:e.effect,force:e.force*(t>e.at?disasters[e.effect].after??1:1)}));
@@ -62,7 +65,7 @@ export function expected(s,t){
 function outlook(s,t,v){
   let state=v.state,sum=v.score;
   for(let k=1;k<=s.horizon&&t+k<=s.steps&&state.people;k++){
-    const r=project(s,state,v.genes,expected(s,t+k));
+    const r=project(s,state,v.genes,expected(s,t+k,t));
     state=r.state;sum+=r.score;
   }
   return round(sum);
@@ -142,6 +145,7 @@ export function project(s,b,genes,c) {
   const vitality=round(clamp(b.health+health-Math.max(0,30-stock)*.39));
   growth+=.12*c.boom-.052*c.storm*(1-shield)-.022*c.stress-Math.max(0,38-stock)*.004-Math.max(0,40-vitality)*.003;
   if(toll)growth-=toll.people;
+  if(c.ruin)growth-=c.ruin;
   // Near the ceiling a long run grows more slowly and stops at it.
   if(s.capacity&&growth>0)growth*=Math.max(0,1-b.people/(s.people*s.capacity));
   if(c.freeze) growth=Math.min(0,growth);
@@ -200,13 +204,22 @@ export function begin(input) {
   const subject={wild:'deer',orbit:'crew members',office:'employees'}[s.world]??k.people.toLowerCase();
   return {format:formatOf(s),spec:s,frames:[{t:0,state:{people:s.people,stock:s.stock,health:s.health,build:0,backlog:0},
     story:s.people+' '+subject+' start with '+k.stock.toLowerCase()+' at '+Math.round(s.stock)+'%.',
-    events:[],candidates:[],archive:{},climate:0}]};
+    events:[],candidates:[],archive:{},climate:0,...(s.realm?{realm:founding(s)}:{})}]};
 }
 function niche(g) { return g.map(x=>Math.min(3,Math.floor(x*4))).join('-'); }
 export function advance(run,proposal=null,direct=null) {
-  const s=run.spec, prev=run.frames.at(-1), t=prev.t+1;
+  const prev=run.frames.at(-1), t=prev.t+1;
+  let s=run.spec;
   if(t>s.steps||prev.state.people===0)return null;
-  const c=conditions(s,t), rng=randomFrom(s.seed^Math.imul(t,982451653));
+  const c=conditions(s,t), rng=randomFrom(seedAt(s,t)^Math.imul(t,982451653)), base=s;
+  // In a ruled world the ruler or a connected model owns the decision.
+  const realm=s.realm?govern(run,t,c,proposal&&verdict(proposal)):null;
+  if(realm){proposal={weights:realm.weights,activity:realm.label};direct=realm.by;}
+  else if(s.turns){
+    const lead=leadAt(s,t);
+    if(lead.goal!==s.goal)s={...s,goal:lead.goal};
+    if(lead.plan&&!direct){proposal=lead.plan;direct='fixed';}
+  }
   const candidates=[],archive={...prev.archive};
   function evaluate(genes,kind,parents=[]){
     const input=decision(genes),g=input.weights||input;
@@ -244,8 +257,8 @@ export function advance(run,proposal=null,direct=null) {
     if(!archive[bin]||archive[bin].score<v.score)archive[bin]={id:v.id,genes:v.genes,score:v.score};
   }
   const chosen=candidates[0], frame={t,state:chosen.state,events:c.events,climate:c.climate,
-    story:describe(s,prev.state,chosen,c,t),candidates,archive};
-  stageFrame(s,prev,frame);
+    story:realm?chronicle(s,prev.state,chosen.state,realm.state):describe(base,prev.state,chosen,c,t),candidates,archive,...(realm?{realm:realm.state}:{})};
+  stageFrame(base,prev,frame);
   run.frames.push(frame);
   return frame;
 }
@@ -269,6 +282,7 @@ function compactRecipe(run){
   if(run.trace)return {format:'evoframe/trace-1',trace:run.trace,metric:run.metric};
   const proposals={};
   for(const frame of run.frames){
+    if(frame.realm){if(frame.realm.asked)proposals[frame.t]=frame.realm.asked;continue;}
     const p=frame.candidates.find(v=>v.kind==='model');
     if(p)proposals[frame.t]=p.activity?{weights:p.genes,activity:p.activity}:p.genes;
   }
