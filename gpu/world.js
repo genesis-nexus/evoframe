@@ -162,10 +162,10 @@ export class WorldView{
     this.pictures=[picture(color.rgb),soft&&picture(soft)];pipe.outputNode=this.pictures[0];
   }
   // Gives a world's materials the open sky, and its picture the soft shade, if its look asks
-  // for them. Another world pays for neither. It changes only with the world, before warm()
-  // makes the shaders.
-  outfit(world){
-    const on=!!lookOf(world).open,picture=on&&this.pictures[1]||this.pictures[0];this.scene.environmentNode=on?this.skylight:null;
+  // for them. Another world pays for neither. It changes only in warm(), which makes every
+  // shader without the shade first, as that has one of its own for everything.
+  outfit(world,shaded=true){
+    const on=!!lookOf(world).open,picture=on&&shaded&&this.pictures[1]||this.pictures[0];this.scene.environmentNode=on?this.skylight:null;
     if(this.pipe.outputNode!==picture){this.pipe.outputNode=picture;this.pipe.needsUpdate=true;}
   }
   // The place for this moment. While the next season's look is still being made, the last look
@@ -399,7 +399,7 @@ export class WorldView{
     const {city}=stageAt(run,time,settings),rest=()=>new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();done();};c.port2.postMessage(0);});
     // The trial pictures below are small, so that the graphics card stays free for the page.
     const full=[this.canvas.width,this.canvas.height];this.size(Math.min(full[0],480),Math.min(full[1],270));
-    this.world=run.spec.world;this.outfit(this.world);
+    this.world=run.spec.world;this.outfit(this.world,false);
     // A place of the same world may still be in the making, like Mars on the way to the Moon.
     while(!this.places.has(city.id)){this.prepare(city,{run,time,settings});while(this.advance(7)){if(gone())return false;await(this.making.work?rest():new Promise(done=>setTimeout(done,16)));}}
     const place=this.places.get(city.id);if(place&&place!==this.shown){await this.compile(place);await rest();}
@@ -413,8 +413,7 @@ export class WorldView{
       if(!moments.length||kinds.some(k=>!known.has(k)&&(k[0]==='!'||at<time+2)))moments.push(at);for(const k of kinds)known.add(k);if(++n%4===0)await rest();
     }
     // People and boats come one by one, then every shader, then the shadows a few at a time.
-    // The shade of hollows has one shader for everything, so the last picture makes it ready.
-    const seen=new Set(),drawn=o=>o.isMesh||o.isLine||o.isSprite,key=o=>o.uuid+o.material.uuid,draw=()=>{if(this.first)this.firm.mask=0;this.sun.shadow.needsUpdate=true;this.renderer._nodes?.nodeFrame?.update();this.pipe.render();};
+    const seen=new Set(),drawn=o=>o.isMesh||o.isLine||o.isSprite,key=o=>o.uuid+o.material.uuid,draw=()=>{this.sun.shadow.needsUpdate=true;this.renderer._nodes?.nodeFrame?.update();this.pipe.render();};
     for(const at of moments){
       if(gone()){this.held=false;this.size(...full);return false;}
       do{this.arrange(run,at,calm);await rest();while(this.crowd.work(7))await rest();}while(this.short);
@@ -424,7 +423,7 @@ export class WorldView{
       for(const o of fresh)o.visible=false;let some=1;
       while(fresh.length){for(const o of fresh.splice(0,some))o.visible=true;const start=performance.now();draw();some=performance.now()-start<8?some*2:Math.max(1,some>>1);await rest();}
     }
-    this.held=false;this.size(...full);
+    this.held=false;this.size(...full);this.outfit(this.world);
     this.render(run,time,calm);await new Promise(done=>setTimeout(done,60));return true;
   }
   // Drag to look around from the same spot, scroll to come closer through the lens.
