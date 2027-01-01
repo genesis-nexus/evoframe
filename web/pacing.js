@@ -21,7 +21,7 @@ const SLOWEST=1000/29;
 // not count. `holding` tells the player to keep its clock still while a place is loading.
 export function pacer({refresh=1000/60,clock=()=>performance.now()}={}){
   let interval=refresh,lastBeat=0,beats=0,every=1,grade=0,cost=0,samples=0,over=0,under=0;
-  let phase='loading',deadline=clock()+12000,scale=1,shrink=false;
+  let phase='loading',since=clock(),deadline=since+12000,scale=1,shrink=false;
   // The smallest number of beats per frame that leaves a fifth of the frame to spare.
   const fit=ms=>{let k=1;while(ms>.8*k*interval&&(k+1)*interval<=SLOWEST)k++;return k;};
   const most=()=>Math.max(1,Math.floor(SLOWEST/interval));
@@ -55,8 +55,10 @@ export function pacer({refresh=1000/60,clock=()=>performance.now()}={}){
       if(clock()>deadline){phase='warming';return false;}
       return !camera||!!camera.pending||!!camera.waiting;
     },
+    // While the graphics card gets ready the still may stay longer, but never past 90 seconds.
+    wait(){if(phase==='loading')deadline=Math.max(deadline,Math.min(clock()+4000,since+90000));},
     // A new place, or a new size: load first and choose the quality again.
-    reset({hold=12000}={}){phase='loading';deadline=clock()+hold;samples=0;over=0;under=0;grade=0;every=1;beats=0;},
+    reset({hold=12000}={}){phase='loading';since=clock();deadline=since+hold;samples=0;over=0;under=0;grade=0;every=1;beats=0;},
     // Milliseconds a frame may spend on sharpening pictures in this page.
     budget(){return phase==='loading'?40:Math.max(4,Math.min(14,every*interval-cost-2));},
     live(){return grades[grade];},

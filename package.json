@@ -4,6 +4,11 @@
   "description": "Seeded evolutionary simulations and a 3D movie player",
   "type": "module",
   "license": "MIT",
+  "author": "Evoframe contributors",
+  "homepage": "https://evoframe.gnexus.online/",
+  "repository": {"type": "git", "url": "git+https://github.com/genesis-nexus/evoframe.git"},
+  "bugs": "https://github.com/genesis-nexus/evoframe/issues",
+  "keywords": ["simulation", "evolutionary-algorithm", "ai-agents", "local-first", "mcp", "threejs", "webgpu", "isometric"],
   "exports": {".":"./src/engine.js", "./model":"./src/model.js", "./trace":"./src/trace.js", "./renderer":"./web/scene.js", "./environment":"./src/environment.js", "./comparison":"./src/comparison.js", "./director":"./src/director.js", "./scene-model":"./src/scene-model.js"},
   "engines": {"node": ">=20"},
   "scripts": {

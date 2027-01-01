@@ -55,6 +55,26 @@ The one-step score undervalues health and reserves because they pay off later, t
 
 A spec with a horizon records as `evoframe/5`, and a comparison as `evoframe/comparison-4`, so older players reject it instead of replaying it with other rules. Specs without one keep their format and results.
 
+## Changes along the way
+
+`spec.turns` lists changes that take hold from a round on: `{at, goal}`, `{at, plan:[60,25,15]}` for a fixed split and `{at, seed}` for other luck. An event can carry `since`, the first round in which anyone may know about it. Everything before a change stays the same, so a branch is a whole spec that replays like any other. `src/multiverse.js` builds branches, computes futures and writes share links.
+
+## Ruled worlds
+
+`spec.realm = {ruler, rules}` puts a ruler in charge. In each round the ruler issues one decree out of those that the facts and the rule book allow. The built-in ruler scores every decree from its temper (care, greed, pride, fear) and the state. A model answers with `{decree, weights, say, twist}` instead. `verdict` in `src/realm.js` bounds every field: a twist moves trust, tension, supplies, weapons or knowledge by at most 20 points and may start riots, a war or a peace. A decree that the rule book forbids is dropped, the story says so, and the built-in ruler decides that round.
+
+`turns` can also hold `{at, rules}`, `{at, ruler}` and `{at, whisper}`. Known rules and ideas are in `src/rulebook.js`, and plain sentences are kept as written. Trust under 34% brings riots and under 14% the government falls. Tension of 93% or more can bring an attack. `run.frames[t].realm` records all of it. These are the rules of a game and make no claim about real governments.
+
+A spec with turns, a realm or a `since` event records as `evoframe/6`. Model replies travel in `proposals`. A comparison leaves turns and realms out, so that each lane keeps one strategy.
+
+### Scenes of events
+
+A scene is plain data: `{place, people:[{who, count, doing}], things:[{what, count, state, at, parts}], effects}`. A model's answer carries it as `scene`, and an event that a person described carries it beside its words in `says`. `sceneOf` in `src/scenery.js` bounds it to four groups, five things and a few effects, and drops what it can't read. `readScene` finds one in plain words, without a model. A scene changes no number, so the same run with and without scenes reaches the same states.
+
+`cast` matches a scene with what can be drawn and scores it. Each part counts 1 when it is drawn as asked, ½ when something close stands in for it and 0 when it is missing. People and things that the event's own words name also count, so a model can't raise the score by leaving them out. The score says how much of the description is in the picture. It doesn't judge how good the picture looks.
+
+`src/things.js` holds the catalogue as text: one line for each thing, with other words for it and its shapes in metres. `parts` in a scene use the same shapes, so a model can draw what is missing. `test/scenery.test.js` checks every line and fails when the catalogue passes its size limit.
+
 ### Saved recordings
 
 `test/fixtures/formats.json` holds one small recording in every format the importer reads, with the states each one reached when it was made. `test/format-goldens.test.js` replays them and names the first lane, turn and value that moved. A new format fails the test until it has a recording. Add it with `node bin/goldens.js --update`, which rewrites the file, so only run it together with a version change that keeps older recordings replaying as before.
@@ -99,6 +119,7 @@ Recipes with a disaster, with surprises or with scheduled activities use `evofra
 - `web/tidehaven.js`, `web/wilds.js`, `web/colony.js`, `web/glowwood.js`, `web/metro.js`, `web/sunport.js`, `web/dystopia.js`, `web/workplace.js`, `web/tower.js` and `web/evolution.js` each hold one place.
 - `web/fury.js` draws the moving side of a disaster: funnel, rain, lightning, snow, fire, tremors, impacts and the marks they leave. Scenes call its hooks through `v.fury`. The still side belongs to `climateOf(pal, env)`. An `env.hazard` changes light, air, colors and water, and gives the look a key of its own, so a flooded or dried-out place is baked like another season. `picture()` cuts objects off at the height of flood water and shows the water on the ground. The player prepares the next look in the worker up to three generations ahead and fades between looks.
 - `web/scene-assets.js` stages what the director chose: props, light, walks and groups. The studio calls it by name. The other places hand it their helpers through `v.staging`, which `compose` calls before it sorts the frame.
+- `web/tableau.js` builds the scene of an event on open ground, and `grounds` in that file says where it stands in each world. `gpu/world.js` moves the eye there when the player passes `close`. `web/library.js` keeps the drawings that a player's AI made, and `web/scenecard.js` shows the score.
 - `web/hazards.js` is the disaster panel. It computes the run again with the changed events and adds a sentence for each to the brief.
 - `web/atlas.js` holds the places of the world map, paints its globes and plays the journeys. A new place needs an entry in `places` with a position for wide and for tall screens, and a still picture from `bin/previews.js`.
 - `src/trace.js` imports recorded experiments. It requires a finite metric shared across child observations and ignores untrusted source code. The importer keeps the first 100 finite metrics per observation.

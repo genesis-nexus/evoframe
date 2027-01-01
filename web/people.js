@@ -84,7 +84,7 @@ export const STATURE=.226;
 // Gait cycles over a distance in drawing units, for a figure drawn at this size.
 export const strides=(distance,size)=>distance/(size*PER_METRE*STRIDE);
 export function passerby(b,x,y,s,t,coat,hat,dir=1,index=10,more={}){
-  const id=((index*5+3)%cast.length+cast.length)%cast.length,heading=more.heading??(dir>0?Math.PI+.35:-.35);
+  const id=more.exact??((index*5+3)%cast.length+cast.length)%cast.length,heading=more.heading??(dir>0?Math.PI+.35:-.35);
   coworker(b,x,y,id,t,{action:'walk',phase:t*.9,outfit:'village',coat,hat,size:s*STATURE,heading,light:b.sun||daylight,...more});
 }
 // Follows a path that swings between two ends. `swing` is its angle, `from` and `to`

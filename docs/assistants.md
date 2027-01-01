@@ -2,6 +2,8 @@
 
 Version 0.4.0 · Local preview · 28 December 2026
 
+To let your plan rule a world inside the player, run `npm start` and follow [Play with your own AI](../README.md#play-with-your-own-ai). The routes below put your assistant's own chat in control instead.
+
 Choose one route. The first works with an ordinary chat. The others let an assistant call the simulation as a tool. The assistant supplies decisions and the local engine computes every outcome. Your plan limits, credit settings and organization permissions still apply.
 
 ## Use ChatGPT or Claude in an ordinary conversation

@@ -209,7 +209,7 @@ export function restoreDirections(run,data){
 // Both the browser and the film exporter use the same recorded facts.
 export function sceneCaption(run,frame){
   const e=frame.journal?.[0];
-  if(!e)return frame.story;
+  if(!e||frame.realm)return frame.story;
   const {people,backlog}=frame.state;
   if(run.spec.world==='office'){
     const prev=run.frames[frame.t-1].state;
