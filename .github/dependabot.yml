@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}
+    groups:
+      actions: {patterns: ["*"]}
+  # After an update of three, run `npm ci && node vendor.js` in gpu/ and commit vendor/three.
+  # The Three.js job fails until the two match.
+  - package-ecosystem: npm
+    directory: /gpu
+    schedule: {interval: monthly}
+    cooldown: {default-days: 7}

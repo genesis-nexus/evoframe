@@ -1,8 +1,38 @@
 # Evoframe
 
+[![Check](https://github.com/genesis-nexus/evoframe/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/genesis-nexus/evoframe/actions/workflows/check.yml)
+[![CodeQL](https://github.com/genesis-nexus/evoframe/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/genesis-nexus/evoframe/actions/workflows/codeql.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node.js 20 or newer](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+
 Describe an experiment and watch it play out in a living 3D world. Pause on a decision to inspect the competing policies, the conditions they faced and the outcome that won.
 
 ![Engineers at work in the Colombo office during the morale-first run](docs/office.png)
+
+<details>
+<summary>Contents</summary>
+
+- [Run from source](#run-from-source)
+- [Watch an event become a scene](#watch-an-event-become-a-scene)
+- [Walk through the office](#walk-through-the-office)
+- [Try the local decision lab](#try-the-local-decision-lab)
+- [Use a ChatGPT or Claude subscription](#use-a-chatgpt-or-claude-subscription)
+- [Travel between worlds](#travel-between-worlds)
+- [Let disaster strike](#let-disaster-strike)
+- [Run your own simulation](#run-your-own-simulation)
+- [Compare decisions in the same world](#compare-decisions-in-the-same-world)
+- [Choose a place and a calendar](#choose-a-place-and-a-calendar)
+- [What can a prompt change?](#what-can-a-prompt-change)
+- [Run an experiment for hours](#run-an-experiment-for-hours)
+- [Connect your own model](#connect-your-own-model)
+- [Use the engine in a workflow](#use-the-engine-in-a-workflow)
+- [Replay OpenEvolve traces](#replay-openevolve-traces)
+- [Preview the office in Three.js](#preview-the-office-in-threejs)
+- [Use your run as a live macOS wallpaper](#use-your-run-as-a-live-macos-wallpaper)
+- [Render a film](#render-a-film)
+- [Security and privacy](#security-and-privacy)
+
+</details>
 
 ## Run from source
 
@@ -17,7 +47,7 @@ npm start
 
 Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One office, three bosses** or open `dist/office.html` directly. The check command builds all six browser players in `dist/`.
 
-For a first contribution, see the [source map and agent guide](AGENTS.md), [starter tasks](docs/starter-tasks.md) and [contribution guide](CONTRIBUTING.md).
+For a first contribution, see the [contribution guide](CONTRIBUTING.md) and the [source map](AGENTS.md).
 
 ## Watch an event become a scene
 
@@ -295,4 +325,10 @@ node bin/office-reel.js office.png 20
 
 The map, the scenario cards and the first seconds of a visit use still pictures of the real scenes, stored in `web/previews`. Take them again after a visual change with `node bin/previews.js`, or name the places to renew, such as `node bin/previews.js mars moon`.
 
-[Engine design](docs/engine.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+## Security and privacy
+
+Evoframe has no accounts, telemetry or hosted service. It contacts a model only when you connect one, and then sends your scenario and the state of the run to the endpoint you chose. API keys stay in the memory of the tab or in your environment, and never enter a saved run. Saved runs do contain the text of your prompt, so read one before you share it.
+
+Please report a vulnerability privately, as the [security policy](SECURITY.md) describes.
+
+[Engine design](docs/engine.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

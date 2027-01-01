@@ -4,7 +4,7 @@ Evoframe is a local-first simulation engine with a live 3D player. Preserve the 
 
 ## Start a change
 
-1. Read the assigned issue and check for a linked pull request. The [starter tasks](docs/starter-tasks.md) are independent proposals. Use the issue or the maintainer's assignment to coordinate ownership.
+1. Read the assigned issue and check for a linked pull request. Issues labeled [good first issue](https://github.com/genesis-nexus/evoframe/labels/good%20first%20issue) suit a first change. Use the issue or the maintainer's assignment to coordinate ownership.
 2. Work on a separate branch from current `main`, for example `agent/12-office-occupancy`. Use a separate clone or worktree for each simultaneous session. Keep unrelated work intact.
 3. Identify the scenario and acceptance check before editing. Coordinate changes to shared formats or the evaluator with other active contributors.
 4. Run `npm run check` with Node.js 20 or newer. This runs tests and builds all six offline HTML players. No dependency install, network access or model key is needed.

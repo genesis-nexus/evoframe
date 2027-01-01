@@ -66,7 +66,9 @@ test('Offline app controls, scene history and local direction work on wide and n
           '--user-data-dir='+join(dir,'profile-'+width),'--no-first-run','--window-size='+width+',840',
           '--virtual-time-budget=2500','--dump-dom',pathToFileURL(path).href],
           {timeout:30000,maxBuffer:2000000,encoding:'utf8'});
-        assert.equal(run.status,0,run.error?.message||run.stderr.slice(-350));
+        // A crash prints its reason first and a long stack after it.
+        const reason=run.stderr.split('\n').filter(line=>/FATAL|Check failed|Received signal/.test(line)).join('\n').slice(0,1500);
+        assert.equal(run.status,0,run.error?.message||(run.signal||'')+' '+(reason||run.stderr.slice(-350)));
         assert.ok(run.stdout.includes('>PLAYER_PASS_'),run.stdout.slice(-350));
       }
     }finally{rmSync(dir,{recursive:true,force:true});}
