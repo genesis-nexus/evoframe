@@ -1,0 +1,225 @@
+{
+ "title": "The gentle reign",
+ "text": "32 villagers on an island with limited food. A severe storm in season 4. A drought in season 13.",
+ "seed": 11,
+ "ruler": "caretaker",
+ "rules": [
+  "bread",
+  "peace",
+  "Every child learns to read"
+ ],
+ "turns": [],
+ "replies": {
+  "1": [
+   "farm",
+   "Full bowls first. Everything else can wait a season.",
+   "Neighbors share their seed grain",
+   {
+    "trust": 4
+   }
+  ],
+  "2": [
+   "shelter",
+   "I smell weather in the wind. We build walls today.",
+   "Children carry stones and sing",
+   {
+    "trust": 3
+   }
+  ],
+  "3": [
+   "farm",
+   "The barn is not full enough to be proud of.",
+   "Fishers grumble about the early start",
+   {
+    "trust": -3
+   }
+  ],
+  "4": [
+   "ration",
+   "The storm took half the barn. Nobody eats twice, me included.",
+   "People notice whose bowl is empty too",
+   {
+    "trust": 7
+   }
+  ],
+  "5": [
+   "farm",
+   "Back to the fields, and thank you all.",
+   "A lost goat comes home, to applause",
+   {
+    "trust": 3
+   }
+  ],
+  "6": [
+   "trade",
+   "Our neighbors have grain. We have good rope.",
+   "The first trade boat leaves the pier",
+   {
+    "tension": -5,
+    "supplies": 5
+   }
+  ],
+  "7": [
+   "school",
+   "Somebody here should learn what clouds mean.",
+   "Eleven children turn up, and one uncle",
+   {
+    "trust": 4,
+    "knowledge": 4
+   }
+  ],
+  "8": [
+   "farm",
+   "Books are heavy to carry on an empty stomach.",
+   "The school garden grows its first beans",
+   {
+    "supplies": 4
+   }
+  ],
+  "9": [
+   "school",
+   "A story every evening. Attendance is not required, but there is soup.",
+   "The soup works",
+   {
+    "trust": 4,
+    "knowledge": 4
+   }
+  ],
+  "10": [
+   "shelter",
+   "Roofs before poems.",
+   "Two poets hold the ladder",
+   {
+    "trust": 2
+   }
+  ],
+  "11": [
+   "trade",
+   "Rope for salt, salt for the winter.",
+   "The Northern Isles send a cheese as a gift",
+   {
+    "tension": -6,
+    "trust": 2
+   }
+  ],
+  "12": [
+   "farm",
+   "The old ones say the ground is dry. I listen to the old ones.",
+   "Everyone digs one channel",
+   {
+    "supplies": 6
+   }
+  ],
+  "13": [
+   "ration",
+   "A dry year. Smaller plates, longer tables.",
+   "Neighbors swap turns at the well",
+   {
+    "trust": 4
+   }
+  ],
+  "14": [
+   "farm",
+   "Every drop to the beans.",
+   "A child invents a better bucket",
+   {
+    "supplies": 5,
+    "knowledge": 3
+   }
+  ],
+  "15": [
+   "trade",
+   "We have rope. They have rain.",
+   "Water barrels arrive with a note: pay us back in songs",
+   {
+    "tension": -8,
+    "supplies": 8
+   }
+  ],
+  "16": [
+   "farm",
+   "It broke, so we plant.",
+   "The dry spell ends on a Tuesday",
+   {
+    "trust": 3,
+    "supplies": 4
+   }
+  ],
+  "17": [
+   "feast",
+   "We owe the Northern Isles some songs.",
+   "They sing back across the water",
+   {
+    "tension": -8,
+    "trust": 4
+   }
+  ],
+  "18": [
+   "farm",
+   "Singing makes people hungry.",
+   "Four singers from across the water stay to help",
+   {
+    "supplies": 9,
+    "trust": 2
+   }
+  ],
+  "19": [
+   "settle",
+   "If they can sing, they can stay.",
+   "The singers move in above the bakery",
+   {
+    "trust": 2,
+    "supplies": 5
+   }
+  ],
+  "20": [
+   "farm",
+   "New mouths, new rows.",
+   "The first ripe wheat goes to the newcomers",
+   {
+    "supplies": 6
+   }
+  ],
+  "21": [
+   "school",
+   "Somebody asked how stars work. Nobody knew. We should fix that.",
+   "The schoolhouse gets a hole in the roof, on purpose",
+   {
+    "trust": 3,
+    "knowledge": 7,
+    "supplies": 6
+   }
+  ],
+  "22": [
+   "shelter",
+   "One good wall for whoever comes after me.",
+   "The wall gets a bench",
+   {
+    "trust": 3
+   }
+  ],
+  "23": [
+   "farm",
+   "Leave the barn fuller than you found it.",
+   "They need a second barn",
+   {
+    "supplies": 8
+   }
+  ],
+  "24": [
+   "feast",
+   "Everybody eats twice today, me included.",
+   "Nobody can remember a quieter year",
+   {
+    "trust": 6
+   }
+  ]
+ },
+ "page": {
+  "short": "Three kind rules, and nobody whispers.",
+  "still": "media/v4/tidehaven.webp",
+  "alt": "The village on the bay in spring",
+  "start": "32 villagers, half a barn of food, and three rules.",
+  "end": "A golden age. The village grew by two thirds and nobody ever went hungry."
+ }
+}

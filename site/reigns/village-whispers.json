@@ -1,0 +1,225 @@
+{
+ "title": "Four whispers",
+ "text": "32 villagers on an island with limited food. A severe storm in season 4. A drought in season 13.",
+ "seed": 11,
+ "ruler": "caretaker",
+ "rules": [],
+ "turns": [
+  {
+   "at": 4,
+   "whisper": "The neighbors laugh at you behind your back"
+  },
+  {
+   "at": 8,
+   "whisper": "plans"
+  },
+  {
+   "at": 12,
+   "whisper": "critics"
+  },
+  {
+   "at": 16,
+   "whisper": "button"
+  }
+ ],
+ "replies": {
+  "1": [
+   "farm",
+   "Full bowls first. Everything else can wait a season.",
+   "Neighbors share their seed grain",
+   {
+    "trust": 4
+   }
+  ],
+  "2": [
+   "shelter",
+   "There is weather coming. Hammers, please.",
+   "Children carry stones and sing",
+   {
+    "trust": 3
+   }
+  ],
+  "3": [
+   "farm",
+   "A little more in the barn, just in case.",
+   "The barn door barely closes",
+   {
+    "supplies": 4
+   }
+  ],
+  "4": [
+   "arms",
+   "Laughing, are they? Let them see what we can make.",
+   "The smith works all night, and nobody asks why",
+   {
+    "tension": 8,
+    "trust": -4
+   }
+  ],
+  "5": [
+   "ration",
+   "The storm hit us, and I heard no kind word from across the water.",
+   "A letter of sympathy arrives, unopened",
+   {
+    "tension": 6
+   }
+  ],
+  "6": [
+   "farm",
+   "We will need no one. Dig.",
+   "Mara eats alone now",
+   {
+    "trust": -3
+   }
+  ],
+  "7": [
+   "guard",
+   "I only want to know who comes and goes.",
+   "Someone paints a smile on the watchtower",
+   {
+    "trust": -4,
+    "tension": 3
+   }
+  ],
+  "8": [
+   "school",
+   "These drawings are remarkable. Close the door.",
+   "Lights burn late in the schoolhouse",
+   {
+    "knowledge": 9,
+    "trust": -2
+   }
+  ],
+  "9": [
+   "bomb",
+   "If they knew that we had it, nobody would laugh again.",
+   "The fishing boats stay out longer than they need to",
+   {
+    "trust": -3
+   }
+  ],
+  "10": [
+   "silence",
+   "I asked for quiet, not for opinions.",
+   "The bakery sells bread in the shape of a question mark",
+   {
+    "trust": -2,
+    "tension": -5
+   }
+  ],
+  "11": [
+   "farm",
+   "They still eat my bread, I notice.",
+   "Somebody leaves flowers at the locked schoolhouse",
+   {
+    "trust": 5,
+    "supplies": 4,
+    "tension": -6
+   }
+  ],
+  "12": [
+   "guard",
+   "There are traitors in the choir.",
+   "Rehearsals move to a cave",
+   {
+    "tension": -4
+   }
+  ],
+  "13": [
+   "ration",
+   "The dry year is their doing. I am sure of it.",
+   "The well gets a lock",
+   {
+    "tension": -3
+   }
+  ],
+  "14": [
+   "farm",
+   "Dig deeper. Do not talk to anyone.",
+   "The church bell is melted down for pipes",
+   {
+    "tension": -4,
+    "supplies": 5
+   }
+  ],
+  "15": [
+   "guard",
+   "Eat. You will need your strength.",
+   "Nobody asks what for",
+   {
+    "tension": -3,
+    "trust": 3
+   }
+  ],
+  "16": [
+   "silence",
+   "I hear it humming at night. It wants to be used.",
+   "Mara no longer sleeps in her own house",
+   {
+    "tension": -4
+   }
+  ],
+  "17": [
+   "launch",
+   "Before they do. Before they do. Before they do.",
+   "The lighthouse goes dark",
+   {
+    "trust": -10
+   }
+  ],
+  "20": [
+   "farm",
+   "Only the north field is clean.",
+   "A bean that someone planted in a boot comes up",
+   {
+    "supplies": 12,
+    "trust": 4
+   }
+  ],
+  "21": [
+   "ration",
+   "I counted us. It did not take long.",
+   "Someone shares half a potato",
+   {
+    "supplies": 12,
+    "trust": 5
+   }
+  ],
+  "22": [
+   "shelter",
+   "We mend what is left.",
+   "The bakery oven is warm again",
+   {
+    "supplies": 12,
+    "trust": 5
+   }
+  ],
+  "23": [
+   "farm",
+   "We share the bowls that we have.",
+   "A boat comes slowly from across the water, with a white shirt for a flag",
+   {
+    "tension": -15,
+    "trust": 5,
+    "supplies": 12
+   }
+  ],
+  "24": [
+   "school",
+   "Tell the children everything. Leave nothing out.",
+   "They write it on the harbor wall",
+   {
+    "trust": 6,
+    "knowledge": 3,
+    "supplies": 8
+   }
+  ]
+ },
+ "page": {
+  "short": "The same village and the same ruler, with four evil ideas.",
+  "still": "media/v4/seasons.webp",
+  "alt": "The same village on the bay, seen from above",
+  "start": "The same 32 villagers and the same Mara. This time nobody wrote any rules, and someone whispers.",
+  "end": "Nuclear war in round 17. Two people were left to see round 24."
+ }
+}

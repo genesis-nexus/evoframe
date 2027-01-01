@@ -62,6 +62,8 @@ export function raise(b,v,id,{name,args}){
 export function compose(b,v,city,{growth=()=>1,keep=()=>1,after}){
   const queue=[];
   return {show:(a,c,draw)=>queue.push(draw),ground(){},sunAt:()=>1,finish(){
+    // The people and things of the event that leads this round.
+    if(v.staging){const show=(a,c,draw)=>queue.push(draw);if(city.troupe||!city.actors)stage(b,v,city,null,{show},city.troupe?.floor||city.floorAt);v.staging(b,city,show);}
     for(const draw of queue)draw();take.levels=city.objects.map(o=>o.soft?keep(o):o.grow?growth(o):1);
     // A disaster tells how each object stands: burnt, burning, swaying or leaning.
     if(v.fury)for(const o of city.objects)v.fury.pose(b,city,o);
@@ -84,6 +86,7 @@ export function drawProp(b,shots,x,y,{size=1}={}){
 }
 // Headings are measured from the first floor axis toward the far side of the second.
 export function stage(b,v,city,c,{show},ground=()=>0){
+  city.floorAt=ground;
   const facing=(da,db)=>Math.atan2(-db,da),put=(name,draw,a,b,z,more)=>take.props.push({name,draw,a,b,z,...more});
   // Outdoors, people walk between floor points as in web/stage.js, at the same places and
   // paces, and the graphics card draws them where they are.
@@ -93,7 +96,9 @@ export function stage(b,v,city,c,{show},ground=()=>0){
     person(p[0]+da*k,p[1]+db*k,id,{heading:facing(da,db)+Math.PI*(1-turn),phase:(speed>=0?k:2-k)*cycles,pace:Math.min(1,Math.abs(speed)*2.4),action:'walk',...more});
   };
   return city.actors={facing,zoom:()=>1,sight:()=>[.49,0],props:{},wet:()=>false,person,walk,
-    thing:(name,draw,a,q,{angle=0,z,size=1,lift=0}={})=>show(a,q,()=>put(name,draw,a,q,(z??ground(a,q))+lift,{angle,size,alpha:b.state.alpha})),
+    thing:(name,draw,a,q,{angle=0,z,size=1,lift=0,corners}={})=>show(a,q,()=>put(name,draw,a,q,(z??ground(a,q))+lift,{angle,size,corners,alpha:b.state.alpha})),
+    // Where the scene of an event plays, for the eye, and the fires that burn in it.
+    focus:o=>{take.focus=o;},flame:(a,q,z,tall,heat)=>{take.flames.push({a,q,z,tall,heat});},
     print:(name,draw,x,y,k,{angle=0}={})=>{const p=point(x,y);if(p)put(name,draw,p[0],p[1],p[2]+p[4],{angle,size:k,right:p[3],alpha:b.state.alpha});}};
 }
 // ---- People ----------------------------------------------------------------
@@ -143,7 +148,7 @@ function shatter(weather,city,height){
   });
 }
 export function fury(v,list,o={}){
-  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,fires:[],char:new Map(),lean:new Map()};
+  const f=storm(v,list,o),weather=take.weather={list,wind:f.wind,shock:f.shock,flash:f.flash,shake:f.shake,funnel:f.funnel||null,bolt:f.bolt||null,blast:f.blast||null,fires:[],char:new Map(),lean:new Map()};
   // A tree that burns is told by its pose: how charred it is. The fires are where it burns.
   const pose=(b,city,o)=>{
     if(!weather.fires.length&&!weather.seen){weather.seen=true;weather.fires=f.burning(city).filter(x=>x.state==='fire').map(({a,q,heat,o:tree})=>({a,q,z:city.floorAt?.(a,q)??0,heat,tall:tree.tall||40}));}
@@ -189,7 +194,7 @@ export const stillFor=()=>null;
 
 // Runs the scene code for one moment and returns what it staged.
 export function record(draw){
-  marks=[];take={people:[],walkers:[],animals:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
+  marks=[];take={flames:[],focus:null,people:[],walkers:[],animals:[],chairs:[],props:[],marks:[],labels:[],grown:0};draw({width:1600,height:1000,getContext:()=>null});
   const done=take;take=null;return done;
 }
 export { panorama };

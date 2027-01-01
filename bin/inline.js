@@ -66,5 +66,5 @@ export function inline(entries,page) {
   const later=roots.size?'const later=(()=>{let made=null;return ()=>made??=(()=>{\n'+[...late.values()].map(o=>o.body).join('')+'return {'+made.join(',')+'};})();})();\n':'';
   // A lazy import comes first, as it may be read before the mark: its load() is only called
   // on the page, after the modules it makes are defined.
-  return [...cache.values()].filter(o=>o.loader).map(o=>o.body).join('')+early.map(o=>o.body).join('')+'/*PAGE*/'+later+(last?last.body:'')+'\nconst modules={'+names.join(',')+'};';
+  return [...cache.values()].filter(o=>o.loader).map(o=>o.body).join('')+early.map(o=>o.body).join('')+'/*PAGE*/'+later+'/*APP*/'+(last?last.body:'')+'\nconst modules={'+names.join(',')+'};';
 }
