@@ -62,10 +62,16 @@ test('Offline app controls, scene history and local direction work on wide and n
         .replace('/*APP_SCRIPT*/',()=>inline({app:'web/app.js'})+'\n('+exercise.toString()+')()');
       const path=join(dir,'player.html');writeFileSync(path,source);
       for(const width of [1366,390]){
-        const run=spawnSync(browser,['--headless','--disable-gpu','--disable-background-networking',
-          '--user-data-dir='+join(dir,'profile-'+width),'--no-first-run','--window-size='+width+',840',
-          '--virtual-time-budget=2500','--dump-dom',pathToFileURL(path).href],
-          {timeout:30000,maxBuffer:2000000,encoding:'utf8'});
+        // Chrome itself sometimes crashes on a CI machine, which ends it with a signal. Only that
+        // is tried again. A check that fails in the page ends with status 0 and fails at once.
+        let run;
+        for(let attempt=1;attempt<=3;attempt++){
+          run=spawnSync(browser,['--headless','--disable-gpu','--disable-background-networking',
+            '--user-data-dir='+join(dir,'profile-'+width+'-'+attempt),'--no-first-run','--window-size='+width+',840',
+            '--virtual-time-budget=2500','--dump-dom',pathToFileURL(path).href],
+            {timeout:30000,maxBuffer:2000000,encoding:'utf8'});
+          if(!run.signal)break;
+        }
         assert.equal(run.status,0,run.error?.message||run.stderr.slice(-350));
         assert.ok(run.stdout.includes('>PLAYER_PASS_'),run.stdout.slice(-350));
       }
