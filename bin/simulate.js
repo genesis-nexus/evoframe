@@ -5,7 +5,7 @@ import { compare, letters, controllers } from '../src/comparison.js';
 import { located, planets, atTime } from '../src/environment.js';
 import { importRun } from '../src/trace.js';
 import { createDirector } from '../src/scene-model.js';
-import { compileScenario, suggest, advise, modelCache, MODEL_CACHE_VERSION } from '../src/model.js';
+import { compileScenario, suggest, advise, modelCache, MODEL_CACHE_VERSION, usageSummary } from '../src/model.js';
 import { longRun, advisorPolicy, adviceMemory, rememberAdvice, ADVICE_VERSION } from '../src/advisor.js';
 import { claudeTransport, claudeUsage } from './claude-transport.js';
 const {values:opt,positionals}=parseArgs({allowPositionals:true,options:{
@@ -87,9 +87,7 @@ async function main(){
     if(fallback.length)console.error('Used offline direction for '+fallback.length+' scenes ('+fallback[0].scene.reason+').');
   }
   if(asks){
-    const c=modelCache,tokens=c.reported===c.calls&&c.calls?'The provider reported '+c.inputTokens+' input and '+c.outputTokens+' output tokens.':
-      'About '+Math.round(c.sent/4)+' input and '+Math.round(c.received/4)+' output tokens'+(c.reported?' (the provider reported '+c.inputTokens+' and '+c.outputTokens+' for '+c.reported+' of them)':'')+'.';
-    console.error('Model calls: '+c.calls+' new'+(c.rejected?' ('+c.rejected+' rejected)':'')+', '+c.hits+' reused. '+tokens);
+    console.error(usageSummary()||'Model calls: 0 new, 0 reused. About 0 input and 0 output tokens.');
     if(claudeUsage.calls)console.error('Claude Code reported '+claudeUsage.input+' input, '+claudeUsage.cached+' cached and '+claudeUsage.output+' output tokens'+(claudeUsage.cost?', listed at $'+claudeUsage.cost.toFixed(4)+' (a plan sign-in counts this against plan usage instead)':'')+'.');
     if(opt.cache!==undefined)atomic(opt.cache,{...modelCache.save(),format:MODEL_CACHE_VERSION,advice:[...memory].map(([k,v])=>[k,v.weights||v])});
   }
