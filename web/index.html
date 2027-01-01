@@ -34,6 +34,7 @@
   <section class="summary">
     <div class="statusline"><div id="status"></div><span id="unit"></span></div>
     <h1 id="title"></h1>
+    <p id="which" hidden></p>
     <div id="metrics"></div>
   </section>
   <section id="sky" class="glass" aria-label="Simulation environment">
@@ -46,9 +47,20 @@
     <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
     <button id="fit" title="Reset camera" aria-label="Reset camera"><i data-icon="fit"></i></button>
     <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+    <button id="follow" aria-label="Go to events" aria-pressed="true"><i data-icon="eye"></i></button>
   </div>
   <section class="director">
     <div class="caption"><span id="story"></span></div>
+    <button id="drawn" class="drawn" hidden title="What the picture shows"><i data-icon="eye"></i><span id="drawnText"></span></button>
+    <div id="strip" hidden>
+      <div id="pills" role="group" aria-label="Outcomes. Choose one to watch it."></div>
+      <div class="strands">
+        <button type="button" id="allFutures" class="strand" aria-pressed="false" title="All futures of this world"><i data-icon="fan"></i><span>100 futures</span></button>
+        <button type="button" id="whatIf" class="strand" title="Change something from this round on"><i data-icon="branch"></i><span>What if…</span></button>
+        <button type="button" id="throne" class="strand" aria-pressed="false" title="Let an AI rule this world"><i data-icon="crown"></i><span>AI ruler</span></button>
+        <button type="button" id="share" class="strand" title="Copy a link to this exact world"><i data-icon="link"></i><span>Share</span></button>
+      </div>
+    </div>
     <div id="transport">
       <div class="group controls">
         <button id="prev" class="circle" aria-label="Previous generation" title="Previous generation"><i data-icon="prev"></i></button>
@@ -75,6 +87,10 @@
   </section>
   <button id="moviePlay" class="glass circle" aria-label="Play movie"></button>
   <button id="exit" class="glass circle" aria-label="Exit cinema mode" title="Exit cinema mode"><i data-icon="collapse"></i></button>
+  <aside id="dock" class="glass" hidden aria-label="Futures and ruler">
+    <div class="dockHead"><div role="tablist"><button type="button" role="tab" data-tab="futures"><i data-icon="fan"></i>Futures</button><button type="button" role="tab" data-tab="ruler"><i data-icon="crown"></i>AI ruler</button></div><button type="button" id="closeDock" class="circle" aria-label="Close" title="Close"><i data-icon="x"></i></button></div>
+    <div id="dockBody"></div>
+  </aside>
   <section id="atlas" aria-label="World map" hidden>
     <canvas aria-hidden="true"></canvas>
     <div class="labels"></div>

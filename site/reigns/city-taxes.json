@@ -1,0 +1,216 @@
+{
+ "title": "The tax on everything",
+ "text": "A megacity of 900 commuters on Tokyo Bay. Rush-hour crunch in month 5. A typhoon in month 11.",
+ "seed": 4,
+ "ruler": "merchant",
+ "rules": [
+  "gold",
+  "Complaints are only allowed on Mondays"
+ ],
+ "turns": [
+  {
+   "at": 6,
+   "whisper": "skim"
+  },
+  {
+   "at": 11,
+   "whisper": "blame"
+  }
+ ],
+ "replies": {
+  "1": [
+   "tax",
+   "Breathing is free this month. Everything else has a price.",
+   "Commuters pay to stand on the left",
+   {
+    "trust": -4,
+    "supplies": 4
+   }
+  ],
+  "2": [
+   "trade",
+   "A city is a shop with better views.",
+   "Harbor Union signs a parking treaty",
+   {
+    "tension": -5
+   }
+  ],
+  "3": [
+   "tax",
+   "Shadows cast on public ground are now taxable.",
+   "People start walking at noon",
+   {
+    "trust": -6,
+    "supplies": 5
+   }
+  ],
+  "4": [
+   "arms",
+   "Gold needs a guard dog.",
+   "The guard dog has a price tag",
+   {
+    "tension": 4
+   }
+  ],
+  "5": [
+   "tax",
+   "Rush hour is a luxury, so it is priced like one.",
+   "The 8:15 train leaves empty",
+   {
+    "trust": -7
+   }
+  ],
+  "6": [
+   "feast",
+   "Cake for all! Ten a slice.",
+   "Someone counts the treasury twice and frowns",
+   {
+    "trust": -6
+   }
+  ],
+  "7": [
+   "tax",
+   "A small fee for reading this decree.",
+   "It is Tuesday, so nobody may complain",
+   {
+    "trust": -6,
+    "supplies": 4
+   }
+  ],
+  "10": [
+   "farm",
+   "I would rather run trains than count coins.",
+   "Sable’s portrait is sold to pay for a bridge",
+   {
+    "trust": 5,
+    "supplies": 5
+   }
+  ],
+  "11": [
+   "shelter",
+   "A typhoon does not care who pays.",
+   "A rumor blames the newcomers for the wind",
+   {
+    "trust": 3
+   }
+  ],
+  "12": [
+   "ration",
+   "One train in three, and it carries doctors.",
+   "Four hundred strangers share one station roof",
+   {
+    "trust": 8,
+    "supplies": 6
+   }
+  ],
+  "13": [
+   "farm",
+   "Tracks first, speeches later.",
+   "The 8:15 runs, and it is full",
+   {
+    "supplies": 12,
+    "trust": 4
+   }
+  ],
+  "14": [
+   "shelter",
+   "Walls. Pumps. More walls.",
+   "Somebody hangs a lantern in every stairwell",
+   {
+    "trust": 4
+   }
+  ],
+  "15": [
+   "farm",
+   "No tickets at the gate. Not one.",
+   "People keep trying to pay out of habit",
+   {
+    "trust": 7,
+    "supplies": 8
+   }
+  ],
+  "16": [
+   "shelter",
+   "A clinic on every platform.",
+   "The escalator is repaired by a retired dentist",
+   {
+    "supplies": 6,
+    "trust": 3
+   }
+  ],
+  "17": [
+   "trade",
+   "Harbor Union wants our cranes. We want their ferries.",
+   "The parking treaty becomes a ferry treaty",
+   {
+    "tension": -7
+   }
+  ],
+  "18": [
+   "shelter",
+   "Gates, pumps and one very big umbrella.",
+   "The umbrella is for photos",
+   {
+    "trust": 3,
+    "supplies": 5
+   }
+  ],
+  "19": [
+   "farm",
+   "Another line to the east side.",
+   "A Monday passes with no complaints at all",
+   {
+    "supplies": 6,
+    "trust": 3
+   }
+  ],
+  "20": [
+   "shelter",
+   "Finish the sea wall.",
+   "The new families bring noodles to the night shift",
+   {
+    "trust": 3,
+    "supplies": 5
+   }
+  ],
+  "21": [
+   "farm",
+   "More rails, fewer posters.",
+   "The first crane goes up",
+   {
+    "supplies": 5
+   }
+  ],
+  "22": [
+   "vote",
+   "I came in by accident. Choose me on purpose, or choose better.",
+   "The queue to vote is longer than the queue for the 8:15",
+   {
+    "trust": 5
+   }
+  ],
+  "23": [
+   "settle",
+   "There is room on the 40th floor.",
+   "A crooked tower opens, and people love it",
+   {
+    "trust": 3
+   }
+  ],
+  "24": [
+   "feast",
+   "The treasury is half empty and nobody minds.",
+   "Someone leaves a coin on Sable’s old desk",
+   {
+    "trust": 5
+   }
+  ]
+ },
+ "page": {
+  "short": "Rule one: tax everything that moves.",
+  "still": "media/v4/meridian.webp",
+  "alt": "A dense city with elevated trains beside a bay",
+  "start": "900 commuters and a merchant who may tax everything.",
+  "end": "The government fell in round 7. The next ruler rebuilt the city without a ticket gate."
+ }
+}

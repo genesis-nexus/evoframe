@@ -49,7 +49,35 @@ Open [the local player](http://127.0.0.1:4178). Choose **Scenarios → One offic
 
 For a first contribution, see the [contribution guide](CONTRIBUTING.md) and the [source map](AGENTS.md).
 
+## Play with your own AI
+
+Your AI can rule a village, a city or a colony. You write its rule book, whisper ideas in its ear and watch what becomes of the world.
+
+```sh
+git clone https://github.com/genesis-nexus/evoframe.git
+cd evoframe
+npm start
+```
+
+1. Open [the local player](http://127.0.0.1:4178) and choose **AI ruler**, then **Connect an AI**.
+2. Choose **Claude Code** or **Codex**. Evoframe finds the command on your computer and asks the plan that it is signed in to, one short question a round. A run of 24 rounds takes up to 24 calls, and your plan's limits apply. There is no key to paste, and Evoframe never sees your account.
+3. Pick a ruler and start the reign. Add rules in your own words, such as “Every weapon must be painted pink”. Whisper an idea and see where it leads: unrest, a fallen government, a war with the neighbor or a nuclear winter. The challenges give you something to aim for.
+
+Not signed in yet? Run `claude` or `codex login` in a terminal once, then choose **Look again**. You can also open **Use an API key** for OpenAI, OpenRouter, Google Gemini, another compatible address, or Ollama on your own computer. A key stays in the tab's memory.
+
+The model decides and the engine works out what happens, within the same limits for everyone. Each reply is part of the run, so a saved or shared reign plays back exactly, without a model. Without an AI, a built-in ruler plays by simple rules and skips the ones it can't read.
+
+## See a hundred futures
+
+Every world shows its best, typical and worst outcome above the timeline. **100 futures** opens all of them: four ways to lead, each with the same 25 turns of luck. Tap a line to watch that future from the same round. **What if…** changes one thing from the next round on, such as who leads, a flood or the luck, and starts a new timeline beside the old one. **Share** copies a link that opens the exact world, branch and round. The link holds the whole world, and nothing is stored on a server.
+
 ## Watch an event become a scene
+
+Open **What if…** in a village, a city or a colony and describe an event, such as “Pirates raid the harbor and burn two boats”. The camera goes down to the shore and shows it. The eye button keeps the camera wide instead. You can also put an event in a scenario: “A coastal village. Pirates raid the harbor in season 4.”
+
+With your AI in charge, every round comes with a scene: who is there, what they do, which things stand around and in which state. The engine draws it from a catalogue of 73 things, 13 kinds of people and 16 actions. **Drawn: 5 of 6** under the caption says how much of the event is in the picture. Tap it to see each part and what is missing.
+
+The pictures grow with use. When your AI needs something that the catalogue lacks, it designs it from up to 28 simple shapes. The engine checks the design, draws it and keeps it in your browser for next time. This shelf holds up to 80 drawings or 48 KB, and what is used least makes room. A saved or shared run carries only the drawings that it shows. **Save my drawings** in the same panel writes them to a file, and `node bin/things.js evoframe-drawings.json` adds the good ones to the catalogue for everyone. The catalogue is text with a limit of 40 KB, half of which is in use, so the app stays small.
 
 Open **Scenarios → Studio after hours** or `dist/director.html`. The nine-week Colombo example includes a party, an argument, a resignation, expansion, a power cut, three unfamiliar events and a shutdown. Open **Scenes** to inspect the recorded events, play a shot, or try **Seed swap** in a copy of the run. Save the run to play the same decisions and visual instructions offline.
 

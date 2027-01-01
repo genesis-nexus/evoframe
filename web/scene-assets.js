@@ -7,6 +7,7 @@ import { place } from './cityscape.js';
 import { alpha } from './skyline.js';
 import { mix } from './district.js';
 import { TAU } from './art.js';
+import { tableau } from './tableau.js';
 
 // Stages what the director chose: who moves where, which props stand around and what light
 // falls on them. Only names from the director's vocabulary reach this module, and every
@@ -224,6 +225,8 @@ export function groupPose(c,i,n,t){
 // Returns the staging of a frame for a world seen from outside, or nothing when no one
 // has arranged anything.
 export function outdoors(v,view){
+  // An event that was described in words or by a model has a scene of its own.
+  const own=tableau(v,view);if(own)return own;
   const c=v.cue,lead=v.frame.journal?.[0],spot=grounds[view];
   if(!c||!spot||c.move==='work'||!['agent','schedule'].includes(lead.origin)||!(v.state.people>=.5))return null;
   const {t,night}=v,[A,Q,tall,half=3.6]=spot,k=tall/62,n=c.move==='close'?0:Math.min(8,Math.max(2,Math.round(v.state.people/v.start*6)),Math.ceil(v.state.people));

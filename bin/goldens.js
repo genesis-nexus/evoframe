@@ -19,12 +19,17 @@ const specs={
   'evoframe/2':located(office,{location:'colombo',hour:9,season:1,length:4}),
   'evoframe/3':located({...island,events:[...island.events,flood]},{location:'kyoto',hour:8,season:0,length:4}),
   'evoframe/4':{...island,capacity:45},
-  'evoframe/5':{...island,capacity:45,horizon:3}
+  'evoframe/5':{...island,capacity:45,horizon:3},
+  'evoframe/6':{...island,surprises:'often',events:[...island.events,{...flood,at:6,since:5}],turns:[{at:3,goal:'growth'},{at:5,seed:77},{at:7,plan:[20,60,20]}]}
 };
+// A ruled world with a rule book, ideas and one reply from a model.
+const ruled={...island,steps:16,realm:{ruler:'general',rules:['weapons','Never raise taxes']},turns:[{at:3,whisper:'plans'},{at:6,whisper:'They are coming for the harvest'},{at:9,rules:['bread'],ruler:'merchant'}]};
+const reply={decree:'arms',weights:[50,30,20],say:'Better safe than sorry.',twist:{headline:'The neighbors close the pass',tension:12,spark:'war'}};
 // Every single-run format carries one recorded model proposal so that path is replayed too.
 export function recordings(){
   const out=[];
   for(const [name,spec] of Object.entries(specs))out.push(simulate(spec,{3:[40,35,25]}));
+  out.push(simulate(ruled,{4:reply}));
   out.push(compare(office,[{controller:'growth'},model]));
   out.push(compare({...island,events:[...island.events,flood]},[{controller:'resilience'},{controller:'fixed'}]));
   out.push(compare({...island,capacity:45},[{controller:'growth'},model]));

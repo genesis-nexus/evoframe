@@ -118,7 +118,8 @@ function canvasFor(ctx,store,w,h){
     const W=Math.max(w+8,store.canvas?.width||64),H=Math.max(h+8,store.canvas?.height||96);
     store.canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(W,H):
       typeof document==='object'?Object.assign(document.createElement('canvas'),{width:W,height:H}):new ctx.canvas.constructor(W,H);
-    store.brush=store.canvas.getContext('2d');
+    // Written pixel by pixel, so it stays in main memory instead of crossing to the graphics card.
+    store.brush=store.canvas.getContext('2d',{willReadFrequently:true});
   }
   if(!pixels||pixels.width<w||pixels.height<h){
     pixels=store.brush.createImageData(Math.max(w,pixels?.width||192),Math.max(h,pixels?.height||256));

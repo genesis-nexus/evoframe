@@ -27,7 +27,8 @@ export function schedule(input,steps){
     return {name:activityName(name),at,duration};
   }).sort((a,b)=>a.at-b.at);
 }
-export function promptScenes(text,steps,weather=()=>false){
+// `eventful` says whether plain words describe something to see, like “pirates raid the harbor”.
+export function promptScenes(text,steps,weather=()=>false,eventful=null){
   const scenes=[];
   const timing=/\b(?:week|season|generation|turn|round|month|day|sol|cycle|year)\s*(\d+)\b/i;
   const quoted=[];
@@ -49,6 +50,11 @@ export function promptScenes(text,steps,weather=()=>false){
     for(let turn=t;turn<=steps;turn+=every||steps){
       scenes.push({at:turn,name:label[0].toUpperCase()+label.slice(1),duration:Math.min(120,duration)});
     }
+  }
+  if(eventful)for(const part of text.split(/[.;!?\n]|,(?! and\b)/)){
+    const at=part.match(timing);if(!at||+at[1]<1||+at[1]>steps||scenes.some(s=>s.at===+at[1])||/["“”:]/.test(part)||/\b(?:by|until|before|for|no|without|avoid|if|unless)\b/i.test(part)||vocabulary.some(([,re])=>re.test(part))||weather(part))continue;
+    const said=part.replace(at[0],' ').replace(/\b(?:in|at|on|during|from)\s*(?=$|\s{2})/i,' ').replace(/^\s*(?:and|then|where|with|when)\b/i,'').replace(/\s+/g,' ').trim();
+    if(said.length<=80&&eventful(said))scenes.push({at:+at[1],name:said[0].toUpperCase()+said.slice(1),duration:1});
   }
   return schedule(scenes,steps);
 }
