@@ -187,6 +187,19 @@ export async function rule(run,settings,signal,own=[]){
 export const requests={
   compile:prompt=>({instruction:schema,body:prompt}),
   suggest:run=>suggestion(run),
-  advise:briefing=>({instruction:adviceInstruction,body:JSON.stringify(briefing)})
+  advise:briefing=>({instruction:adviceInstruction,body:JSON.stringify(briefing)}),
+  rule:(run,own=[])=>({instruction:rulerInstruction,body:JSON.stringify(briefingFor(run,own))})
 };
 export const tokensFor=list=>Math.round(list.reduce((n,r)=>n+r.instruction.length+r.body.length,0)/4);
+// What an AI ruler would be sent over a whole reign, priced along a run that is already made,
+// such as one the built-in ruler played. A round is asked for only while the chair is filled
+// and people are left, as in the player.
+export function reignCost(run,own=[]){
+  const sent=[];
+  for(let t=0;t<run.frames.length-1;t++){
+    const f=run.frames[t];
+    if(!f.state.people||f.realm?.vacant)continue;
+    sent.push(requests.rule({spec:run.spec,frames:run.frames.slice(0,t+1)},own));
+  }
+  return {calls:sent.length,tokens:tokensFor(sent)};
+}
