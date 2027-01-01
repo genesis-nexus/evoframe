@@ -10,6 +10,7 @@ import { inland,terrain,town } from '../web/harbor.js';
 import { REACH,SPAN,skyPictures } from '../web/climate.js';
 import { whole } from './slices.js';
 import { K,FLOOR,chance,ease,noise,sky } from './surfaces.js';
+import { billows } from './skylight.js';
 
 export const EYE=[636,636,320];
 export const SCALE=6;
@@ -122,10 +123,10 @@ const step2=(x,edge)=>float(1).sub(smoothstep(edge,float(edge).add(max(fwidth(x)
 // ---- The sky ---------------------------------------------------------------
 // Undoes the film curve of the canvas player, so that a picture can be lit once more.
 export const unfilm=v=>{const y=Math.min(.985,Math.max(0,v))**2.1,a=2.51-2.43*y,b=.03-.59*y;return (-b+Math.sqrt(b*b+.56*a*y))/(2*a)/1.12;};
-// `yaw` and `focal` are those of the canvas view whose sky this is.
+// `yaw` and `focal` are those of the canvas view whose sky this is. A `stormy` sky can cloud over.
 export const heavens=(c,view)=>whole(rising(c,view));
 // The same in steps.
-export function* rising(c,{yaw=Math.PI/4,focal=1273,far=4000}={}){
+export function* rising(c,{yaw=Math.PI/4,focal=1273,far=4000,stormy=false}={}){
   const material=new THREE.MeshBasicNodeMaterial({side:THREE.BackSide,depthWrite:false,fog:false}),job=skyPictures(c,focal),[rx,rz]=[Math.cos(yaw),-Math.sin(yaw)],[tx,tz]=[Math.sin(yaw),Math.cos(yaw)];const {clouds,w,h}=yield* job,way=positionWorld.sub(cameraPosition).normalize();
   const e=clamp(way.y.div(max(vec2(way.x,way.z).length(),.05)),0,8),low=exp(e.negate().mul(c.light.snow?5:6.4)),night=tone(c.night).mul(low.mul(1.5).add(low.oneMinus().mul(.42)));
   let day=mix(tone(c.top),tone(c.low),low),dark=night;
@@ -136,6 +137,8 @@ export function* rising(c,{yaw=Math.PI/4,focal=1273,far=4000}={}){
   }
   // Stars come out at night, above the haze.
   const cell=way.mul(210),star=smoothstep(.9965,1,chance(cell.x.add(cell.y.mul(37)),cell.z.add(cell.y.mul(91)))).mul(ease(.05,.5,e)).mul(c.stars||.8);
-  material.colorNode=vec4(mix(day,dark.add(star.mul(.6)),sky.night),1);
+  // Storm clouds close over sky, sun and stars, darkest overhead and paler at the horizon.
+  if(stormy){const heavy=sky.cloud.mul(billows(way).mul(.9).add(.5)).mul(mix(float(1),float(1.3),low));day=mix(day,heavy,sky.gloom);dark=mix(dark.add(star.mul(.6)),night.mul(.55).add(heavy.mul(.03)),sky.gloom);}else dark=dark.add(star.mul(.6));
+  material.colorNode=vec4(mix(day,dark,sky.night),1);
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),material);mesh.scale.setScalar(far);mesh.frustumCulled=false;mesh.renderOrder=-10;mesh.name='sky';return mesh;
 }

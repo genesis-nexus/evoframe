@@ -4,6 +4,7 @@
 import * as THREE from 'three/webgpu';
 import { dot,mix,normalView,normalWorld,positionViewDirection,smoothstep,vec3,vec4 } from 'three/tsl';
 import { chance } from '../web/architect.js';
+import { sky } from './surfaces.js';
 
 const BALLS=110;
 // Heaps for a world: spread across the view well beyond its farthest peaks, and above the
@@ -16,8 +17,9 @@ export function heapsFor({top},cam,count=5){
 export class Clouds{
   constructor(scene,{metres,unit,heaps}){
     const m=new THREE.MeshStandardNodeMaterial({roughness:1,transparent:true,depthWrite:false});
-    // Each ball fades out toward its rim, so a heap reads as soft vapor and not as balls.
-    m.opacityNode=smoothstep(.12,.8,dot(normalView,positionViewDirection).abs());
+    // Each ball fades out toward its rim, so a heap reads as soft vapor and not as balls. All of
+    // them fade when a storm closes over the sky.
+    m.opacityNode=smoothstep(.12,.8,dot(normalView,positionViewDirection).abs()).mul(sky.gloom.oneMinus());
     const up=smoothstep(-.35,.75,normalWorld.y);m.colorNode=vec4(mix(vec3(.66,.72,.84),vec3(1,1,.98),up),1);m.emissiveNode=mix(vec3(.16,.19,.25),vec3(.3,.3,.3),up);
     this.metres=metres;this.group=new THREE.Group();this.heaps=[];
     const ball=new THREE.IcosahedronGeometry(1,3);

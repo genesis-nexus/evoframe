@@ -6,6 +6,7 @@ import { lookOf } from './looks.js';
 import { mapping } from './peakmap.js';
 import { Painter,pack } from './paint.js';
 import { late } from './slices.js';
+import { TUFTS } from './trees.js';
 
 export const UNIT=10.4/1.75;
 export const FLAT=new Set(['street','paving','grass']);
@@ -25,8 +26,9 @@ export function* making(city,world,phone=false){
   // Buildings near the eye get more of the picture than those far away.
   const far=(a,b)=>Math.max(1,city.cam.away?.(a,b)||1),away=city.objects.map(o=>{const [a0,b0,a1,b1]=o.area||[0,0,0,0];return far((a0+a1)/2,(b0+b1)/2);}),middle=[...away].sort((p,q)=>p-q)[away.length>>1]||600,near=d=>Math.min(2.5,Math.max(.5,middle/d));
   // Ground, water, streets and lawns are painted at their corners. Buildings in the ground
-  // model, as on the outskirts of a city, get a picture of their own.
-  yield;const open=yield* painter.adding(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:(m,t,g)=>m.kind==='water'?'water':m.kind==='ground'||m.land?(level(g,t)?'level':'ground'):'',detail:(a,b)=>near(far(a,b))});
+  // model, as on the outskirts of a city, get a picture of their own. Tufts of grass stay apart,
+  // because blades this thin take no soft shade (world.js).
+  yield;const open=yield* painter.adding(ground,{corners:m=>FLAT.has(m.kind)||!!m.land,name:'ground',sort:(m,t,g)=>TUFTS.has(m)?'tuft':m.kind==='water'?'water':m.kind==='ground'||m.land?(level(g,t)?'level':'ground'):'',detail:(a,b)=>near(far(a,b))});
   // Trees are painted at their corners, like the woods, so that trunks keep the color of wood.
   // Lawns and paving laid flat on the ground are painted from above too (below), so each keeps
   // a mesh of its own.

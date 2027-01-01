@@ -20,7 +20,8 @@ export const ease=(a,b,x)=>{const k=clamp(float(x).sub(a).div(float(b).sub(a)),0
 
 // ---- Light -----------------------------------------------------------------
 // `shade` is what the ceiling lamps cannot reach. The view sets it once its shadow map stands.
-export const sky={shade:{node:null},night:uniform(0),power:uniform(1),blackout:uniform(0),tint:uniform(new THREE.Color(1,1,1))};
+// `gloom` says how far storm clouds of the color `cloud` have closed over an open sky.
+export const sky={shade:{node:null},night:uniform(0),power:uniform(1),blackout:uniform(0),tint:uniform(new THREE.Color(1,1,1)),gloom:uniform(0),cloud:uniform(new THREE.Color(.2,.24,.28))};
 const LAMPS=14,lampAt=uniformArray(Array.from({length:LAMPS},()=>new THREE.Vector4())),lampColor=uniformArray(Array.from({length:LAMPS},()=>new THREE.Vector4()));
 export function setLamps(list){list.slice(0,LAMPS).forEach(({at,rgb},i)=>{const p=metres(...at);lampAt.array[i].set(p.x,p.y,p.z,0);lampColor.array[i].set(...rgb,0);});}
 // The ceiling lamps reach every corner without a shadow map of their own. Their light is

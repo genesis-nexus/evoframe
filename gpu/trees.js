@@ -68,6 +68,8 @@ export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,w
 // so that no slope below the snow lies bare. The herd's meadow keeps its grass and flowers
 // but no shrubs or stones, and so do the foxes' trails, so the animals walk clear.
 const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),shrubs=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'].map(x=>canopy(x));
+// The grass of the tufts, which gets a mesh of its own (maker.js).
+export const TUFTS=new Set(grassy);
 // Where the valley's foxes trot: centers and radii of their loops.
 export const TRAILS=[[60,300,60],[400,120,55],[230,450,50]];
 const herd=(a,b)=>a>30&&a<462&&b>24&&b<472||TRAILS.some(([x,y,r])=>Math.hypot(a-x,(b-y)/.8)<r+12);

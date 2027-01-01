@@ -7,12 +7,18 @@
 //   peaks: make a detailed map of the high ground when the world loads
 //   clouds: heaps of cloud beyond the peaks
 //   bare: no snow, so pale ground such as dust or a worn road stays as painted
+//   open: the whole sky lights the world (skylight.js). Water and gloss mirror it, hollows and
+//     the ground under eaves and trees fall into soft shade, and a storm clouds it over.
+//     fill is the strength of its light against PLAIN's, warm the glow from the sun's side,
+//     nook how dark a hollow gets and reach how many metres it is felt
+//   grade: the finish of the picture. color is its saturation, depth its contrast, and dark
+//     and light tint the shadows and the highlights
 // Worlds by their spec's name: wild is the alpine valley, island is Tidehaven, alien is Glowwood,
 // city is Sunport, metro is Meridian City, dystopia is Ashport, orbit is the colonies and
 // office is the office tower's town.
 export const LOOKS={
-  wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5},
-  island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5},
+  wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5,open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.24,depth:.3,dark:[.95,1,1.07],light:[1.01,1,.99]}},
+  island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5,open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.22,depth:.28,dark:[.95,1,1.06],light:[1.01,1,.99]}},
   alien:{sun:.22,sky:.36,haze:[60,900,.6],peaks:true,clouds:4},
   city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},
@@ -22,4 +28,7 @@ export const LOOKS={
 };
 // What a world without a look of its own keeps: the view as it was.
 export const PLAIN={sun:0,sky:0,haze:[150,1500,.72],peaks:false,clouds:0};
+// The finish of a world without one of its own, and the one a storm pulls every open sky to.
+export const FINISH={color:1.2,depth:.18,dark:[1,1,1],light:[1,1,1]};
+export const STORMY={color:.92,depth:.2,dark:[.94,1,1.08],light:[.97,1,1.03]};
 export const lookOf=world=>LOOKS[world]||PLAIN;

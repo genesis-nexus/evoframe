@@ -45,6 +45,9 @@ The alpine valley, Tidehaven and Glowwood share a finish past what their climate
 | A detailed map of a world's high ground, made once at load (slope with finer ridges, and ridges against hollows), which the ground's shader reads for sharp ridges, facets and snow on ledges | `peakmap.js`, read by `earth()` in `world.js` |
 | Rock laid from three sides with facets and ledges, snow with a broken edge, scree below it, light warm toward the sun and cool away | `earth()` in `world.js` |
 | Cumulus heaps beyond the peaks, placed along the world's own camera | `clouds.js` |
+| The sky as a light: the sea and everything glossy mirror its colors, walls toward the sun are warmer, and the clouds of a storm close over it (`open` in `looks.js`, Tidehaven and the alpine valley so far) | `skylight.js`, `openSky()` in `world.js`, storm clouds in `rising()` in `town.js` |
+| Soft shade in hollows and under trees, from a half-size picture of what faces where. A phone goes without | `finish()` in `world.js` |
+| The finish of the picture: saturation, contrast and a tint for shadows and highlights, which a storm pulls toward grey (`grade` in `looks.js`) | `grade` and `openSky()` in `world.js` |
 | Pines, leafy trees with leaf sprays, shrubs, grass, flowers and stones | `trees.js` |
 | Foxes, rabbits, ducks and birds that the run does not count (valley only) | `critters.js` |
 | Finer ground mesh where a scene's ground sheet passes `peaks:true` | `sheet` in `record.js` |
