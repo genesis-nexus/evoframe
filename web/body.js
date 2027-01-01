@@ -428,7 +428,7 @@ export function figure(kit,sk,level,extra={}){
     }else if(level)tube([[add(base,cu,.008),cf,cu,nw*1.36,nw*1.24,nw*1.24],[add(base,cu,.022),cf,cu,nw*1.24,nw*1.14,nw*1.14],[add(base,cu,.018),cf,cu,nw*1.05,nw,nw]],cols,mat.collar);
   }
   stamp(rigid(kit,level,'head',bakeHead),sk.head,sk.face,tall*1.09);
-  if(extra.hat)stamp(rigid(kit,level,'hat',bakeHat),sk.head,sk.face,tall*1.09);
+  if(extra.hat||look.hat)stamp(rigid(kit,level,'hat',bakeHat),sk.head,sk.face,tall*1.09);
   if((look.extras||[]).includes('lanyard')&&level){
     const spot=(h,y,lift)=>{const [p,q]=sk.spine(h),[,d]=girth(h);return add(add(add(p,q.f,d+loose+lift),q.s,y),[0,0,0]);};
     for(const k of [-1,1])cord([spot(.58,k*.062,-.016),spot(.52,k*.05,.003),spot(.42,k*.026,.005),spot(.33,k*.004,.005)],.0042,mat.lanyard,4);
@@ -464,6 +464,10 @@ function carry(kit,sk,prop,level){
     // The handle leaves the fist upward and forward, so the head lands on the strike.
     const along=unit(add(arm.aim.map(v=>v*.9),cross(arm.aim,arm.palm),.5)),top=add(grip,along,.27);
     rod(add(grip,along,-.07),top,.014,props.wood,6);box(top,{f:unit(cross(along,sk.base.s)),s:sk.base.s,u:along},[.075,.026,.028],props.iron,6);
+  }else if(prop.kind==='spear'){
+    // Stands on the ground beside the foot, whatever the hand does.
+    const foot=[grip[0],grip[1],.02],top=[grip[0],grip[1],2.12],f=facing(0);
+    rod(foot,top,.014,props.wood,6);lathe(top,f,[[-.02,.002],[0,.03],[.05,.032],[.22,.002]],6,props.steel);
   }else if(prop.kind==='tool'){
     // Rests over the shoulder with the blade behind.
     const along=unit(add(sk.base.f.map(v=>-v*.84),[0,0,1],.55)),low=add(grip,along,-.3),top=add(grip,along,.92);

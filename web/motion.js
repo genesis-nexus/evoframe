@@ -190,6 +190,16 @@ export const chores={
     p.hands=[grip([.2,-.1+chill,1.02],[.1,-1,.08],[-.95,0,.1],.5,{out:.4}),grip([.24,.09+chill,.98],[.05,1,.05],[-.95,0,.1],.5,{out:.45})];
     p.root=[p.root[0]-.06,p.root[1],.8];p.hips=[p.hips[0],.12,0];lean(p,.3,.12);p.feet=[{...p.feet[0],at:[.1,.1,.08]},{...p.feet[1],at:[-.06,-.1,.08]}];p.slump=.8;return p;
   },
+  // On both knees, with the head low and the hands together.
+  kneel(t,id,mood){
+    const p=stand(t,id,mood),air=.012*Math.sin(t*1.1+id),bow=.16+.1*smooth(drift(t*.22,id)*1.5+.4);
+    p.root=[-.12,0,.5];p.hips=[0,.06,0];p.spine=[0,.12+bow+air,0];p.neck=[0,.3+air,0];p.feet=[1,-1].map(k=>({at:[-.5,k*.12,.07],yaw:0,pitch:.9,toe:.9,out:.2}));
+    p.hands=[1,-1].map(k=>grip([.24,k*.035,.98],[.35,0,.94],palm.in(k),.12,{out:.45}));p.slump=.4;p.mood={smile:0,lid:.45};p.k=.4;return p;
+  },
+  // Upright, with a spear in one hand and eyes on whoever comes.
+  watch(t,id,mood){
+    const p=stand(t,id,mood);p.hands=[p.hands[0],grip([.2,-.34,1.12],[.75,-.1,.35],palm.in(-1),.95,{out:.5})];p.neck=[.45*drift(t*.35,id+1),-.02,0];p.spine=[p.spine[0],-.02,0];p.k=.6;p.mood={smile:0,frown:.35};return p;
+  },
   // Looks over a shoulder at a screen and points something out.
   guide(t,id,mood){
     const p=stand(t,id,mood),show=smooth(drift(t*.5,id+3)*2+.6);

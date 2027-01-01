@@ -13,7 +13,7 @@ import { clamp } from '../src/scenario.js';
 // Tidehaven. A village on a bay, between the beach and the river. Food stands in the
 // fields and on the pier. Resilience builds the sea wall. New houses rise with time.
 const cam=panorama([0,760,226],900,-228);
-const away=(a,b,pts)=>{let best=1e9;for(let i=1;i<pts.length;i++){const [x,y]=pts[i-1],[u,w]=pts[i],k=clamp(((a-x)*(u-x)+(b-y)*(w-y))/((u-x)**2+(w-y)**2),0,1);best=Math.min(best,Math.hypot(a-x-(u-x)*k,b-y-(w-y)*k));}return best;};
+const away=(a,b,pts)=>{let best=1e18;for(let i=1;i<pts.length;i++){const [x,y]=pts[i-1],[u,w]=pts[i],k=clamp(((a-x)*(u-x)+(b-y)*(w-y))/((u-x)**2+(w-y)**2),0,1),dx=a-x-(u-x)*k,dy=b-y-(w-y)*k,d=dx*dx+dy*dy;if(d<best)best=d;}return Math.sqrt(best);};
 const shoreA=b=>-92-46*Math.sin(b*.0092+.5)+(b>250?(b-250)*.34:0)-(b<-380?(-380-b)*.36:0);
 const stream=[[250,-560],[214,-420],[262,-300],[226,-190],[262,-90],[238,10],[196,90],[210,170],[150,236],[60,268],[-40,300]];
 const land=(a,b)=>{const cape=1-Math.hypot((a+286)/190,(b+372)/64);return Math.max((a-shoreA(b)-(noise(b*.03,3)-.5)*26)/30,cape*2.6);};

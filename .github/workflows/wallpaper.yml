@@ -2,23 +2,27 @@ name: Wallpaper app
 # Builds the macOS wallpaper app and keeps it for two weeks as a download.
 on:
   push:
-    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, .github/workflows/wallpaper.yml]
+    branches: [main]
+    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, bin/assistant.js, gpu/**, vendor/**, .github/workflows/wallpaper.yml]
   pull_request:
-    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, .github/workflows/wallpaper.yml]
+    paths: [mac/**, web/**, src/**, bin/build.js, bin/inline.js, bin/wallpaper.js, bin/assistant.js, gpu/**, vendor/**, .github/workflows/wallpaper.yml]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   wallpaper:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: sh mac/build.sh
       - run: ditto -c -k --keepParent "mac/build/Evoframe Wallpaper.app" Evoframe-Wallpaper.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Evoframe-Wallpaper
           path: Evoframe-Wallpaper.zip

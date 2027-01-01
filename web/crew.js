@@ -4,7 +4,7 @@ import { assemble,light,shoot } from './bakery.js';
 // A worker that draws places in the background, so that the page keeps moving. The built
 // player starts it from its own script. Where workers are not allowed, the page does the
 // same work itself in small steps.
-const inside=typeof WorkerGlobalScope==='function'&&globalThis instanceof WorkerGlobalScope,MARK='/*PA'+'GE*/';
+const inside=typeof WorkerGlobalScope==='function'&&globalThis instanceof WorkerGlobalScope&&!globalThis.WORKSHOP,MARK='/*PA'+'GE*/';
 if(inside){
   const cities=new Map(),{port1,port2}=new MessageChannel();let here=null,job=null,waiting=false;
   const send=(city,o,aim)=>{const p=o[aim];postMessage({type:'shot',id:city.id,index:o===city.ground?0:city.objects.indexOf(o)+1,aim,turn:city.turn,shot:p},[p.day,p.dark,p.glow].filter(Boolean));o[aim]={turn:city.turn,sent:true};};

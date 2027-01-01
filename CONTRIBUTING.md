@@ -1,11 +1,34 @@
 # Contributing
 
-Start with Node.js 20 or newer. Run `npm run check`, then open `dist/index.html` or run `npm start`. The optional movie renderer is documented in the README.
+Thank you for helping. By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md). Report a vulnerability through the [security policy](SECURITY.md), not in an issue.
 
-Read the [source map](AGENTS.md) and [starter tasks](docs/starter-tasks.md). Before taking a task, check the issue and pull request lists for work in progress. Coordinate scope on the issue and use a separate branch for each contribution. Give an agent the issue, relevant example and acceptance checks. Keep the review and merge separate from implementation when several agents are working at once.
+## Set up
 
-For a change to the evaluator, include a small fixed-seed example. Check that the same policy faces the same conditions on replay. Version the recipe format if a change would alter earlier recorded outcomes. Keep model input bounded and declarative. Never evaluate downloaded or model-generated code.
+Use Node.js 20 or newer. The engine, the player and the tests need no packages.
 
-For a new world, define a pack, add its transition function, draw a scene from frame state and test its assumptions and replay. Verify a narrow phone and a wide desktop. Avoid committing credentials, private traces, real prompts or generated run logs.
+```sh
+git clone https://github.com/genesis-nexus/evoframe.git
+cd evoframe
+npm run check   # tests, then builds every player into dist/
+npm start       # http://127.0.0.1:4178
+```
 
-Pull requests should explain what changed, which scenarios exercise it and how to reproduce the result.
+Only the Three.js pages have dependencies. To work on them, also run `npm ci && npm run check` in `gpu/`. The README covers the optional [film renderer](README.md#render-a-film).
+
+## Choose something to work on
+
+Look for the [good first issue](https://github.com/genesis-nexus/evoframe/labels/good%20first%20issue) label, or open an issue that describes your idea. Check the issues and pull requests for work in progress, and agree on the scope in the issue before a large change. The [source map](AGENTS.md) says where each part lives and how to verify it.
+
+Coding agents are welcome. Give an agent the issue, a relevant example and the acceptance checks. You are responsible for what it submits. Keep review and merge separate from implementation when several agents work at once.
+
+## Rules that keep runs replayable
+
+- **Evaluator:** include a small fixed-seed example, and check that the same policy faces the same conditions on replay. Version the recipe format if a change would alter earlier recorded outcomes.
+- **Model input:** keep it bounded and declarative. Never evaluate downloaded or model-generated code.
+- **Text in the page:** use `textContent`, or the escape helper of the module where markup is needed. Names in a run come from strangers.
+- **Worlds:** define a pack, add its transition function, draw a scene from frame state and test its assumptions and replay. Verify a narrow phone and a wide desktop.
+- **Private data:** leave out credentials, private traces, real prompts and generated run logs.
+
+## Open a pull request
+
+Work on a separate branch for each contribution. Explain what changed, which scenarios exercise it and how to reproduce the result. CI has to pass. Contributions are accepted under the project's [MIT license](LICENSE).
