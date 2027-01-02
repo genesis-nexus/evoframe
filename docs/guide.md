@@ -54,6 +54,13 @@ Not signed in yet? Run `claude` or `codex login` in a terminal once, then choose
 
 The model decides and the engine works out what happens, within the same limits for everyone. Each reply is part of the run, so a saved or shared reign plays back exactly, without a model. Without an AI, a built-in ruler plays by simple rules and skips the ones it can't read.
 
+A reign also runs from the command line. Name the ruler with `--ruler`, one of `caretaker`, `builder`, `merchant` or `general`, and add a `--rule` for each rule. Add `--claude` to ask through Claude Code, or `--model` to ask the API set in `EVOFRAME_BASE_URL` and `EVOFRAME_MODEL`. With neither, the built-in ruler decides. A round that gets no answer goes to the built-in ruler, and after three missed rounds in a row the built-in ruler finishes the reign. The file keeps every decree, so `--input` plays the reign back with no calls.
+
+```sh
+node bin/simulate.js "32 villagers on an island with half a barn of food" --ruler caretaker --rule "Nobody goes hungry" --claude --out reign.json
+node bin/simulate.js --input reign.json --out replay.json
+```
+
 ## See a hundred futures
 
 Every world shows its best, typical and worst outcome above the timeline. **100 futures** opens all of them: four ways to lead, each with the same 25 turns of luck. Tap a line to watch that future from the same round. **What if…** changes one thing from the next round on, such as who leads, a flood or the luck, and starts a new timeline beside the old one. **Share** copies a link that opens the exact world, branch and round. The link holds the whole world, and nothing is stored on a server.
