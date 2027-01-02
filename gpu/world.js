@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,fract,cameraPosition,clamp,cross,dFdx,dFdy,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reference,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,If,abs,attribute,fract,cameraPosition,clamp,cross,dFdx,dFdy,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reference,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
@@ -56,7 +56,7 @@ function pictured(atlas,two){
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
 function earth(peaks,above,dry=false,open=false){
-  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,clamp(attribute('paint','vec3'),0,1),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,clamp(attribute('paint','vec3'),0,1),UNIT,open),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
   if(peaks){
@@ -148,9 +148,11 @@ function sea(glass){
 }
 // The edge of a shadow, from four looks at the sun's map that blur into one another. The ones of
 // Three.js turn from pixel to pixel, which shows as a weave on skin and cloth seen close by.
+const closeBy=uniform(0);
 const smoothEdge=Fn(({depthTexture,shadowCoord,shadow})=>{
   const texel=reference('mapSize','vec2',shadow).reciprocal(),see=(x,y)=>texture(depthTexture,shadowCoord.xy.add(vec2(x,y).mul(texel))).compare(shadowCoord.z);
-  return see(-1.35,-.45).add(see(.45,-1.35)).add(see(1.35,.45)).add(see(-.45,1.35)).mul(.25);
+  // From afar a pixel covers more than the four of them, and one look is enough.
+  const lit=float(0).toVar();If(closeBy.greaterThan(0),()=>{lit.assign(see(-1.35,-.45).add(see(.45,-1.35)).add(see(1.35,.45)).add(see(-.45,1.35)).mul(.25));}).Else(()=>{lit.assign(see(0,0));});return lit;
 });
 // Ground, buildings, trees and things stand on a layer of their own too, where the shade of
 // hollows is measured. The sky, clouds, people and weather don't, nor do tufts of
@@ -428,6 +430,7 @@ export class WorldView{
     // On its way out the eye still looks at the scene it leaves, also when the next one has begun.
     if(take.focus&&!settings.leaving||!this.seen)this.seen=take.focus;const scene=settings.leaving?this.seen||take.focus:take.focus||this.seen;
     this.aim(city.cam,settings,scene);this.weather.lit=take.flames;
+    closeBy.value=scene?settings.close||0:0;
     this.lawn.show(scene?metres(...scene.at):null,place.grass,(x,z)=>city.heightAt(x*UNIT,z*UNIT)/UNIT,scene?settings.close||0:0,(scene?.tall||1.75)/1.75);
     // By night a scene close by is lit a little, as if by lamps behind the eye.
     const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.58*lamp;this.moon.intensity+=.9*lamp;}

@@ -184,7 +184,7 @@ import { sheet as plain } from '../web/landscape.js';
 // and columns of the canvas player's mesh. A place with `peaks` gets three times the columns,
 // and rows about 8 units apart out where the mountains stand, because a steep face spans
 // little depth and coarse rows would leave it as long smeared triangles.
-export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,peaks=false,...more}={})=>{const r=1+(ratio-1)/2;return plain(m,cam,height,mat,{...more,cols:cols*(peaks?3:2),ratio:r,step:d=>d>5200?1.4:peaks&&d>950&&d<3700?1.0045:d>900?1+(r-1)*1.45:r});};
+export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,peaks=false,...more}={})=>{const r=1+(ratio-1)/2;return plain(m,cam,height,mat,{...more,cols:Math.round(cols*(peaks?1.9:2)),ratio:r,step:d=>d>5200?1.4:peaks?d>950&&d<3700?1.0085:d>900?1+(r-1)*1.7:1+(r-1)*1.3:d>900?1+(r-1)*1.45:r});};
 export const hazeOf=()=>null;
 export const softStill=()=>null;
 // A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps

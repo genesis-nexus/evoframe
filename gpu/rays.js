@@ -29,7 +29,7 @@ export function sunRays({depth,camera,sun,way,middle,reach}){
       });
     });
     // Air sends most of the light on ahead, so beams are strongest when the eye looks to the sun.
-    const ahead=clamp(dot(dir,way),0,1);return vec4(vec3(float(1).sub(exp(sum.mul(-.02))).mul(pow(ahead,3).mul(1.9).add(.3))),1);
+    const ahead=clamp(dot(dir,way),0,1);return vec4(vec3(float(1).sub(exp(sum.mul(-.012))).mul(pow(ahead,3).mul(1.3).add(.3))),1);
   })();
   const small=rtt(walk,null,null,{resolutionScale:SMALL,type:THREE.HalfFloatType,depthBuffer:false}),texel=uniform(new THREE.Vector2()),draw=small.updateBefore.bind(small);
   let on=false;
