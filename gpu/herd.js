@@ -18,21 +18,25 @@ export function studied(poses,unit){
     return {g,n,data};
   });
 }
+// How many numbers an animal brings: place and angle, size and pose, and the slope it stands on.
+const OWN=10;
 export class Herd{
   // `split` is how far in metres a corner may move between two poses. One that moves further has
   // turned round its limb, and jumps halfway instead of passing through it.
   constructor(scene,{poses,unit,material,room=32,split=.1}){
     this.room=room;this.count=0;this.meshes=studied(poses,unit).map(({g,n,data})=>{
-      const o=new THREE.InstancedBufferGeometry(),plain=geometry(g);for(const [name,a] of Object.entries(plain.attributes))o.setAttribute(name,a);o.setIndex(plain.index);if(g.F)o.setAttribute('fur',new THREE.BufferAttribute(g.F,3));
-      o.setAttribute('corner',new THREE.BufferAttribute(Float32Array.from({length:n},(_,i)=>i),1));
-      for(const name of ['spot','gait','lean']){const wide=name==='lean'?2:4,a=new THREE.InstancedBufferAttribute(new Float32Array(room*wide),wide);a.setUsage(THREE.DynamicDrawUsage);o.setAttribute(name,a);}
+      const o=new THREE.InstancedBufferGeometry(),plain=geometry(g);for(const [name,a] of Object.entries(plain.attributes))o.setAttribute(name,a);o.setIndex(plain.index);
+      // WebGPU binds at most eight buffers to a mesh, so numbers that go together share one: the
+      // row of a corner with its place in the coat, and all that an animal brings.
+      o.setAttribute('corner',new THREE.BufferAttribute(Float32Array.from({length:n*4},(_,i)=>i%4?g.F?.[(i>>2)*3+i%4-1]??0:i>>2),4));
+      const own=new THREE.InstancedInterleavedBuffer(new Float32Array(room*OWN),OWN);own.setUsage(THREE.DynamicDrawUsage);[['spot',4,0],['gait',4,4],['lean',2,8]].forEach(([name,size,at])=>o.setAttribute(name,new THREE.InterleavedBufferAttribute(own,size,at)));
       const rows=new THREE.DataTexture(data,n*2,poses.length,THREE.RGBAFormat,THREE.FloatType);rows.needsUpdate=true;
       const mesh=new THREE.Mesh(o,this.posed(material(g),rows,n,split));mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;o.instanceCount=0;mesh.visible=false;scene.add(mesh);return mesh;
     });
   }
   posed(m,rows,n,split){
     m.positionNode=Fn(()=>{
-      const spot=attribute('spot','vec4'),gait=attribute('gait','vec4'),lean=attribute('lean','vec2'),i=int(attribute('corner','float')),cell=(x,pose)=>textureLoad(rows,ivec2(x,int(pose))).xyz;
+      const spot=attribute('spot','vec4'),gait=attribute('gait','vec4'),lean=attribute('lean','vec2'),i=int(attribute('corner','vec4').x),cell=(x,pose)=>textureLoad(rows,ivec2(x,int(pose))).xyz;
       const p=cell(i,gait.y).toVar(),q=cell(i,gait.z).toVar(),k=select(distance(p,q).greaterThan(split),step(.5,gait.w),gait.w),c=cos(spot.w),s=sin(spot.w),turn=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c)));
       normalLocal.assign(normalize(turn(mix(cell(i.add(n),gait.y),cell(i.add(n),gait.z),k))));// On a slope each hoof stands at its own height, and the body above leans half as far.
       const at=turn(mix(p,q,k).mul(gait.x)).toVar(),rise=at.x.mul(lean.x).add(at.z.mul(lean.y));at.y.addAssign(rise.mul(mix(1,.55,smoothstep(.15,1.1,at.y.div(gait.x)))));return at.add(spot.xyz);
@@ -43,8 +47,8 @@ export class Herd{
   // An animal at a point of the scene, between pose `a` and pose `b`. `slope` is how the
   // ground there rises along x and z.
   add({x,y,z},angle,size,a,b=a,k=0,slope=[0,0]){
-    if(this.count>=this.room)return;const i=this.count++*4;
-    for(const {geometry:{attributes:{spot,gait,lean}}} of this.meshes){lean.array.set(slope,i/2);spot.array.set([x,y,z,angle],i);gait.array.set([size,a,b,k],i);}
+    if(this.count>=this.room)return;const i=this.count++*OWN;
+    for(const {geometry:{attributes:{spot}}} of this.meshes)spot.data.array.set([x,y,z,angle,size,a,b,k,...slope],i);
   }
-  finish(){for(const m of this.meshes){const g=m.geometry;g.instanceCount=this.count;m.visible=this.count>0;if(this.count)g.attributes.spot.needsUpdate=g.attributes.gait.needsUpdate=g.attributes.lean.needsUpdate=true;}}
+  finish(){for(const m of this.meshes){const g=m.geometry;g.instanceCount=this.count;m.visible=this.count>0;if(this.count)g.attributes.spot.data.needsUpdate=true;}}
 }

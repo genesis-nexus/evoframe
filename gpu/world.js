@@ -106,7 +106,7 @@ function paved(ground,lit=true){
 // A coat of short hair: strokes that run along the body, and a soft rim where hair stands out
 // against the light, as on velvet. Eyes, hooves and a wet nose have their own gloss.
 function coat(){
-  const m=new THREE.MeshStandardNodeMaterial(),f=attribute('fur','vec3'),gloss=attribute('uv','vec2').x,hair=grain(f.x.mul(1.4).add(f.z),f.y.mul(9),1),patch=grain(f.x.mul(.5),f.y.mul(.9).add(f.z),.5),rim=pow(float(1).sub(clamp(dot(normalView,positionViewDirection),0,1)),3).mul(gloss.oneMinus()),base=clamp(attribute('paint','vec3'),0,1).mul(hair.r.mul(.34).add(hair.a.mul(.22)).add(patch.r.mul(.2)).add(.62));
+  const m=new THREE.MeshStandardNodeMaterial(),f=attribute('corner','vec4').yzw,gloss=attribute('uv','vec2').x,hair=grain(f.x.mul(1.4).add(f.z),f.y.mul(9),1),patch=grain(f.x.mul(.5),f.y.mul(.9).add(f.z),.5),rim=pow(float(1).sub(clamp(dot(normalView,positionViewDirection),0,1)),3).mul(gloss.oneMinus()),base=clamp(attribute('paint','vec3'),0,1).mul(hair.r.mul(.34).add(hair.a.mul(.22)).add(patch.r.mul(.2)).add(.62));
   m.colorNode=vec4(mix(base,base.mul(1.5).add(.03),rim.mul(.6)),1);m.roughnessNode=mix(float(.88),float(.12),smoothstep(.3,1,gloss));m.emissiveNode=base.mul(rim).mul(season.sun).mul(.1);return m;
 }
 function painted(two){
