@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,floor,fract,mx_worley_noise_float,cameraPosition,clamp,dot,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,screenUV,smoothstep,bumpMap,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,abs,attribute,fract,cameraPosition,clamp,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
@@ -22,6 +22,8 @@ export { UNIT } from './maker.js';
 import { ask } from './workshop.js';
 export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
+import { grain,relief } from './grain.js';
+import { Roots,SEED,meadow,planted,season } from './forest.js';
 import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { rising } from './town.js';
@@ -62,29 +64,33 @@ function earth(peaks,above,dry=false){
     up=mix(normalWorld,mapped,k).normalize();cavity=look.b.mul(k);
   }
   const steep=smoothstep(.86,.6,up.y);
-  const tri=(s,o=0)=>noise(p.z.mul(s).add(o),p.y.mul(s)).mul(ws.x).add(noise(p.x.mul(s),p.y.mul(s).add(o)).mul(ws.z)).add(noise(p.x.mul(s).add(o),p.z.mul(s)).mul(ws.y));
-  const grain=tri(1.7).mul(.16).add(tri(6.1,3).mul(.1)).add(.87);
-  // Layers run level across a face, warped a little; facets and flecks break them up.
-  const warp=tri(.06,5),layers=noise(p.y.mul(.5).add(warp.mul(3)),p.x.add(p.z).mul(.015)),crag=tri(.22,7).mul(.65).add(tri(.85,9).mul(.35)),fleck=tri(2.4,11);
-  // Facets: each rock cell is a flat plane tilted its own way, so big faces break into crisp
-  // angled planes; ledges step the strata.
-  const cells=mx_worley_noise_float(p.mul(vec3(.09,.16,.09))),chips=mx_worley_noise_float(p.mul(.42).add(7)),step=p.y.mul(.28).add(warp.mul(2.4)),ledge=floor(step).add(smoothstep(.72,1,fract(step)));
-  const gully=smoothstep(.6,.88,noise(p.z.mul(.1),p.y.mul(.03)).mul(ws.x).add(noise(p.x.mul(.1),p.y.mul(.03).add(4)).mul(ws.z)).add(noise(p.x.mul(.2),p.z.mul(.2)).mul(ws.y))).mul(steep),cast=noise(p.x.mul(.018),p.z.mul(.018));
-  const rock=float(.6).add(layers.mul(.24)).add(crag.mul(.22)).add(cells.mul(.22)).sub(smoothstep(.72,1,fract(step)).mul(.1)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
+  // Four patterns at once (grain.js), laid from three sides.
+  const lean=(a,b)=>[a.mul(.83).add(b.mul(.56)),b.mul(.83).sub(a.mul(.56))],tri=(f,o=0)=>grain(...lean(p.z,p.y),f,o).mul(ws.x).add(grain(...lean(p.x,p.y),f,o+.37).mul(ws.z)).add(grain(...lean(p.x,p.z),f,o).mul(ws.y)).toVar();
+  const close=tri(1.7),mid=tri(.22,.3),wide=grain(p.x,p.z,.05,.7).toVar(),tuft=grain(p.x,p.z,4.3,.15).toVar();
+  const fine=close.r.mul(.16).add(close.a.mul(.1)).add(.87);
+  // Layers run level across a face, warped a little; facets, ledges and flecks break them up.
+  const warp=wide.r,layers=grain(p.x.add(p.z).mul(.03),p.y.add(warp.mul(6)),.5).r,crag=mid.r.mul(.65).add(mid.a.mul(.35)),fleck=close.a,cells=mid.g,chips=close.g,shelf=fract(p.y.mul(.28).add(warp.mul(2.4)));
+  const gully=smoothstep(.56,.84,grain(p.z,p.y.mul(.3),.1,.5).r.mul(ws.x).add(grain(p.x,p.y.mul(.3),.1,.2).r.mul(ws.z)).add(mid.b.mul(ws.y))).mul(steep),cast=wide.b;
+  const rock=float(.6).add(layers.mul(.24)).add(crag.mul(.22)).add(cells.mul(.22)).sub(smoothstep(.72,1,shelf).mul(.1)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
   // Snow: where the ground's own paint is white, with an edge broken at two scales.
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   // A world without snow (look.bare) keeps pale ground, as dust or a worn road, as it is.
   const snowy=dry?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
-  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(tri(.11,13).sub(.5).mul(.6)).add(tri(.55,15).sub(.5).mul(.22)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=tri(.28,17);
-  const lush=mix(vec3(1),vec3(.8,1,.74),smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(snowy.oneMinus())),ground=paint.mul(lush).mul(grain).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.34,.5,.2).mul(grain),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
+  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(mid.b.sub(.5).mul(.9)).add(close.b.sub(.5).mul(.34)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=mid.b;
+  // Grass is no single green: clover and dry stalks lie in patches, and between the tufts it
+  // is dark. Seen from far off all of that blurs into one even, deeper color.
+  const green=smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(smoothstep(-.1,.02,paint.y.sub(paint.x))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
+  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green),ground=paint.mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
   const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
   // Below the snow's edge lies a band of scree: broken grey stone between snow and grass.
   const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
   m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
-  const bumped=bumpMap(cells.mul(3.2).add(chips.mul(.9)).add(ledge.mul(.55)).add(crag.mul(.9)).add(layers.mul(.5)).sub(gully.mul(.7)).add(fleck.mul(.3)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.6).add(cells.mul(.8)).mul(edge)).add(grain.mul(.15)),float(1.6));m.normalNode=peaks?bumped.add(transformNormalToView(up).sub(normalView)).normalize():bumped;return m;
+  // The same patterns as height, in metres.
+  const height=cells.mul(1.5).add(crag.mul(.9)).add(chips.mul(.16)).add(layers.mul(.5)).sub(gully.mul(.7)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.5).add(cells.mul(.12)).mul(edge)).add(tuft.g.mul(-.05).add(close.r.mul(.07)).mul(steep.oneMinus()).mul(edge.oneMinus()));
+  m.normalNode=relief(peaks?normalView.add(transformNormalToView(up).sub(normalView)).normalize():normalView,height);return m;
 }
 // Streets, paving and lawns of the ground: their picture from above where it reaches, with
 // the fine grain of the graphics card over it.
@@ -101,13 +107,13 @@ function painted(two){
 // Leaves turn their own way, so their shade varies with a slow and a quick grain, and small
 // leafy bumps break each clump's light into sun and shade. Tops catch more of the sky.
 function leaves(){
-  const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,n=noise(p.x.mul(2.3),p.z.mul(2.3).add(p.y.mul(1.7))).mul(.3).add(noise(p.x.mul(9),p.y.mul(9).add(p.z.mul(5))).mul(.22)).add(.66);
-  const leafy=noise(p.x.mul(5.5).add(p.y.mul(2.1)),p.z.mul(5.5).sub(p.y.mul(3.3))),sun=mix(float(.8),float(1.12),normalWorld.y.mul(.5).add(.5));
-  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);m.normalNode=bumpMap(leafy.add(n.mul(.5)),float(.7));return m;
+  const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,g=grain(p.x.add(p.y.mul(.7)),p.z.sub(p.y.mul(.6)),2.6).toVar(),n=g.r.mul(.34).add(g.a.mul(.2)).add(.64),sun=mix(float(.8),float(1.12),normalWorld.y.mul(.5).add(.5));
+  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);m.normalNode=relief(normalView,g.g.mul(-.12).add(g.r.mul(.1)));return m;
 }
 // A building that a tornado has hit: its own colors, dulled by dust and darkened in broken
 // patches. One such material is kept for each material it replaces.
 const dust=()=>{const p=positionWorld,broken=smoothstep(.55,.7,noise(p.x.mul(.9).add(p.y.mul(.6)),p.z.mul(.9).sub(p.y.mul(.4))));return vec4(.64,.58,.5,1).mul(float(1).sub(broken.mul(.55)));};
+const soaked=new WeakSet(),soakOnce=m=>{if(!soaked.has(m)){soaked.add(m);soak(m);}};
 const bruised=new Map();
 function battered(m){
   if(!m?.colorNode)return m;if(bruised.has(m))return bruised.get(m);
@@ -116,22 +122,34 @@ function battered(m){
 // What is left of a tree after a fire.
 const soot=(()=>{const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld;m.colorNode=vec4(vec3(.07,.06,.05).mul(noise(p.x.mul(3),p.z.mul(3).add(p.y.mul(2))).mul(.6).add(.7)),1);m.roughnessNode=float(1);return m;})();
 // Water: its own color for depth and foam, waves that move with the run's clock, and the
-// haze of the sky on it at a glancing angle. Under an open sky the light itself brings the
-// mirror picture, and far waves, too small to see, blur it instead of glittering.
-function sea(){
-  const m=new THREE.MeshStandardNodeMaterial({transparent:false}),p=positionWorld,t=clock;
-  const wave=(s,k,dx,dz)=>noise(p.x.mul(s).add(t.mul(dx)),p.z.mul(s*k).add(t.mul(dz)));
-  const nx=wave(.9,2.2,.11,.05).sub(.5).mul(.6).add(wave(3.1,1.6,-.2,.31).sub(.5).mul(.3)),nz=wave(.7,2.8,.07,-.09).sub(.5).mul(.6).add(wave(2.7,1.9,.24,.17).sub(.5).mul(.3));
-  const calm=smoothstep(40,420,positionWorld.sub(cameraPosition).length()).mul(mirror),rough=float(.18).add(swell.mul(.5)).mul(calm.mul(.8).oneMinus()),normal=vec3(nx.mul(rough),1,nz.mul(rough)).normalize(),base=attribute('paint','vec3'),view=positionViewDirection.negate(),facing=clamp(dot(normalView,positionViewDirection),0,1),fresnel=float(.02).add(float(.98).mul(pow(facing.oneMinus(),5)));
-  m.colorNode=vec4(mix(base,haze,fresnel.mul(.8).mul(mirror.oneMinus())),1);
-  m.normalNode=transformNormalToView(normal);m.roughnessNode=float(.08).add(calm.mul(.14));m.metalnessNode=float(0);m.emissiveNode=vec3(0);
+// haze of the sky on it at a glancing angle. Under an open sky it is a true mirror: `glass` is
+// the scene drawn from below the surface, and the waves bend it. Without one, as on a phone,
+// the light itself brings the sky's color. Waves too small to see blur the mirror.
+function sea(glass){
+  const m=new THREE.MeshStandardNodeMaterial({transparent:false}),p=positionWorld,t=clock,wave=(f,k,dx,dz,o)=>grain(p.x.add(t.mul(dx/f)),p.z.mul(k).add(t.mul(dz/f)),f,o);
+  const long=wave(.16,1.7,.05,.03,.1).toVar(),one=wave(.9,2.2,.11,.05,.4).toVar(),two=wave(3.1,1.6,-.2,.31,.8).toVar(),nx=one.r.sub(.5).mul(.6).add(two.r.sub(.5).mul(.34)).add(long.r.sub(.5).mul(.3)),nz=one.b.sub(.5).mul(.9).add(two.b.sub(.5).mul(.5)).add(long.b.sub(.5).mul(.4));
+  const away=positionWorld.sub(cameraPosition).length(),calm=smoothstep(40,420,away).mul(mirror),rough=float(.2).add(swell.mul(.5)).mul(calm.mul(.6).oneMinus()),normal=vec3(nx.mul(rough),1,nz.mul(rough)).normalize(),base=attribute('paint','vec3'),facing=clamp(dot(transformNormalToView(normal),positionViewDirection),0,1),fresnel=float(.02).add(float(.98).mul(pow(facing.oneMinus(),5)));
+  m.normalNode=transformNormalToView(normal);m.roughnessNode=float(.08).add(calm.mul(.14));m.metalnessNode=float(0);
+  if(glass){
+    // A little more mirror than a flat pool has, since a wave always turns some of its faces away.
+    const strong=clamp(fresnel.mul(1.3).add(.05),0,1).toVar(),bent=glass.rgb;glass.uvNode=glass.uvNode.add(vec2(nx,nz).mul(rough).mul(mix(float(.5),float(.16),calm)));
+    m.colorNode=vec4(base.mul(strong.oneMinus()),1);m.emissiveNode=bent.mul(strong);m.envNode=skylight(true);
+  }else{m.colorNode=vec4(mix(base,haze,fresnel.mul(.8).mul(mirror.oneMinus())),1);m.emissiveNode=vec3(0);}
   return m;
 }
-
 // Ground, buildings, trees and things stand on a layer of their own too, where the shade of
 // hollows is measured. The sky, clouds, people and weather don't, nor do tufts of
 // grass, wildflowers and other small things on the ground, which that shade would only darken.
-const FIRM=7,firm=o=>{o.userData.firm=true;o.layers.enable(FIRM);return o;},stand=o=>{o.layers.set(0);if(o.userData.firm)o.layers.enable(FIRM);};
+// What the water mirrors has a layer too: everything but the water, grass, people and weather.
+const FIRM=7,GLASS=8,firm=o=>{o.userData.firm=true;o.layers.enable(FIRM);return shiny(o);},shiny=o=>{o.userData.shiny=true;o.layers.enable(GLASS);return o;},stand=o=>{o.layers.set(0);if(o.userData.firm)o.layers.enable(FIRM);if(o.userData.shiny)o.layers.enable(GLASS);};
+// The air: haze that grows with distance, paler toward the sun, and mist that lies low and
+// drifts, deepest over water and hollows.
+const mist={most:uniform(0),top:uniform(1),deep:uniform(4),color:uniform(new THREE.Color()),sun:uniform(new THREE.Color())};
+function air(){
+  const p=positionWorld,ray=p.sub(cameraPosition),far=length(ray),far01=rangeFogFactor(hazeNear,hazeFar).mul(hazeMost),drift=grain(p.x.add(clock.mul(.5)),p.z.mul(1.6).add(clock.mul(.16)),.03).b;
+  const low=exp(max(p.y.sub(mist.top),0).div(mist.deep).negate()).mul(smoothstep(.3,.72,drift).mul(.85).add(.15)).mul(float(1).sub(exp(far.mul(-.012)))).mul(mist.most),all=float(1).sub(float(1).sub(far01).mul(float(1).sub(low))),toward=pow(clamp(dot(ray.div(far),sunWay),0,1),6);
+  return fog(mix(haze,mist.color,low.div(max(all,.001))).add(mist.sun.mul(toward)),all);
+}
 export class WorldView{
   constructor(canvas,{force,phone=false}={}){
     this.canvas=canvas;this.phone=phone;this.places=new Map();this.pieces=new Map();this.jobs=[];this.look={yaw:0,tilt:0,zoom:1};
@@ -147,7 +165,14 @@ export class WorldView{
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
     setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:g=>painted(g.two)});this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
-    scene.fogNode=fog(haze,rangeFogFactor(hazeNear,hazeFar).mul(hazeMost));this.skylight=skylight();this.finish();
+    scene.fogNode=air();this.skylight=skylight();
+    // The mirror of the water: the scene from below its surface, at half size. It follows the
+    // eye at once, and otherwise every other picture, since little moves in it.
+    if(!this.phone){
+      const glass=this.glass=reflector({resolutionScale:.5,bounces:false}),base=glass.reflector,draw=base.updateBefore.bind(base),seen=new THREE.Matrix4();let turn=0;glass.target.rotation.x=-Math.PI/2;scene.add(glass.target);
+      base.updateBefore=frame=>{const eye=frame.camera;if(eye!==this.camera)return;const still=seen.equals(eye.matrixWorld)&&base.hasOutput&&!this.fresh;if(still&&++turn%2)return;seen.copy(eye.matrixWorld);base.getVirtualCamera(eye).layers.set(GLASS);return draw(frame);};
+    }
+    this.sea=sea(this.glass&&!this.phone?this.glass:null);this.lake=sea(null);this.finish();
   }
   finish(){
     const {scene,camera}=this,pipe=this.pipe=new THREE.RenderPipeline(this.renderer),main=this.main=pass(scene,camera,{samples:4}),color=main.getTextureNode(),glow=this.glow=bloom(color,.25,.6,.9);let soft=null;
@@ -157,7 +182,7 @@ export class WorldView{
     if(!this.phone){
       const plain=new THREE.NodeMaterial();plain.side=THREE.DoubleSide;plain.fragmentNode=vec4(normalView.normalize(),1);
       const first=this.first=pass(scene,camera);first.transparent=false;first.overrideMaterial=plain;first.setResolutionScale(.5);first.setLayers(this.firm=new THREE.Layers());
-      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.5;soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
+      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.5;shade.samples.value=8;soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
     }
     const edge=clamp(length(screenUV.sub(vec2(.5,.47)).mul(vec2(1.4,1))).sub(.45).mul(.9),0,1);pipe.outputColorTransform=false;
     const picture=lit=>Fn(()=>{const c=film(lit.add(glow.rgb)),g=grade(pow(c,vec3(1/2.1)));return vec4(mix(g,vec3(.01,.06,.13),edge.mul(.3)),1);})();
@@ -240,12 +265,13 @@ export class WorldView{
     for(const m of [...solid.flat(),...corner,leaf,dirt,flat,street,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
       // A part meant for a picture that came out empty is painted at its corners instead.
-      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'?dirt:g.group==='level'?street:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
-      if(g.group==='water'){const w=firm(new THREE.Mesh(geometry(g),sea()));w.receiveShadow=true;parent.add(w);return w;}
+      let material=g.kind==='atlas'?own?.[g.two?1:0]??corner[g.two?1:0]:g.kind==='leaf'?leaf:g.group==='ground'||look.turf&&g.group==='level'?dirt:g.group==='level'?street:g.group==='flat'&&!g.two?lain:floor&&!g.two?flat:corner[g.two?1:0];
+      if(g.group==='water'){const w=new THREE.Mesh(geometry(g),look.open?this.sea:this.lake);w.userData.firm=true;w.layers.enable(FIRM);w.receiveShadow=true;parent.add(w);return w;}
       const x=new THREE.Mesh(geometry(g),material);if(!floor||g.kind==='leaf'&&g.group!=='tuft'||g.group&&g.kind!=='leaf')firm(x);x.castShadow=g.group!=='ground';x.receiveShadow=true;parent.add(x);return x;
     };
     for(const g of open){mesh(g,group,solid[0],true);yield;}
-    const parts=[];for(const [i,list] of objects.entries()){const own=new THREE.Group(),tree=!!city.objects[i].tree;for(const g of list)if(!tree||!rooted(g))mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf');group.add(own);parts.push(own);yield;}
+    const holders=new Set();for(let o=SEED-1;o<raw.plants.length;o+=SEED)if(raw.plants[o]>=0)holders.add(raw.plants[o]);
+    const parts=[];for(const [i,list] of objects.entries()){const own=new THREE.Group(),tree=!!city.objects[i].tree;for(const g of list)if(!tree||!rooted(g))mesh(g,own,solid[1]);own.userData.leafy=list.some(g=>g.kind==='leaf')||holders.has(i);group.add(own);parts.push(own);yield;}
     // Trees are drawn together (grove.js). Each keeps its part above, which only says how it stands.
     const trees=objects.flatMap((list,i)=>city.objects[i].tree&&list.some(rooted)?[i]:[]),grove=trees.length?new Grove(trees):null,kinds=new Map();
     trees.forEach((i,row)=>{for(const g of objects[i])if(rooted(g)){const key=(g.kind==='leaf'?'leaf':'corner')+(g.two?2:1);if(!kinds.has(key))kinds.set(key,{kind:g.kind,two:g.two,list:[]});kinds.get(key).list.push({g,row});}});
@@ -253,13 +279,17 @@ export class WorldView{
       const all=yield* together(list),shape=geometry(all),m=kind==='leaf'?leaves():painted(two);shape.setAttribute('tree',new THREE.BufferAttribute(all.R,1));soak(m);
       const x=firm(new THREE.Mesh(shape,grove.root(m,{dust:dust(),soot})));x.frustumCulled=false;x.castShadow=x.receiveShadow=true;group.add(x);yield;
     }
-    const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);
+    // Trees and shrubs of the shared models, and the grass between them (forest.js).
+    const roots=new Roots([...holders]);yield;
+    for(const x of planted(raw.plants,roots,{unit:UNIT,near:(x,z)=>Math.hypot(x-60/UNIT,z+10/UNIT)<112,dust:dust(),soot})){soakOnce(x.material);group.add(x.castShadow?firm(x):shiny(x));yield;}
+    if(raw.grass)for(const x of meadow(raw.grass.blades,raw.grass.near)){soakOnce(x.material);group.add(x);yield;}
+    const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);dome.traverse(o=>{if(o.isMesh)shiny(o);});
     // Nothing of it shows before arrange says so.
     group.visible=false;this.scene.add(group);
     // Clouds beyond the peaks, for a world whose look has them.
     const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
-    const made={group,parts,grove,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
-    if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();old.grove?.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
+    const made={group,parts,grove,roots,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
+    if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();old.grove?.dispose();old.roots.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
   // Boats, sails and everything else that moves, each painted once onto its own picture.
@@ -363,7 +393,7 @@ export class WorldView{
       part.quaternion.copy(turn);part.position.copy(base).sub(base.clone().multiply(part.scale).applyQuaternion(turn));if(!t.tree)part.position.y-=t.k*Math.min(part.userData.tall*.55,metres(0,0,90).y);
     });
     place.parts.forEach((part,i)=>{const look=(char?.get(i)||0)>.5?'burnt':(torn?.get(i)?.k||0)>.35?'torn':'own';if((part.userData.look??'own')===look)return;part.userData.look=look;part.traverse(x=>{if(!x.isMesh)return;x.userData.own??=x.material;x.material=look==='burnt'?soot:look==='torn'?battered(x.userData.own):x.userData.own;});});
-    place.grove?.stand(place.parts,i=>({burnt:BURNT,torn:TORN})[place.parts[i].userData.look]??WHOLE);
+    const marked=i=>({burnt:BURNT,torn:TORN})[place.parts[i].userData.look]??WHOLE;place.grove?.stand(place.parts,marked);place.roots.stand(place.parts,marked);
     sky.night.value=night;sky.power.value=night+.3*day;glowing.value=night;clock.value=v.t;
     const dir=metres(light.dir[0]*600,light.dir[1]*600,light.dir[2]*600),mid=metres(60,-10,0);this.sun.position.copy(mid).add(dir.normalize().multiplyScalar(300));this.sun.target.position.copy(mid);sunWay.value.copy(dir).normalize();
     this.sun.color.setRGB(...light.sun);
@@ -386,6 +416,9 @@ export class WorldView{
     const front=take.weather||(v.squall?squall(v,v.world==='wild'||!!city.climate?.light?.snow):undefined),w=this.weather.update(front,this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
     this.openSky(look,{city,dir,day,night,gloom:front?.squall||0,flash:w.flash,time:v.t});
+    // What the plants and the air need to know of the moment.
+    season.time.value=v.t;season.wind.value=.3+swell.value*1.3;season.snow.value=light.snow?1:0;season.way.value.copy(sunWay.value);season.sun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity/PI);
+    const {mist:fogs=[0,1,4]}=look,damp=.12+.9*Math.max(0,1-Math.abs(dir.y)*3.2)+1.2*(front?.squall||0)+.35*night;mist.most.value=Math.min(.85,fogs[0]*damp);mist.top.value=fogs[1];mist.deep.value=fogs[2]*(1+.8*(front?.squall||0));mist.color.value.copy(haze.value).lerp(this.sun.color,.12*day).multiplyScalar(1.08);mist.sun.value.copy(season.sun.value).multiplyScalar(.12);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     const at=w=>({...w,id:w.exact??((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
@@ -435,8 +468,8 @@ export class WorldView{
       if(gone()){this.held=false;this.size(...full);return false;}
       do{this.arrange(run,at,calm);await rest();while(this.crowd.work(7))await rest();}while(this.short);
       this.arrange(run,at,calm);this.held=true;const fresh=[];this.scene.traverseVisible(o=>{if(drawn(o)&&!seen.has(key(o))){seen.add(key(o));fresh.push(o);}});
-      for(const o of fresh){await this.compiled(o);await rest();}
-      if(at===time){await this.main.compileAsync(this.renderer).catch(()=>{});await rest();}
+      // All shaders of a moment at once: the graphics card makes several side by side.
+      await this.main.compileAsync(this.renderer).catch(()=>{});await rest();
       for(const o of fresh)o.visible=false;let some=1;
       while(fresh.length){for(const o of fresh.splice(0,some))o.visible=true;const start=performance.now();draw();some=performance.now()-start<8?some*2:Math.max(1,some>>1);await rest();}
     }

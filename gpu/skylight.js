@@ -23,15 +23,16 @@ export const billows=way=>{
 // and 1 for a matt surface.
 class Skylight extends THREE.Node{
   static get type(){return 'Skylight';}
-  constructor(){super('vec3');}
+  // A `matt` one leaves mirrors dark, for water that brings its own picture of the scene.
+  constructor(matt=false){super('vec3');this.matt=matt;}
   setup(builder){
     const way=vec3(builder.context.getUV(this,builder)).toVar(),blur=float(builder.context.getTextureLevel(this)),{high,low,fill,ground,warm,sun}=heaven;
     const open=mix(low,high,pow(clamp(way.y,0,1),.55)).mul(mix(float(1),billows(way).mul(.9).add(.5),sky.gloom)),mirror=mix(ground,open,smoothstep(-.06,.04,way.y));
     const matt=mix(ground,fill,clamp(way.y.mul(.5).add(.5),0,1)).add(warm.mul(pow(max(dot(way,sun),0),2)));
-    return mix(mirror,matt,smoothstep(.2,.65,blur));
+    return mix(this.matt?vec3(0):mirror,matt,smoothstep(.2,.65,blur));
   }
 }
-export const skylight=()=>new Skylight();
+export const skylight=matt=>new Skylight(matt);
 
 // Takes over the light of `air`, the lamp that stands for the sky in the other worlds, with
 // everything that night, weather and lightning have already done to it.

@@ -11,14 +11,17 @@
 //     the ground under eaves and trees fall into soft shade, and a storm clouds it over.
 //     fill is the strength of its light against PLAIN's, warm the glow from the sun's side,
 //     nook how dark a hollow gets and reach how many metres it is felt
+//   turf: how many tufts of grass grow on the open ground (maker.js)
+//   mist: how thick mist lies over low ground, the height in metres where it starts to thin,
+//     and how many metres it takes to do so
 //   grade: the finish of the picture. color is its saturation, depth its contrast, and dark
 //     and light tint the shadows and the highlights
 // Worlds by their spec's name: wild is the alpine valley, island is Tidehaven, alien is Glowwood,
 // city is Sunport, metro is Meridian City, dystopia is Ashport, orbit is the colonies and
 // office is the office tower's town.
 export const LOOKS={
-  wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5,open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.24,depth:.3,dark:[.95,1,1.07],light:[1.01,1,.99]}},
-  island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5,open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.22,depth:.28,dark:[.95,1,1.06],light:[1.01,1,.99]}},
+  wild:{sun:.3,sky:.45,haze:[70,950,.55],peaks:true,clouds:5,turf:60000,mist:[.34,1.5,5],open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.1,depth:.3,dark:[.95,1,1.07],light:[1.01,1,.99]}},
+  island:{sun:.26,sky:.4,haze:[80,1100,.5],peaks:true,clouds:5,turf:52000,mist:[.22,1,4],open:{fill:1,warm:.06,nook:.8,reach:4},grade:{color:1.12,depth:.28,dark:[.95,1,1.06],light:[1.01,1,.99]}},
   alien:{sun:.22,sky:.36,haze:[60,900,.6],peaks:true,clouds:4},
   city:{sun:.28,sky:.42,haze:[90,1300,.5],peaks:true,clouds:5},
   metro:{sun:.28,sky:.42,haze:[90,1400,.5],peaks:true,clouds:5},

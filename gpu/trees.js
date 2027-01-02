@@ -2,7 +2,8 @@
 // is a trunk with whorls of drooping, ridged branches that shorten toward a leader, and a
 // broadleaf tree a forked trunk under a crown of many small, uneven clumps of leaves. Both
 // keep the colors, materials and sizes of the canvas player's trees, and lose detail with
-// distance as they do.
+// distance as they do. A model with a list `planted` only takes down where each tree and
+// shrub stands, and forest.js draws them all from a few shared models.
 import { chance,surface } from '../web/architect.js';
 import { TAU } from '../web/art.js';
 import { blob,boulder,canopy,needle,smooth } from '../web/landscape.js';
@@ -11,6 +12,7 @@ import { blob,boulder,canopy,needle,smooth } from '../web/landscape.js';
 const bark=surface('plain','#5c4636',{grain:.45});
 
 export function pine(m,a,b,z,s,color,seed=1,lod=0){
+  if(m.planted){m.planted.push([0,a,b,z,s,color,seed,lod]);return;}
   const mat=needle(color),tall=(24+chance(seed,3)*9)*s,lean=[(chance(seed,7)-.5)*.07,(chance(seed,8)-.5)*.07],f=m.face(40*s,tall,z,seed);
   const tiers=lod===2?4:lod?7:11,arms=lod===2?7:lod?8:9,ridged=lod<2,at=h=>[a+lean[0]*(h-z),b+lean[1]*(h-z)];
   if(lod<2)m.bar([a,b,z-1],[...at(z+tall*.42),z+tall*.42],.85*s,bark,5);
@@ -30,6 +32,7 @@ export function pine(m,a,b,z,s,color,seed=1,lod=0){
   }
 }
 export function broadleaf(m,a,b,z,s,color,seed=1,lod=0){
+  if(m.planted){m.planted.push([1,a,b,z,s,color,seed,lod]);return;}
   const mat=canopy(color),crown=z+(lod===2?9.5:13.5)*s,wide=(lod===2?5.6:6.4)*s*(.9+chance(seed,4)*.25),deep=wide*.8;
   if(lod<2){m.bar([a,b,z-1],[a+s*.5,b,z+8.5*s],.95*s,bark,6);if(!lod)for(const q of [.6,2.5,4.4])m.bar([a+s*.45,b,z+7*s],[a+Math.cos(q+seed)*4.4*s,b+Math.sin(q+seed)*4.4*s,z+12.5*s],.45*s,bark,4);}
   // Clumps lie over the crown's outside, upper ones smaller, around a few inner ones.
@@ -67,7 +70,7 @@ export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,w
 // Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
 // so that no slope below the snow lies bare. The herd's meadow keeps its grass and flowers
 // but no shrubs or stones, and so do the foxes' trails, so the animals walk clear.
-const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),shrubs=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'].map(x=>canopy(x));
+const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),greens=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'],shrubs=greens.map(x=>canopy(x));
 // The grass of the tufts, which gets a mesh of its own (maker.js).
 export const TUFTS=new Set(grassy);
 // Where the valley's foxes trot: centers and radii of their loops.
@@ -82,9 +85,12 @@ export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150}
     if(kind<.24&&!herd(a,b)){
       // A shrub: a few rough clumps of leaves around a low center.
       const n=3+Math.floor(chance(i,24)*3),r=(1.3+chance(i,25)*1.4)*k;
+      if(m.planted){m.planted.push([2,a,b,z-r*.15,r*1.75,greens[i%4],i,q<420?0:q<700?1:2]);continue;}
       for(let j=0;j<n;j++){const t=j*2.4+i,o=j?r*.9:0;blob(m,a+Math.cos(t)*o,b+Math.sin(t)*o,z+r*.75,r*(.75+chance(j,i)*.4),r*(.75+chance(i,j)*.4),r*.7,shrubs[(i+j)%4],[3,5],.3,i*7+j);}
     }else if(kind<.3&&!herd(a,b)){boulder(m,a,b,z,(1.2+chance(i,26)**2*4)*k,c.rock,i);}
     else if(kind<.72){
+      // A planted ground gets a whole meadow of grass instead (maker.js).
+      if(m.planted)continue;
       // A tuft of grass: blades that lean out from one root.
       const tall=(2.2+chance(i,27)*1.8)*k,mat=grassy[i%3];
       for(let j=0;j<7;j++){const t=j/7*TAU+i,lean=.5+chance(j,i)*.6,w=.32*k,base=[a+Math.cos(t)*.4*k,b+Math.sin(t)*.4*k],n=[Math.cos(t)*.5,Math.sin(t)*.5,.85];

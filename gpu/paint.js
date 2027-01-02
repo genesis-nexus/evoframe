@@ -58,9 +58,11 @@ export class Painter{
   *finishing(){return picture(yield* this.painting());}
   *painting(){
     let k=this.density;const pad=2,list=this.faces.filter(f=>f.box[2]>f.box[0]&&f.box[3]>f.box[1]);
-    const fit=k=>{let x=0,y=0,row=0;for(const f of [...list].sort((p,q)=>(q.box[3]-q.box[1])*q.detail-(p.box[3]-p.box[1])*p.detail)){const w=Math.ceil((f.box[2]-f.box[0])*k*f.detail)+pad*2,h=Math.ceil((f.box[3]-f.box[1])*k*f.detail)+pad*2;if(w>this.size)return false;if(x+w>this.size){x=0;y+=row;row=0;}f.at=[x,y,w,h];x+=w;row=Math.max(row,h);}return y+row<=this.size;};
+    const fit=(k,wide=this.size)=>{let x=0,y=0,row=0;for(const f of [...list].sort((p,q)=>(q.box[3]-q.box[1])*q.detail-(p.box[3]-p.box[1])*p.detail)){const w=Math.ceil((f.box[2]-f.box[0])*k*f.detail)+pad*2,h=Math.ceil((f.box[3]-f.box[1])*k*f.detail)+pad*2;if(w>wide)return false;if(x+w>wide){x=0;y+=row;row=0;}f.at=[x,y,w,h];x+=w;row=Math.max(row,h);}return y+row<=wide;};
     while(!fit(k)){k*=.85;if(late())yield;}
-    const size=this.size,color=new Uint8Array(size*size*4),light=new Uint8Array(size*size*4);
+    // A small place gets a small picture: it paints, loads and blurs so much faster.
+    let size=this.size;while(size>256&&fit(k,size/2))size/=2;fit(k,size);
+    const color=new Uint8Array(size*size*4),light=new Uint8Array(size*size*4);
     for(const f of list){
       const [x0,y0,w,h]=f.at,[u0,v0]=f.box,place=this.affine(f),kk=k*f.detail;
       for(let j=0;j<h;j++){if(late())yield;for(let i=0;i<w;i++){
