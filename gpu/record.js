@@ -78,11 +78,12 @@ export const firmament=bloom;
 export const skyFor=bloom;
 export const globe=()=>null;
 // Animals are small models at a screen point. The graphics card needs the floor point, the
-// direction, how far along its stride the animal is, and its size as the canvas would draw it.
-export const prop=(b,name,draw,angle=0,turns=48,{stride=null}={})=>({name,draw,angle,stride});
+// direction, how far along its stride the animal is, where it holds its head, and its size as
+// the canvas would draw it.
+export const prop=(b,name,draw,angle=0,turns=48,{stride=null,head}={})=>({name,draw,angle,stride,head});
 export function drawProp(b,shots,x,y,{size=1}={}){
   const p=point(x,y),cam=take.city?.cam;if(!p||!shots||!cam)return;
-  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
+  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,head:shots.head,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
 }
 // Headings are measured from the first floor axis toward the far side of the second.
 export function stage(b,v,city,c,{show},ground=()=>0){

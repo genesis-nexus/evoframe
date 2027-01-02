@@ -3,7 +3,7 @@
 // colored its own way, swaying in the wind, with the sun glowing through its leaves. A wood
 // costs a few numbers for each tree, so it loads at once and can afford far more detail.
 import * as THREE from 'three/webgpu';
-import { Fn,attribute,cameraViewMatrix,clamp,cos,dot,float,int,ivec2,max,mix,normalLocal,normalWorld,normalize,positionGeometry,positionViewDirection,positionWorld,pow,select,sin,smoothstep,textureLoad,transformDirection,uniform,varying,vec3,vec4 } from 'three/tsl';
+import { Fn,abs,attribute,cameraViewMatrix,clamp,cos,dot,float,int,ivec2,max,mix,normalLocal,normalWorld,normalize,positionGeometry,positionViewDirection,positionWorld,pow,select,sin,smoothstep,textureLoad,transformDirection,uniform,varying,vec3,vec4 } from 'three/tsl';
 import { chance } from '../web/architect.js';
 import { TAU } from '../web/art.js';
 import { grain } from './grain.js';
@@ -12,14 +12,17 @@ import { daylight } from './skylight.js';
 export const PINE=0;
 export const BROAD=1;
 export const SHRUB=2;
+export const FLOWER=3;
+export const WHEAT=4;
 // The numbers that a planted thing takes in the list from the worker (maker.js).
 export const SEED=11;
 export const BLADE=8;
 // Of each kind this many different models: near, farther off and far away.
 const SORTS=[3,2,1];
 // Set for each picture: the run's clock, how far it is day, the wind, the sun's light, how much snow lies, and
-// the color of things in the sun's glow.
-export const season={time:uniform(0),wind:uniform(.3),sun:uniform(new THREE.Color()),way:uniform(new THREE.Vector3(0,1,0)),snow:uniform(0),day:uniform(1)};
+// the color of things in the sun's glow. `scene` is a spot seen close by: x and z, how far fine
+// grass reaches there, and from 0 to 1 how close the eye has come.
+export const season={time:uniform(0),wind:uniform(.3),sun:uniform(new THREE.Color()),way:uniform(new THREE.Vector3(0,1,0)),snow:uniform(0),day:uniform(1),scene:uniform(new THREE.Vector4(0,0,1,0))};
 
 // ---- Models ------------------------------------------------------------------
 // In the scene's own units for a tree of size 1, standing on the origin, height up.
@@ -99,6 +102,42 @@ function broad(sort,lod,shrub=false){
   return m;
 }
 const clampUnit=x=>Math.min(1,Math.max(0,x));
+// Wildflowers on thin stems: a ring of petals round a yellow heart. From far off, just heads.
+function flowers(sort,lod){
+  const m=new Shape(),q=sort*13+5,many=lod?4:5,petals=lod?4:6;
+  for(let i=0;i<many;i++){
+    const t=i*2.4+q,r=i?1.05*Math.sqrt(i/many)*1.5:.1,x=Math.cos(t)*r,z=Math.sin(t)*r,tall=1.35+chance(i,q)*1.1,lean=[(chance(q,i)-.5)*.5,(chance(i+3,q)-.5)*.5],top=[x+lean[0],tall,z+lean[1]],size=.34+chance(i,q+4)*.14;
+    const a=m.at([x-.035,-.2,z],[0,1,0],.5,0,.4),b=m.at([x+.035,-.2,z],[0,1,0],.5,0,.4),c=m.at(top,[0,1,0],.9,0,.4);m.tri(a,b,c);
+    const heart=m.at([top[0],top[1]+.03,top[2]],[0,1,0],1,0,.2),tilt=[lean[0]*.8,lean[1]*.8];
+    for(let j=0;j<petals;j++){
+      const e=j/petals*TAU+i,f=e+TAU/petals*.52,g=e-TAU/petals*.52,at=(w,k,up)=>[top[0]+Math.cos(w)*size*k,top[1]+up-(Math.cos(w)*tilt[0]+Math.sin(w)*tilt[1])*size*k,top[2]+Math.sin(w)*size*k],n=[Math.cos(e)*.35,1,Math.sin(e)*.35];
+      const l=m.at(at(g,.62,.05),n,.92),r1=m.at(at(f,.62,.05),n,.92),p=m.at(at(e,1.05,-.02),n,1.1);if(lod){m.tri(heart,l,p);m.tri(heart,p,r1);}else{const h=m.at([top[0],top[1],top[2]],n,.75);m.tri(h,l,p);m.tri(h,p,r1);}
+    }
+    if(!lod)for(let j=0;j<5;j++){const w=j/5*TAU,v=(j+1)/5*TAU,k=size*.27;m.tri(heart,m.at([top[0]+Math.cos(w)*k,top[1]+.035,top[2]+Math.sin(w)*k],[0,1,0],.9,0,.2),m.at([top[0]+Math.cos(v)*k,top[1]+.035,top[2]+Math.sin(v)*k],[0,1,0],.9,0,.2));}
+  }
+  return m;
+}
+// A handful of wheat: stalks with a leaf, and heavy ears that nod.
+function wheat(sort,lod){
+  const m=new Shape(),many=lod?7:9;for(let i=0;i<many;i++){
+    const t=i*2.4+.7,c=Math.cos(t),s=Math.sin(t),r=1.5*Math.sqrt((i+.4)/many),x=c*r,z=s*r,tall=4.1+chance(i,17)*1.3,a=chance(17,i)*TAU,C=Math.cos(a),D=Math.sin(a),w=lod?.12:.06,top=[x+C*.35,tall,z+D*.35],n=[C*.4,1,D*.4];
+    m.tri(m.at([x-D*w,0,z+C*w],n,.42),m.at([x+D*w,0,z-C*w],n,.42),m.at(top,n,.85,.3));
+    const ear=lod?.2:.11,tip=[top[0]+C*.7,tall+.35,top[2]+D*.7],low=[top[0]-C*.05,tall-.25,top[2]-D*.05],mid=[(tip[0]+low[0])/2,(tip[1]+low[1])/2,(tip[2]+low[2])/2];
+    for(const [u,v,q] of lod?[[-D,C,1]]:[[-D,C,1],[C*.5,D*.5,.85]]){const l=m.at([mid[0]+u*ear,mid[1]+.12,mid[2]+v*ear],n,1,.6),e=m.at([mid[0]-u*ear,mid[1]-.12,mid[2]-v*ear],n,.9*q,.5),p=m.at(low,n,.7,.3),o=m.at(tip,n,1.12,1);m.tri(p,l,o);m.tri(p,o,e);}
+    if(!lod)m.tri(m.at([x,tall*.45,z],n,.6),m.at([x-D*.09+C*.3,tall*.62,z+C*.09+D*.3],n,.75,.3),m.at([x-C*1.1,tall*.5,z-D*1.1],n,.9,.5));
+  }
+  return m;
+}
+// Three fine blades of grass for a scene seen close by, each bowed by its own weight.
+function blades(){
+  const m=new Shape();for(let i=0;i<3;i++){
+    const t=i*2.1+.4,c=Math.cos(t),s=Math.sin(t),x=Math.cos(t*2.3)*.34*(i?1:0),z=Math.sin(t*2.3)*.34*(i?1:0),tall=.72+chance(i,31)*.5,bow=.22+chance(31,i)*.34,w=.033,ring=[];
+    for(let k=0;k<3;k++){const u=k/3,o=bow*u*u,h=tall*(u-.12*u*u),n=[c*(.25+u*.3),1,s*(.25+u*.3)],k2=w*(1-u*.35);ring.push([m.at([x+c*o-s*k2,h,z+s*o+c*k2],n,.42+.5*u,u*.5),m.at([x+c*o+s*k2,h,z+s*o-c*k2],n,.42+.5*u,u*.5)]);}
+    for(let k=0;k<2;k++){const [a,b]=ring[k],[d,e]=ring[k+1];m.tri(a,b,e);m.tri(a,e,d);}
+    m.tri(...ring[2],m.at([x+c*bow,tall*.86,z+s*bow],[c*.5,1,s*.5],1.15,1));
+  }
+  return m;
+}
 // A tuft of grass: blades that bow outward from one root.
 function tuft(blades,bent){
   const m=new Shape();for(let i=0;i<blades;i++){
@@ -114,7 +153,7 @@ function shape(key,draw){
   if(!made.has(key)){const s=draw(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(s.P),3));g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(s.N),3));g.setAttribute('tone',new THREE.BufferAttribute(Float32Array.from(s.T),3));g.setIndex(s.I);made.set(key,g);}
   return made.get(key);
 }
-const model=(kind,sort,lod)=>shape([kind,sort,lod].join(),()=>kind===PINE?pine(sort,lod):broad(sort,lod,kind===SHRUB));
+const model=(kind,sort,lod)=>shape([kind,sort,lod].join(),()=>kind===PINE?pine(sort,lod):kind===FLOWER?flowers(sort,lod):kind===WHEAT?wheat(sort,lod):broad(sort,lod,kind===SHRUB));
 
 // ---- Shaders -----------------------------------------------------------------
 // The middle of a pixel can lie just outside a tiny triangle that touches it, where colors run
@@ -138,21 +177,23 @@ function foliage(rows,{dust,soot}){
   const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=within(attribute('tone','vec3'),1.2),row=int(turn.y),cell=x=>textureLoad(rows,ivec2(x,row)),state=varying(cell(3).x).setInterpolation('flat'),burnt=state.greaterThan(1.5),torn=state.greaterThan(.5),hue=within(varying(tint),1);
   m.positionNode=Fn(()=>{
     const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w),p0=stood.add(spot.xyz).toVar();
-    p0.addAssign(blown(spot.xyz,max(stood.y,0),turn.z));
+    // Wheat and flowers give way to the wind far more than wood does; their number says so.
+    p0.addAssign(blown(spot.xyz,max(stood.y,0),abs(turn.z)).mul(select(turn.z.lessThan(0),7,1)));
     const a=cell(0).toVar(),b=cell(1).toVar(),d=cell(2).toVar(),p=vec4(p0,1),n=about(attribute('normal','vec3'));
     normalLocal.assign(normalize(vec3(dot(a.xyz,n),dot(b.xyz,n),dot(d.xyz,n)).add(vec3(0,1e-5,0))));return vec3(dot(a,p),dot(b,p),dot(d,p));
   })();
-  const w=positionWorld,speck=grain(w.x.add(w.y.mul(.7)),w.z.sub(w.y.mul(.4)),1.3),shade=tone.x,bark=tone.z;
+  const w=positionWorld,speck=grain(w.x.add(w.y.mul(.7)),w.z.sub(w.y.mul(.4)),1.3),shade=tone.x,bark=smoothstep(.6,.9,tone.z),stem=smoothstep(.3,.35,tone.z).sub(smoothstep(.45,.5,tone.z)),heart=smoothstep(.1,.15,tone.z).sub(smoothstep(.25,.3,tone.z));
   // No two leaves are the same green, and the young ones at the tips are paler and warmer.
-  const leaf=hue.mul(speck.r.mul(.5).add(speck.a.mul(.34)).add(.56)).mul(mix(vec3(.86,.92,.94),vec3(1.24,1.16,.84),tone.y)),wood=vec3(.115,.078,.052).mul(speck.a.mul(.8).add(.6));
+  const leaf=mix(mix(hue,vec3(.1,.2,.05),stem),vec3(.85,.5,.05),heart).mul(speck.r.mul(.5).add(speck.a.mul(.34)).add(.56)).mul(mix(vec3(.86,.92,.94),vec3(1.24,1.16,.84),tone.y)),wood=vec3(.115,.078,.052).mul(speck.a.mul(.8).add(.6));
   const snow=smoothstep(.3,.72,normalWorld.y.add(speck.b.sub(.5).mul(.7))).mul(season.snow).mul(smoothstep(.35,.8,shade)),color=mix(mix(leaf,wood,bark),vec3(.78,.83,.9),snow).mul(shade).toVar();
   m.colorNode=select(burnt,soot.colorNode,vec4(color,1).mul(select(torn,dust,vec4(1))));
   m.emissiveNode=m.colorNode.rgb.mul(daylight(normalWorld)).mul(float(1.9).sub(season.day.mul(.9))).add(select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus()))));return m;
 }
-function turf(){
+// Around a scene seen close by, coarse tufts make room for a `fine` lawn.
+function turf(fine=false){
   const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=within(attribute('tone','vec3'),1.2),hue=within(varying(tint),1);
   m.positionNode=Fn(()=>{
-    const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w);
+    const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),{scene}=season,there=smoothstep(scene.z,scene.z.mul(.55),spot.xz.sub(scene.xy).length()).mul(scene.w),stood=about(positionGeometry).mul(spot.w).mul(fine?scene.w:float(1).sub(there.mul(.72)));
     normalLocal.assign(normalize(about(attribute('normal','vec3')).mul(vec3(.6,1,.6))));return stood.add(spot.xyz).add(blown(spot.xyz,max(stood.y,0),turn.z).mul(6));
   })();
   const color=hue.mul(mix(vec3(.62,.74,.66),vec3(.98,.95,.72),tone.y)).mul(tone.x).toVar();
@@ -192,8 +233,8 @@ export function planted(plants,roots,{unit,dust,soot}){
   }
   return [...sorts].map(([key,list])=>{
     const [kind,sort,lod]=key.split(',').map(Number),n=list.length,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
-    list.forEach((o,i)=>{const [,a,b,z,s,r,g,c,seed,,part]=plants.subarray(o,o+SEED),k=.86+chance(seed,23)*.28;spot.set([a/unit,z/unit,b/unit,s/unit],i*4);turn.set([chance(seed,29)*TAU,part<0?0:row.get(part),chance(29,seed)],i*3);tint.set([r*k*(.92+chance(seed,31)*.18),g*k,c*k*(.9+chance(31,seed)*.2)],i*3);});
-    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=true;mesh.userData.plant=true;mesh.userData.lod=lod;return mesh;
+    list.forEach((o,i)=>{const [,a,b,z,s,r,g,c,seed,,part]=plants.subarray(o,o+SEED),k=.86+chance(seed,23)*.28;spot.set([a/unit,z/unit,b/unit,s/unit],i*4);turn.set([chance(seed,29)*TAU,part<0?0:row.get(part),(chance(29,seed)+.001)*(kind<FLOWER?1:-1)],i*3);tint.set([r*k*(.92+chance(seed,31)*.18),g*k,c*k*(.9+chance(31,seed)*.2)],i*3);});
+    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=kind<FLOWER;mesh.userData.plant=true;mesh.userData.lod=lod;return mesh;
   });
 }
 // Meshes for the blades of a meadow, which is sorted from near to far.
@@ -204,4 +245,29 @@ export function meadow(blades,near){
     for(let i=0;i<n;i++){const o=(from+i)*BLADE;spot.set(blades.subarray(o,o+4),i*4);tint.set(blades.subarray(o+4,o+7),i*3);const s=blades[o+7];turn.set([s*TAU,0,s],i*3);}
     const mesh=instanced(shape('tuft'+count,()=>tuft(count,bent)),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=false;mesh.userData.grass=true;return mesh;
   });
+}
+// Fine grass round a scene that the eye comes close to. It grows only where the meadow does,
+// in the meadow's own colors, and the same scene always gets the same blades.
+export class Lawn{
+  constructor(scene,{count=5200,reach=9}={}){
+    Object.assign(this,{count,reach,key:null});const wide=n=>new Float32Array(count*n);
+    const mesh=this.mesh=instanced(shape('blades',blades),0,{spot:[wide(4),4],turn:[wide(3),3],tint:[wide(3),3]},turf(true));mesh.castShadow=false;mesh.visible=false;scene.add(mesh);
+  }
+  // `at` is the middle of the scene, `grass` the meadow of the place and `height` its ground,
+  // all in metres. `near` is how close the eye is, from 0 to 1.
+  show(at,grass,height,near,size=1){
+    const {mesh,count}=this,R=this.reach*size;if(!(near>0)||!grass){season.scene.value.w=0;mesh.visible=false;return;}
+    season.scene.value.set(at.x,at.z,R,near);const key=[grass.length,at.x.toFixed(1),at.z.toFixed(1),size].join();
+    if(key!==this.key){
+      this.key=key;const grown=new Map(),cell=(x,z)=>Math.round(x/1.1)+','+Math.round(z/1.1);
+      for(let o=0;o<grass.length;o+=BLADE){const x=grass[o],z=grass[o+2];if(Math.abs(x-at.x)>R+3||Math.abs(z-at.z)>R+3)continue;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=cell(x+i*1.1,z+j*1.1);if(!i&&!j||!grown.has(k))grown.set(k,o);}}
+      const {spot,turn,tint}=mesh.geometry.attributes;let n=0;
+      for(let i=0;i<count;i++){
+        const r=R*((i+.5)/count)**.62,t=i*2.399963,x=at.x+Math.cos(t)*r+(chance(i,3)-.5)*.3,z=at.z+Math.sin(t)*r+(chance(3,i)-.5)*.3,o=grown.get(cell(x,z));if(o===undefined)continue;
+        const s=chance(i,83);spot.array.set([x,height(x,z)-.01,z,(.2+.16*chance(i,79))*(1-.25*(r/R))*size],n*4);turn.array.set([s*TAU,0,s],n*3);const k=.8+chance(83,i)*.45;tint.array.set([grass[o+4]*k,grass[o+5]*k,grass[o+6]*k],n*3);n++;
+      }
+      for(const a of [spot,turn,tint])a.needsUpdate=true;mesh.geometry.instanceCount=n;
+    }
+    mesh.visible=mesh.geometry.instanceCount>0;
+  }
 }
