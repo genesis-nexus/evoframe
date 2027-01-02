@@ -22,7 +22,7 @@ export { UNIT } from './maker.js';
 import { ask } from './workshop.js';
 export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
-import { grain,relief } from './grain.js';
+import { grain,relief,sided } from './grain.js';
 import { Roots,SEED,meadow,planted,season } from './forest.js';
 import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
@@ -64,7 +64,7 @@ function earth(peaks,above,dry=false,open=false){
     up=mix(normalWorld,mapped,k).normalize();cavity=look.b.mul(k);
   }
   // Four patterns at once (grain.js), laid from three sides.
-  const lean=(a,b)=>[a.mul(.83).add(b.mul(.56)),b.mul(.83).sub(a.mul(.56))],tri=(f,o=0)=>grain(...lean(p.z,p.y),f,o).mul(ws.x).add(grain(...lean(p.x,p.y),f,o+.37).mul(ws.z)).add(grain(...lean(p.x,p.z),f,o).mul(ws.y)).toVar();
+  const few=max(ws.sub(.06),0).toVar(),way=few.div(few.x.add(few.y).add(few.z)).toVar(),tri=(f,o=0)=>sided(p,way,f,o);
   const close=tri(1.7),mid=tri(.22,.3),wide=grain(p.x,p.z,.05,.7).toVar(),tuft=grain(p.x,p.z,4.3,.15).toVar();
   // A low bank is one row of tall thin triangles, and slopes or colors blended between their
   // corners show as spikes. There the face itself says how steep it is, and is bare rock.
@@ -72,7 +72,7 @@ function earth(peaks,above,dry=false,open=false){
   const fine=close.r.mul(.16).add(close.a.mul(.1)).add(.87);
   // Layers run level across a face, warped a little; facets, ledges and flecks break them up.
   const warp=wide.r,layers=grain(p.x.add(p.z).mul(.03),p.y.add(warp.mul(6)),.5).r,crag=mid.r.mul(.65).add(mid.a.mul(.35)),fleck=close.a,cells=mid.g,chips=close.g,shelf=fract(p.y.mul(.28).add(warp.mul(2.4)));
-  const gully=smoothstep(.56,.84,grain(p.z,p.y.mul(.3),.1,.5).r.mul(ws.x).add(grain(p.x,p.y.mul(.3),.1,.2).r.mul(ws.z)).add(mid.b.mul(ws.y))).mul(steep),cast=wide.b;
+  const gully=smoothstep(.56,.84,sided(vec3(p.x,p.y.mul(.3),p.z),way,.1,.5).r.mul(way.y.oneMinus()).add(mid.b.mul(way.y))).mul(steep),cast=wide.b;
   const rock=float(.6).add(layers.mul(.24)).add(crag.mul(.22)).add(cells.mul(.22)).sub(smoothstep(.72,1,shelf).mul(.1)).add(fleck.mul(.12)).sub(gully.mul(.16)),tint=mix(vec3(1.05,.99,.92),vec3(.92,.97,1.06),cast);
   // Snow: where the ground's own paint is white, with an edge broken at two scales.
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
