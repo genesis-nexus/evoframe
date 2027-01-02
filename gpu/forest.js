@@ -15,11 +15,11 @@ export const SHRUB=2;
 // The numbers that a planted thing takes in the list from the worker (maker.js).
 export const SEED=11;
 export const BLADE=8;
-// Of each kind this many different models.
-const SORTS=3;
-// Set for each picture: the run's clock, the wind, the sun's light, how much snow lies, and
+// Of each kind this many different models: near, farther off and far away.
+const SORTS=[3,2,1];
+// Set for each picture: the run's clock, how far it is day, the wind, the sun's light, how much snow lies, and
 // the color of things in the sun's glow.
-export const season={time:uniform(0),wind:uniform(.3),sun:uniform(new THREE.Color()),way:uniform(new THREE.Vector3(0,1,0)),snow:uniform(0)};
+export const season={time:uniform(0),wind:uniform(.3),sun:uniform(new THREE.Color()),way:uniform(new THREE.Vector3(0,1,0)),snow:uniform(0),day:uniform(1)};
 
 // ---- Models ------------------------------------------------------------------
 // In the scene's own units for a tree of size 1, standing on the origin, height up.
@@ -43,9 +43,10 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 // A pine: whorls of branches that rise a little from the trunk and droop toward the tip, each
 // with a comb of twigs on both sides, so that its outline is as ragged as a real one's.
 function pine(sort,lod){
-  const m=new Shape(),q=sort*17+3,tall=26+chance(q,3)*7,tiers=[14,8,5][lod],arms=[8,7,5][lod],combs=[4,2,1][lod],wide=7.2+chance(3,q)*1.3;
-  if(lod<2)m.limb([0,-1,0],[0,tall*.9,0],.8,.12,lod?4:6);
-  m.ball([0,tall*.44,0],[1.9,2.3,2.9][lod],tall*.34,.3,lod===2?[2,4]:[3,5],q);
+  if(lod===2)return spire(sort);
+  const m=new Shape(),q=sort*17+3,tall=26+chance(q,3)*7,tiers=[14,8][lod],arms=[8,7][lod],combs=[4,2][lod],wide=7.2+chance(3,q)*1.3;
+  m.limb([0,-1,0],[0,tall*.9,0],.8,.12,lod?4:6);
+  m.ball([0,tall*.44,0],[1.9,2.3][lod],tall*.34,.3,[3,5],q);
   for(let i=0;i<tiers;i++){
     const k=(i+chance(i,q)*.5)/tiers,y=tall*(.13+k*.84),r=wide*(1-k)**.82*(.78+chance(q,i)*.34)+.35,turn=chance(i+5,q)*TAU;
     for(let j=0;j<arms;j++){
@@ -53,7 +54,7 @@ function pine(sort,lod){
       // Along the branch: where it is, and how much light gets there from outside.
       const on=u=>[c*len*u,y+lift*Math.sin(u*2)-sag*u*u,s*len*u],light=u=>.34+.66*u**1.2*(.62+.38*Math.min(1,k+.35));
       for(let e=0;e<combs;e++){
-        const u0=e/combs*.9+.06,u1=(e+1.15)/combs*.9+.06,a=on(u0),b=on(u1),w=len*([.36,.44,.6][lod]-.22*Math.abs(u0-.3))*(.8+chance(i+e,j+q)*.4);
+        const u0=e/combs*.9+.06,u1=(e+1.15)/combs*.9+.06,a=on(u0),b=on(u1),w=len*([.36,.44][lod]-.22*Math.abs(u0-.3))*(.8+chance(i+e,j+q)*.4);
         for(const side of [-1,1]){
           // A twig points out to the side and on toward the tip, and hangs below the branch.
           const f=on(Math.min(1,u1+.06)),tip=[f[0]-s*w*side,f[1]-w*(.3+chance(e,j)*.25),f[2]+c*w*side],n=[c*.45-s*.42*side,.78,s*.45+c*.42*side];
@@ -64,6 +65,16 @@ function pine(sort,lod){
     }
   }
   const top=tall*1.02;for(let i=0;i<3;i++){const t=i/3*TAU+q,c=Math.cos(t),s=Math.sin(t);m.tri(m.at([c*.5,top*.9,s*.5],[c,.5,s],.95,.6),m.at([-s*.3,top*.9,c*.3],[c,.5,s],.95,.6),m.at([0,top,0],[c*.3,1,s*.3],1.05,1));}
+  return m;
+}
+// The same from far away: ragged skirts, one over the other.
+function spire(sort){
+  const m=new Shape(),q=sort*17+3,tall=30,tiers=5,round=12;
+  for(let i=0;i<tiers;i++){
+    const k=i/tiers,top=tall*(.42+k*.6),y=tall*(.1+k*.74),r=7.6*(1-k)**.82+.4,peak=m.at([0,top,0],[.2,1,0],.75+.25*k,.3),ring=[];
+    for(let j=0;j<round;j++){const t=(j+i*.5)/round*TAU,out=j%2?.66:1,far=r*out*(.84+chance(j+i*7,q)*.32);ring.push(m.at([Math.cos(t)*far,y+(j%2?tall*.045:-chance(j,i+q)*1.2),Math.sin(t)*far],[Math.cos(t),.55,Math.sin(t)],j%2?.5:.8+.2*k,j%2?0:.6));}
+    for(let j=0;j<round;j++)m.tri(ring[j],peak,ring[(j+1)%round]);
+  }
   return m;
 }
 // A broadleaf tree: a forked trunk under clumps of single leaves, with gaps that the sky shows
@@ -133,7 +144,7 @@ function foliage(rows,{dust,soot}){
   const leaf=hue.mul(speck.r.mul(.5).add(speck.a.mul(.34)).add(.56)).mul(mix(vec3(.86,.92,.94),vec3(1.24,1.16,.84),tone.y)),wood=vec3(.115,.078,.052).mul(speck.a.mul(.8).add(.6));
   const snow=smoothstep(.3,.72,normalWorld.y.add(speck.b.sub(.5).mul(.7))).mul(season.snow).mul(smoothstep(.35,.8,shade)),color=mix(mix(leaf,wood,bark),vec3(.78,.83,.9),snow).mul(shade).toVar();
   m.colorNode=select(burnt,soot.colorNode,vec4(color,1).mul(select(torn,dust,vec4(1))));
-  m.emissiveNode=m.colorNode.rgb.mul(daylight(normalWorld)).add(select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus()))));return m;
+  m.emissiveNode=m.colorNode.rgb.mul(daylight(normalWorld)).mul(float(1.9).sub(season.day.mul(.9))).add(select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus()))));return m;
 }
 function turf(){
   const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),hue=varying(tint);
@@ -142,7 +153,7 @@ function turf(){
     normalLocal.assign(normalize(about(attribute('normal','vec3')).mul(vec3(.6,1,.6))));return stood.add(spot.xyz).add(blown(spot.xyz,max(stood.y,0),turn.z).mul(6));
   })();
   const color=hue.mul(mix(vec3(.62,.74,.66),vec3(.98,.95,.72),tone.y)).mul(tone.x).toVar();
-  m.colorNode=vec4(color,1);m.emissiveNode=color.mul(daylight(normalWorld)).add(glowing(color,tone.x));return m;
+  m.colorNode=vec4(color,1);m.emissiveNode=color.mul(daylight(normalWorld)).mul(float(1.9).sub(season.day.mul(.9))).add(glowing(color,tone.x));return m;
 }
 
 // ---- Planting ----------------------------------------------------------------
@@ -169,18 +180,17 @@ function instanced(base,count,lists,material){
   for(const [k,[list,n]] of Object.entries(lists))g.setAttribute(k,new THREE.InstancedBufferAttribute(list,n));g.instanceCount=count;
   const mesh=new THREE.Mesh(g,material);mesh.frustumCulled=false;mesh.receiveShadow=true;return mesh;
 }
-// Meshes for a list of plants: one for each model. `near` says whether the sun's shadow map
-// reaches a point, so that far woods are left out of it.
-export function planted(plants,roots,{unit,near,dust,soot}){
+// Meshes for a list of plants: one for each model.
+export function planted(plants,roots,{unit,dust,soot}){
   const sorts=new Map(),material=foliage(roots.rows,{dust,soot}),row=new Map(roots.parts.map((i,n)=>[i,n+1]));
   for(let o=0;o<plants.length;o+=SEED){
-    const [kind,a,b,,,,,,seed,lod]=plants.subarray(o,o+SEED),cast=near(a/unit,b/unit),key=[kind,Math.floor(chance(seed,19)*SORTS),lod,cast?1:0].join();
+    const [kind,,,,,,,,seed,lod]=plants.subarray(o,o+SEED),key=[kind,Math.floor(chance(seed,19)*SORTS[lod]),lod].join();
     if(!sorts.has(key))sorts.set(key,[]);sorts.get(key).push(o);
   }
   return [...sorts].map(([key,list])=>{
-    const [kind,sort,lod,cast]=key.split(',').map(Number),n=list.length,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
+    const [kind,sort,lod]=key.split(',').map(Number),n=list.length,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
     list.forEach((o,i)=>{const [,a,b,z,s,r,g,c,seed,,part]=plants.subarray(o,o+SEED),k=.86+chance(seed,23)*.28;spot.set([a/unit,z/unit,b/unit,s/unit],i*4);turn.set([chance(seed,29)*TAU,part<0?0:row.get(part),chance(29,seed)],i*3);tint.set([r*k*(.92+chance(seed,31)*.18),g*k,c*k*(.9+chance(31,seed)*.2)],i*3);});
-    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=!!cast;mesh.userData.plant=true;mesh.userData.lod=lod;return mesh;
+    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=true;mesh.userData.plant=true;mesh.userData.lod=lod;return mesh;
   });
 }
 // Meshes for the blades of a meadow, which is sorted from near to far.

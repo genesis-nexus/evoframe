@@ -22,7 +22,7 @@ export { UNIT } from './maker.js';
 import { ask } from './workshop.js';
 export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
-import { grain,relief,sided } from './grain.js';
+import { grain,rough,sided,tilted } from './grain.js';
 import { Roots,SEED,meadow,planted,season } from './forest.js';
 import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
@@ -83,16 +83,16 @@ function earth(peaks,above,dry=false,open=false){
   // Grass is no single green: clover and dry stalks lie in patches, and between the tufts it
   // is dark. Seen from far off all of that blurs into one even, deeper color.
   const green=smoothstep(.55,.95,normalWorld.y).mul(bank.oneMinus()).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(smoothstep(-.1,.02,paint.y.sub(paint.x))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
-  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green),ground=mix(paint,vec3(.3,.28,.25),bank.mul(dry?0:1)).mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
+  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green.mul(season.day.mul(.6).add(.4))),ground=mix(paint,vec3(.3,.28,.25),bank.mul(dry?0:1)).mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
   const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
   // Below the snow's edge lies a band of scree: broken grey stone between snow and grass.
   const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
   m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
-  // The same patterns as height, in metres.
-  const height=cells.mul(1.5).add(crag.mul(.9)).add(chips.mul(.16)).add(layers.mul(.5)).sub(gully.mul(.7)).mul(steep).mul(edge.oneMinus()).add(drift.mul(.5).add(cells.mul(.12)).mul(edge)).add(tuft.g.mul(-.05).add(close.r.mul(.07)).mul(steep.oneMinus()).mul(edge.oneMinus()));
-  m.normalNode=relief(peaks?normalView.add(transformNormalToView(up).sub(normalView)).normalize():normalView,height);return m;
+  // The same patterns in relief: blocks and cracks in the rock, drifts of snow, rough turf.
+  const rise=rough(p,way,.22,.3).mul(mix(steep,float(.22),edge)).add(rough(p,way,1.7).mul(mix(mix(float(.05),float(.11),steep),float(.03),edge)));
+  m.normalNode=transformNormalToView(tilted((peaks?up:normalWorld).toVar(),rise));return m;
 }
 // Streets, paving and lawns of the ground: their picture from above where it reaches, with
 // the fine grain of the graphics card over it.
@@ -110,7 +110,7 @@ function painted(two){
 // leafy bumps break each clump's light into sun and shade. Tops catch more of the sky.
 function leaves(){
   const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,g=grain(p.x.add(p.y.mul(.7)),p.z.sub(p.y.mul(.6)),2.6).toVar(),n=g.r.mul(.34).add(g.a.mul(.2)).add(.64),sun=mix(float(.8),float(1.12),normalWorld.y.mul(.5).add(.5));
-  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);m.normalNode=relief(normalView,g.g.mul(-.12).add(g.r.mul(.1)));return m;
+  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);return m;
 }
 // A building that a tornado has hit: its own colors, dulled by dust and darkened in broken
 // patches. One such material is kept for each material it replaces.
@@ -283,8 +283,8 @@ export class WorldView{
     }
     // Trees and shrubs of the shared models, and the grass between them (forest.js).
     const roots=new Roots([...holders]);yield;
-    for(const x of planted(raw.plants,roots,{unit:UNIT,near:(x,z)=>Math.hypot(x-60/UNIT,z+10/UNIT)<112,dust:dust(),soot})){soakOnce(x.material);// The trees closest to the eye stand on this side of the water, which never mirrors them.
-      if(x.castShadow)firm(x);if(x.userData.lod===0)x.layers.disable(GLASS),x.userData.shiny=false;else shiny(x);group.add(x);yield;}
+    for(const x of planted(raw.plants,roots,{unit:UNIT,dust:dust(),soot})){soakOnce(x.material);// The trees closest to the eye stand on this side of the water, which never mirrors them.
+      firm(x);x.userData.shiny=x.userData.lod>0;stand(x);group.add(x);yield;}
     if(raw.grass)for(const x of meadow(raw.grass.blades,raw.grass.near)){soakOnce(x.material);group.add(x);yield;}
     const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);dome.traverse(o=>{if(o.isMesh)shiny(o);});
     // Nothing of it shows before arrange says so.
@@ -420,7 +420,7 @@ export class WorldView{
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
     this.openSky(look,{city,dir,day,night,gloom:front?.squall||0,flash:w.flash,time:v.t});
     // What the plants and the air need to know of the moment.
-    season.time.value=v.t;season.wind.value=.3+swell.value*1.3;season.snow.value=light.snow?1:0;season.way.value.copy(sunWay.value);season.sun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity/PI);
+    season.time.value=v.t;season.day.value=day;season.wind.value=.3+swell.value*1.3;season.snow.value=light.snow?1:0;season.way.value.copy(sunWay.value);season.sun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity/PI);
     const {mist:fogs=[0,1,4]}=look,damp=.12+.9*Math.max(0,1-Math.abs(dir.y)*3.2)+1.2*(front?.squall||0)+.35*night;mist.most.value=Math.min(.85,fogs[0]*damp);mist.top.value=fogs[1];mist.deep.value=fogs[2]*(1+.8*(front?.squall||0));mist.color.value.copy(haze.value).lerp(this.sun.color,.12*day).multiplyScalar(1.08);mist.sun.value.copy(season.sun.value).multiplyScalar(.12);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
