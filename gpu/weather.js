@@ -2,7 +2,7 @@
 // that rises, lightning and a shaking ground. The measures come from the canvas player's own
 // disaster code (web/fury.js), taken down by the recorder, so both views agree.
 import * as THREE from 'three/webgpu';
-import { abs,attribute,bumpMap,cameraPosition,clamp,float,normalView,transformNormalToView,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,If,abs,attribute,bumpMap,cameraPosition,clamp,float,normalView,transformNormalToView,fract,mix,positionLocal,positionWorld,sin,smoothstep,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { noise } from './surfaces.js';
 
 // How rough the sea is: 0 on a calm day.
@@ -104,26 +104,37 @@ export const flood={level:uniform(-1e6),deep:uniform(new THREE.Color()),shallow:
 // How far below the water a point lies, in metres, and the moving ripples on top.
 const depth=()=>flood.level.sub(positionWorld.y);
 const ripples=()=>{const p=positionWorld,t=flood.time;return noise(p.x.mul(1.6).add(t.mul(.55)),p.z.mul(2.4).sub(t.mul(.35))).mul(.6).add(noise(p.x.mul(5.3).sub(t.mul(.9)),p.z.mul(4.1).add(t.mul(.7))).mul(.4));};
+// All that moves on the water, worked out only where there is some. Every pixel of a place
+// passes here, flood or not. x: ripples  y: broad sheets  z: long streaks  w: a second tilt
+const moving=Fn(()=>{
+  const out=vec4(0).toVar();
+  If(depth().greaterThan(-.05),()=>{
+    const p=positionWorld,t=flood.time;
+    out.assign(vec4(ripples(),noise(p.x.mul(.08).add(t.mul(.04)),p.z.mul(.2)),noise(p.x.mul(.45).add(t.mul(.3)),p.z.mul(4.5).sub(t.mul(.5))),noise(p.x.mul(3.7).sub(t.mul(.6)),p.z.mul(3.1))));
+  });
+  return out;
+});
+const flowing=Fn(()=>{const out=float(0).toVar();If(depth().greaterThan(-.05),()=>{const p=positionWorld;out.assign(noise(p.x.mul(.05).add(flood.time.mul(.05)),p.z.mul(.12)));});return out;});
 // The place's materials under flood water: murky water over what lies below, the sky and
 // the light mirrored on it, glints on the ripples, and a dark wet line on walls above it.
 export function soak(m){
-  if(!m?.colorNode)return;const p=positionWorld,d=depth(),wet=smoothstep(-.04,.04,d),r=ripples();
-  const look=cameraPosition.sub(p).normalize(),fresnel=float(1).sub(look.y.abs()).pow(2).mul(.7).add(.16),broad=noise(p.x.mul(.08).add(flood.time.mul(.04)),p.z.mul(.2));
+  if(!m?.colorNode)return;const p=positionWorld,d=depth(),wet=smoothstep(-.04,.04,d),now=moving().toVar(),r=now.x;
+  const look=cameraPosition.sub(p).normalize(),fresnel=float(1).sub(look.y.abs()).pow(2).mul(.7).add(.16),broad=now.y;
   // Long glints across the ripples, as the sky catches on moving water.
-  const streak=noise(p.x.mul(.45).add(flood.time.mul(.3)),p.z.mul(4.5).sub(flood.time.mul(.5))),glint=smoothstep(.6,.78,streak).mul(smoothstep(.35,.7,r)).mul(.7);
-  m.colorNode=vec4(drown(m.colorNode.rgb),m.colorNode.a);
+  const streak=now.z,glint=smoothstep(.6,.78,streak).mul(smoothstep(.35,.7,r)).mul(.7);
+  m.colorNode=vec4(drown(m.colorNode.rgb,r),m.colorNode.a);
   m.roughnessNode=mix(m.roughnessNode??float(.9),r.mul(.15).add(.32),wet);
   // Under water every face turns to the sky, tilted a little by the ripples, so curbs and
   // walls below the surface disappear into one level sheet.
-  const up=transformNormalToView(vec3(r.sub(.5).mul(.18),1,noise(p.x.mul(3.7).sub(flood.time.mul(.6)),p.z.mul(3.1)).sub(.5).mul(.18)).normalize());
+  const up=transformNormalToView(vec3(r.sub(.5).mul(.18),1,now.w.sub(.5).mul(.18)).normalize());
   m.normalNode=mix(m.normalNode??normalView,up,wet).normalize();
   // The sky mirrored in broad, slowly shifting sheets, brighter toward the horizon.
   const mirror=flood.sky.mul(fresnel.mul(broad.mul(.7).add(.55)).add(glint)).mul(wet);
   m.emissiveNode=m.emissiveNode?m.emissiveNode.add(mirror):mirror;
 }
-export function drown(color){
-  const p=positionWorld,{deep,shallow}=flood,d=depth(),wet=smoothstep(-.04,.04,d),r=ripples();
-  const flow=noise(p.x.mul(.05).add(flood.time.mul(.05)),p.z.mul(.12)),water=mix(shallow,deep,flow.mul(.5).add(.35)).mul(r.mul(.25).add(.8));
+export function drown(color,r=ripples()){
+  const {deep,shallow}=flood,d=depth(),wet=smoothstep(-.04,.04,d);
+  const flow=flowing(),water=mix(shallow,deep,flow.mul(.5).add(.35)).mul(r.mul(.25).add(.8));
   // Shallow water lets a little of the ground show; anything deeper is hidden in the murk.
   const murk=smoothstep(0,.08,d).mul(.2).add(.8),foam=smoothstep(.12,0,d).mul(smoothstep(.5,.75,r)).mul(.6);
   // Walls, trunks and wheels are dark and wet just above the water.

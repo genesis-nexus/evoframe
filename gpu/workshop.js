@@ -14,7 +14,7 @@ export function serve(){
       const {city}=stageAt(run,time,settings);if(city.id!==id)throw Error('Another place');
       const {grounds,...made}=whole(making(city,world,phone)),lists=[];
       for(const g of [...made.open,...made.objects.flat()])for(const k of ['P','N','U','C','E','I'])lists.push(g[k].buffer);
-      for(const p of made.pictures)if(p)lists.push(p.color.buffer,p.light.buffer);if(made.peaks)lists.push(made.peaks.data.buffer);
+      for(const p of made.pictures)if(p)lists.push(p.color.buffer,p.light.buffer);if(made.peaks)lists.push(made.peaks.data.buffer);lists.push(made.plants.buffer);if(made.grass)lists.push(made.grass.blades.buffer);
       postMessage({key,made:{...made,grounds:grounds.map(g=>g&&{area:g.area,size:g.size,snow:g.snow})}},lists);
       grounds.forEach((g,i)=>{if(!g)return;const m=groundMap(g.list,g);whole(m.paint);const {data}=m.map.image;postMessage({key,ground:i,color:data},[data.buffer]);});
     }catch(error){postMessage({key,error:String(error?.message||error)});}

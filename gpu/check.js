@@ -33,4 +33,14 @@ try{
     assert.equal(plain(a),plain(b),'the same valley moment is staged the same way');assert.ok(a.animals.every(d=>[d.a,d.b,d.z,d.angle,d.size].every(Number.isFinite)&&(d.stride===null||d.stride>=0&&d.stride<1)));deer+=a.animals.length;
   }
   assert.ok(deer>0,'the herd is on the meadow');assert.equal(JSON.stringify(valley),then);console.log('Staged the valley '+valley.frames.length*2+' times with '+deer+' deer. The run stayed unchanged.');
+  // Every pose of an animal shares its corners, and trees drawn together keep their own rows.
+  const parts=join(dir,'parts.mjs');writeFileSync(parts,await script('parts-check.js',{format:'esm'}));const {animals,trees,wood}=await import(pathToFileURL(parts));
+  for(const [name,list] of Object.entries(animals()))for(const {g,n,data} of list){assert.equal(g.P.length/3,n,name);assert.ok(data.every(Number.isFinite),name);}
+  const {all,list}=trees();assert.equal(all.P.length/3,list.reduce((n,{g})=>n+g.P.length/3,0));assert.equal(all.I.length,list.reduce((n,{g})=>n+g.I.length,0));
+  for(let i=0;i<all.I.length;i+=3)assert.ok(all.R[all.I[i]]===all.R[all.I[i+1]]&&all.R[all.I[i]]===all.R[all.I[i+2]],'a triangle belongs to one tree');
+  // A wood takes a few meshes however many trees it has, and a far tree costs a tenth of a near one.
+  const {count,trees:planted,grass}=wood(),tris=m=>m.geometry.index.count/3,many=l=>l.reduce((n,m)=>n+m.geometry.instanceCount,0),most=lod=>Math.max(...planted.filter(m=>m.userData.lod===lod).map(tris));
+  assert.ok(planted.length<=18,planted.length+' meshes');assert.equal(many(planted),count);assert.equal(many(grass),100);assert.ok(most(0)<1800&&most(1)<620&&most(2)<180,[0,1,2].map(most).join());
+  for(const m of [...planted,...grass]){const g=m.geometry,n=g.attributes.position.count;for(const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite));assert.ok(g.index.array.every(i=>i<n));assert.equal(g.attributes.spot.count,g.instanceCount);}
+  console.log('Every pose shares its corners, '+list.length+' parts of trees went into one mesh, and '+count+' plants into '+planted.length+'.');
 }finally{rmSync(dir,{recursive:true,force:true});}
