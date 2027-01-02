@@ -40,7 +40,7 @@ Give a world a ruler, and let your AI make every decision. You write the rule bo
 2. Pick **Claude Code** or **Codex**. Evoframe uses the plan that the command is already signed in to, so there is no key to paste. You can also use an API key, or Ollama on your own computer.
 3. Choose a ruler and start the reign.
 
-A round takes one model call, and your plan's limits apply. Without an AI, a built-in ruler plays by simple rules. [More about ruling a world](docs/guide.md#play-with-your-own-ai)
+A round takes one model call, and your plan's limits apply. Before you start, the panel shows how many calls and about how many input tokens a reign in that world would take. Without an AI, a built-in ruler plays by simple rules. [More about ruling a world](docs/guide.md#play-with-your-own-ai)
 
 ## See a hundred futures
 

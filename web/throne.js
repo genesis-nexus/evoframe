@@ -3,6 +3,7 @@ import { ages, ageOf, challenges, challengeState, governable, neighbor, rulesAt,
 import { decrees, isEvil, isRule, ruleText, rulers, rules, whispers, RULE_LENGTH, RULE_LIMIT } from '../src/rulebook.js';
 import { crown, resume } from '../src/multiverse.js';
 import { begin, simulate } from '../src/engine.js';
+import { reignCost } from '../src/model.js';
 
 // The ruler's side of the dock: who rules, what they say, the rule book and the ideas that a
 // person whispers. The words here are read again every round, by a model or by the built-in
@@ -14,7 +15,7 @@ const lead=(id,on)=>'<button type="button" class="ruler" data-ruler="'+id+'" ari
 export function throneHTML(api,run){
   const s=run.spec,ai=api.settings();
   if(!s.realm)return '<p class="lede">Give this world a ruler. An AI makes every decision, and you write its rule book and whisper in its ear.</p>'+
-    '<h3>Who rules?</h3><div class="rulers">'+Object.keys(rulers).map((id,i)=>lead(id,!i)).join('')+'</div>'+brain(ai)+'<button type="button" class="primary wide" id="crown">Start their reign</button>';
+    '<h3>Who rules?</h3><div class="rulers">'+Object.keys(rulers).map((id,i)=>lead(id,!i)).join('')+'</div>'+brain(ai,ai&&priceOf(s))+'<button type="button" class="primary wide" id="crown">Start their reign</button>';
   const book=rulesAt(s,Math.min(s.steps,Math.floor(api.time())+1)),quick=(kind)=>Object.entries(rules).filter(([id,r])=>r.kind===kind&&!book.includes(id)).map(([id,r])=>'<button type="button" class="chip '+kind+'" data-rule="'+id+'">'+esc(r.label)+'</button>').join('');
   return '<div class="throne"><div class="face" id="face"></div><div><strong id="rulerName"></strong><small id="rulerBy"></small></div></div><blockquote id="speech"></blockquote>'+
     '<dl class="gauges">'+[['trust','Trust'],['tension','Tension'],['arms','Weapons'],['lore','Age']].map(([k,label])=>'<div data-gauge="'+k+'"><dt>'+label+'</dt><dd></dd><i><b></b></i></div>').join('')+'</dl><p id="omens" class="tipline"></p>'+brain(ai)+
@@ -30,7 +31,21 @@ export function throneHTML(api,run){
 // A short list first, and the rest on request.
 let all=false;
 const few=(chips)=>'<div class="chips few'+(all?' all':'')+'">'+chips+'<button type="button" class="chip more" data-more>'+(all?'Fewer':'More')+'</button></div>';
-const brain=ai=>'<div class="brain'+(ai?' on':'')+'">'+icon('cpu')+'<span>'+(ai?'<strong>'+esc(ai.name?ai.name+(ai.model==='default'?'':' ('+ai.model+')'):ai.model)+'</strong> decides, one call a round.':'<strong>The built-in ruler decides.</strong> Connect an AI and every reign turns out differently.')+'</span><button type="button" class="'+(ai?'secondary':'primary')+'" id="brain">'+(ai?'Change':'Connect an AI')+'</button></div>';
+// Before a reign starts, what it would cost an AI: the built-in ruler plays it once, and the
+// requests the AI would have been sent along that run are counted. Nothing is sent.
+const prices=new WeakMap();
+function priceOf(spec){
+  if(!prices.has(spec)){
+    let text='';
+    try{
+      const {calls,tokens}=reignCost(simulate(crown(spec,{ruler:'caretaker'})));
+      text=' A reign here takes up to '+calls+' call'+(calls===1?'':'s')+', about '+(tokens<1000?tokens:Math.round(tokens/1000)+' thousand')+' input tokens.';
+    }catch{/* the panel still works without a price */}
+    prices.set(spec,text);
+  }
+  return prices.get(spec);
+}
+const brain=(ai,price='')=>'<div class="brain'+(ai?' on':'')+'">'+icon('cpu')+'<span>'+(ai?'<strong>'+esc(ai.name?ai.name+(ai.model==='default'?'':' ('+ai.model+')'):ai.model)+'</strong> decides, one call a round.'+esc(price):'<strong>The built-in ruler decides.</strong> Connect an AI and every reign turns out differently.')+'</span><button type="button" class="'+(ai?'secondary':'primary')+'" id="brain">'+(ai?'Change':'Connect an AI')+'</button></div>';
 export function throneBind(api,{current,adopt,restart,open}){
   const body=$('dockBody'),each=(sel,f)=>{for(const el of body.querySelectorAll(sel))f(el);};
   // An AI that arrives in the middle of a reign takes over from the next round.
