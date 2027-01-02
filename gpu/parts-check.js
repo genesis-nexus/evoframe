@@ -5,8 +5,11 @@ import { model } from '../web/architect.js';
 import { KINDS } from './critters.js';
 import { BLADE,Roots,SEED,meadow,planted } from './forest.js';
 import { together } from './grove.js';
-import { stags } from './deer.js';
-import { studied } from './herd.js';
+import { gait,stags } from './deer.js';
+export { gait };
+export const poses=stags(false).length;
+import * as THREE from 'three/webgpu';
+import { Herd,studied } from './herd.js';
 import { Painter } from './paint.js';
 import { whole } from './slices.js';
 import { broadleaf,pine } from './trees.js';
@@ -20,3 +23,6 @@ export function wood(count=900){
   const plants=new Float32Array(count*SEED);for(let i=0;i<count;i++)plants.set([i%3,i*7,i%50*9,0,1,.2,.4,.1,i,(i/3|0)%3,i%90?-1:4],i*SEED);
   const roots=new Roots([4]),soot={colorNode:vec4(0)},grass=new Float32Array(100*BLADE).fill(.5);return {count,trees:planted(plants,roots,{unit:6,dust:vec4(1),soot}),grass:meadow(grass,40)};
 }
+// How many buffers each mesh binds, of which WebGPU allows eight.
+const buffers=m=>new Set(Object.values(m.geometry.attributes).map(a=>a.data||a)).size;
+export const bound=()=>[...Object.entries({...KINDS,deer:stags(true)}).map(([k,poses])=>[k,Math.max(...new Herd({add(){}},{poses,unit:1,material:()=>new THREE.MeshStandardNodeMaterial()}).meshes.map(buffers))]),...(({trees,grass})=>[['wood',Math.max(...trees.map(buffers))],['meadow',Math.max(...grass.map(buffers))]])(wood())];

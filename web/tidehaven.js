@@ -78,10 +78,13 @@ export const sails=phase=>m=>{for(let i=0;i<4;i++){const q=(phase/4+i/4)*TAU,c=M
 const cloth={...surface('plain','#f1e6cd',{grain:.2}),two:true};
 const wheat=[['#d9ab3f','#c79433'],['#e0b84c','#cf9f3a']].map(([c,e])=>surface('wheat',c,{accents:[e],paint(u,v,L,H,base,s,o,a,b,z){const r=Math.abs(((a*.42+99)%1)-.5)*2,n=noise(a*2.4,b*2.4),k=chance(a*3.1,b*3.1);paintS(o.wall,.46+.34*n+.34*k+.2*r);S.nu=(n-.5)*1.2+(r-.5)*.5;S.nv=(k-.5)*1.1;S.occ=.6+.4*r;}}));
 function crop(m,a,b,w,d,k){
+  // The 3D view grows every stalk (gpu/forest.js), over a low bed in which they stand.
+  const bed=m.planted?.22:1;
+  if(m.planted)for(let y=-d+1,j=0;y<d;y+=2.7,j++)for(let x=-w+1,i=0;x<w;x+=2.7,i++){const u=a+x+chance(i+j*7,k)*1.5,v=b+y+chance(k+j,i)*1.5;m.planted.push([4,u,v,terrain(u,v)-.2,1,['#c99a45','#d4ab5c','#b98a38'][Math.floor(chance(i,j+k)*3)],i*31+j+k*977,cam.away(u,v)<430?0:1]);}
   const n=8,q=Math.max(3,Math.round(d/4)),f=m.face(1,1,1,1),mat=wheat[k%2],g=[];
-  for(let j=0;j<=q;j++){const r=[];for(let i=0;i<=n;i++){const x=a-w+i*2*w/n,y=b-d+j*2*d/q,rim=i===0||j===0||i===n||j===q,z=terrain(x,y)+(rim?3.4:5)+noise(x*.5,y*.5)*1.4;r.push(m.vertex([x,y,z],[(noise(x*.4,y*.4)-.5)*.6,(noise(y*.4,x*.4)-.5)*.6,1],x,y));}g.push(r);}
+  for(let j=0;j<=q;j++){const r=[];for(let i=0;i<=n;i++){const x=a-w+i*2*w/n,y=b-d+j*2*d/q,rim=i===0||j===0||i===n||j===q,z=terrain(x,y)+((rim?3.4:5)+noise(x*.5,y*.5)*1.4)*bed;r.push(m.vertex([x,y,z],[(noise(x*.4,y*.4)-.5)*.6,(noise(y*.4,x*.4)-.5)*.6,1],x,y));}g.push(r);}
   for(let j=0;j<q;j++)for(let i=0;i<n;i++){m.tri(g[j][i],g[j][i+1],g[j+1][i+1],mat,f);m.tri(g[j][i],g[j+1][i+1],g[j+1][i],mat,f);}
-  const z=terrain(a,b);m.quad([a+w,b+d,z],[a-w,b+d,z],[a-w,b+d,z+4],[a+w,b+d,z+4],mat,{size:9});for(const s of [-1,1])m.quad(s>0?[a+w,b-d,z]:[a-w,b+d,z],s>0?[a+w,b+d,z]:[a-w,b-d,z],s>0?[a+w,b+d,z+4]:[a-w,b-d,z+4],s>0?[a+w,b-d,z+4]:[a-w,b+d,z+4],mat,{size:9});
+  const z=terrain(a,b);m.quad([a+w,b+d,z],[a-w,b+d,z],[a-w,b+d,z+4*bed],[a+w,b+d,z+4*bed],mat,{size:9});for(const s of [-1,1])m.quad(s>0?[a+w,b-d,z]:[a-w,b+d,z],s>0?[a+w,b+d,z]:[a-w,b-d,z],s>0?[a+w,b+d,z+4*bed]:[a-w,b-d,z+4*bed],s>0?[a+w,b-d,z+4*bed]:[a-w,b+d,z+4*bed],mat,{size:9});
 }
 const FIRST=8,homes=[[34,142,.35,1],[146,92,-.5,3],[52,-14,.7,2],[150,-30,.2,5],[-8,58,1.2,4],
   [8,226,-.35,6],[118,196,.15,7],[182,54,.9,8],[-2,-90,.4,9],[96,-84,-.4,10],[60,300,.5,11],[160,300,-.3,12],[-22,140,1.4,13],[300,-20,.6,14],[176,-120,.9,15],[136,376,.2,16],[40,-190,-.2,17]];

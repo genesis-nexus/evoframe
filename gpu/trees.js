@@ -70,7 +70,7 @@ export function woods(m,cam,c,height,where,{count=400,seed=1,near=130,far=2600,w
 // Shrubs, tufts of grass, wildflowers and stones over the open ground between the woods,
 // so that no slope below the snow lies bare. The herd's meadow keeps its grass and flowers
 // but no shrubs or stones, and so do the foxes' trails, so the animals walk clear.
-const blooms=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'].map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),greens=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'],shrubs=greens.map(x=>canopy(x));
+const petals=['#f2c230','#e8693c','#f6f0e2','#c56ab8','#7fa2e6'],blooms=petals.map(x=>surface('plain',x)),grassy=['#6f9a34','#83a83c','#5c8a2e'].map(x=>canopy(x)),greens=['#4f7a2c','#5f8a34','#3f6a2a','#7d8f38'],shrubs=greens.map(x=>canopy(x));
 // The grass of the tufts, which gets a mesh of its own (maker.js).
 export const TUFTS=new Set(grassy);
 // Where the valley's foxes trot: centers and radii of their loops.
@@ -97,6 +97,7 @@ export function undergrowth(m,cam,c,height,{count=3400,seed=1,near=170,far=1150}
         const p0=m.vertex([base[0]-Math.sin(t)*w,base[1]+Math.cos(t)*w,z],n,0,0),p1=m.vertex([base[0]+Math.sin(t)*w,base[1]-Math.cos(t)*w,z],n,1,0),tip=m.vertex([base[0]+Math.cos(t)*lean*tall*.6,base[1]+Math.sin(t)*lean*tall*.6,z+tall],n,.5,1);m.tri(p0,p1,tip,mat,f);m.tri(p1,p0,tip,mat,f);}
     }else if(!winter){
       // Wildflowers: small heads of one color on short stems.
+      if(m.planted){m.planted.push([3,a,b,z,k,petals[Math.floor(chance(i,28)*petals.length)],i,q<420?0:1]);continue;}
       const mat=blooms[Math.floor(chance(i,28)*blooms.length)],n=4+Math.floor(chance(i,29)*4);
       for(let j=0;j<n;j++){const x=a+(chance(j,i+3)-.5)*3.4*k,y=b+(chance(i+3,j)-.5)*3.4*k,h=z+(1+chance(j,i)*.9)*k,s=.42*k;
         for(const t of [0,Math.PI/2]){const u=[Math.cos(t)*s,Math.sin(t)*s],p0=m.vertex([x-u[0],y-u[1],h],[0,0,1],0,0),p1=m.vertex([x,y,h+s*.8],[0,0,1],.5,1),p2=m.vertex([x+u[0],y+u[1],h],[0,0,1],1,0),p3=m.vertex([x,y,h-s*.8],[0,0,1],.5,0);m.tri(p0,p2,p1,mat,f);m.tri(p2,p0,p1,mat,f);m.tri(p0,p3,p2,mat,f);m.tri(p2,p3,p0,mat,f);}}

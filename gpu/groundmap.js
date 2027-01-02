@@ -47,11 +47,12 @@ function* fill(list,{a0,b0,k,w,h,color,snow,map}){
 }
 // The ground's color with the picture laid over it where the picture reaches, fading out
 // over its last few texels so its edge never shows. `unit` is floor units in a metre.
-export function overlay(ground,base,unit){
+// A `bare` one leaves grass as painted, for a shader that grows its own.
+export function overlay(ground,base,unit,bare=false){
   if(!ground)return base;
   const [a0,b0,a1,b1]=ground.area,p=positionWorld,at=vec2(p.x.mul(unit).sub(a0).div(a1-a0),p.z.mul(unit).sub(b0).div(b1-b0));
   const inside=smoothstep(0,.025,min(min(at.x,at.x.oneMinus()),min(at.y,at.y.oneMinus()))),look=texture(ground.map,at);
-  return lawn(mix(base,look.rgb,look.a.mul(inside)));
+  const laid=mix(base,look.rgb,look.a.mul(inside));return bare?laid:lawn(laid);
 }
 // Grass seen up close: tufts, mown stripes and broad patches of richer and paler green, which
 // a picture a few metres to the texel cannot hold. Only what reads as grass changes, by its hue.

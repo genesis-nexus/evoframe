@@ -3,47 +3,63 @@
 // decoration only. Each follows its own path from the run's clock, so a replay shows them
 // in the same places, and the recorded herd stays exactly as it was simulated.
 import * as THREE from 'three/webgpu';
-import { chance,surface } from '../web/architect.js';
-import { blob } from '../web/landscape.js';
+import { chance } from '../web/architect.js';
+import { Skin,blend,knee,smooth,tone } from './beast.js';
 import { Herd } from './herd.js';
 import { TRAILS } from './trees.js';
 
-const TAU=Math.PI*2,coat=c=>surface('plain',c);
-const C={fox:coat('#b4541f'),cream:coat('#efe3cf'),dark:coat('#2b211c'),rabbit:coat('#8b7562'),tail:coat('#f2eee6'),drake:coat('#7a6a58'),green:coat('#1f5a3a'),beak:coat('#e0a32a'),bird:coat('#3a3f46'),belly:coat('#c9ccd0')};
+const TAU=Math.PI*2;
 
-// A fox in one of 8 poses of a trot, or standing.
+// A fox in one of 8 poses of a trot, or standing, and a rabbit sitting (0) or stretched in a
+// hop (1), each with one smooth skin (beast.js).
+const T=Object.fromEntries(Object.entries({fox:'#b0541d',rust:'#8a3c14',cream:'#efe3cf',dark:'#2b211c',rabbit:'#8b7562',grey:'#6f5d4e',white:'#f4f0e8',drake:'#7a6a58',dust:'#a99c8a',green:'#16523a',beak:'#dba233',slate:'#4a5058',silver:'#d3d6d9'}).map(([k,c])=>[k,tone(c)]));
+const posed=draw=>({part:scale=>[draw(new Skin()).part(scale)]});
 function fox(phase){
-  return m=>{
-    const p=phase===null?null:phase/8,bob=p===null?0:Math.sin(p*TAU*2)*.12;
-    blob(m,-.4,0,3.9+bob,3.6,1.25,1.35,C.fox,[6,9]);blob(m,1.6,0,3.6+bob,1.6,1,1.1,C.cream,[5,7]);
-    blob(m,3.9,0,4.9+bob,1.3,1,1.05,C.fox,[5,8]);blob(m,5.3,0,4.6+bob,.8,.45,.45,C.cream,[4,6]);blob(m,6,0,4.6+bob,.25,.25,.25,C.dark,[3,4]);
-    for(const s of [-1,1])m.bar([3.6,s*.55,5.7+bob],[3.3,s*.8,7+bob],.38,C.fox,4);
-    m.bar([-3.6,0,4.3+bob],[-6.4,0,3.4+bob],.75,C.fox,6);blob(m,-7,0,3.2+bob,.9,.7,.7,C.cream,[4,6]);
-    for(const [x,s,o] of [[2.2,.7,0],[-2.6,.7,.5],[2.2,-.7,.5],[-2.6,-.7,0]]){
-      const u=p===null?0:((p+o)%1+1)%1,swing=p===null?0:Math.sin(u*TAU)*1.1,lift=p===null?0:Math.max(0,Math.cos(u*TAU))*.7;
-      m.bar([x,s,3.2],[x+swing,s,lift+.2],.32,C.dark,4);
+  return posed(m=>{
+    const p=phase===null?null:phase/8,bob=p===null?0:Math.sin(p*TAU*2)*.12,wag=p===null?.3:Math.sin(p*TAU)*.35;
+    m.tube([[-3.75,0,4.35,.1,.1,.1],[-3.3,0,4.3,.9,.9,1],[-1.6,0,4.15,1,1,1.1],[.5,0,4.1,1.05,1.05,1.3],[2.1,0,4.25,.98,1.05,1.35],[3.1,0,4.75,.84,.9,1.05],[3.85,0,5.3,.95,.74,.84],[4.65,0,5.25,.76,.6,.68],[5.4,0,4.92,.36,.33,.36],[6.25,0,4.72,.21,.19,.2],[6.42,0,4.7,.04,.04,.04]].map(([x,y,z,...r])=>[x,y,z+bob,...r]),30,10,(u,high)=>{
+      const k=u*10,c=blend(blend(T.fox,T.rust,smooth(.5,1,high)*smooth(7,5,k)*.7),T.cream,Math.max(smooth(-.25,-.7,high)*smooth(1.5,3,k),smooth(.25,-.35,high)*smooth(5.6,6.4,k))),nose=smooth(9.35,9.6,k);return [blend(c,T.dark,nose),nose*.9];});
+    m.tube([[-3.4,0,4.5+bob,.3,.3,.3],[-4.9,wag*.5,4+bob,.62,.6,.6],[-6.4,wag,3.4+bob,.84,.8,.8],[-7.6,wag*.8,3.05+bob,.56,.54,.54],[-8.2,wag*.6,3+bob,.04,.04,.04]],14,8,u=>[blend(T.fox,T.cream,smooth(.72,.8,u))]);
+    for(const s of [-1,1]){
+      m.tube([[3.75,s*.5,5.75+bob,.42,.12,.12],[3.65,s*.72,6.5+bob,.3,.1,.1],[3.5,s*.84,7.25+bob,.03,.03,.03]],5,6,(u,high)=>[high<0?T.dark:blend(T.fox,T.dark,smooth(.55,.9,u))],[0,1,0]);
+      m.tube([[4.75,s*.55,5.62+bob,.02,.02,.02],[4.9,s*.6,5.58+bob,.13,.13,.13],[5.08,s*.53,5.5+bob,.02,.02,.02]],4,5,()=>[T.dark,1]);
     }
-  };
+    for(const [x,s,o,hind] of [[2.1,.55,0,false],[-2.6,.55,.5,true],[2.1,-.55,.5,false],[-2.6,-.55,0,true]]){
+      const u=p===null?0:((p+o)%1+1)%1,swing=p===null?0:Math.sin(u*TAU)*1.1,lift=p===null?0:Math.max(0,Math.cos(u*TAU))*.7,top=[x,s,3.7+bob],foot=[x+swing,s,lift+.2],j=knee(top,foot,1.9,1.85,hind?-1:1),mid=blend(top,j,.5);
+      m.tube([[x,s*.6,4.5+bob,.3,.5,.5],[top[0]+(hind?.15:0),s,top[2]-.3,.5,hind?.95:.62,hind?.85:.6],[mid[0]+(hind?.2:0),s,mid[2],.4,hind?.62:.42,.45],[...j,.24,.27,.27],[...blend(j,foot,.6),.19,.2,.2],[...foot,.22,.24,.22],[foot[0]+.16,s,foot[2]-.16,.24,.38,.24],[foot[0]+.16,s,foot[2]-.2,.02,.02,.02]],12,6,v=>[blend(T.fox,T.dark,smooth(.3,.55,v))]);
+    }
+    return m;
+  });
 }
-// A rabbit sitting (0) or stretched in a hop (1).
 function rabbit(pose){
-  return m=>{
-    const up=pose?1:0;
-    blob(m,0,0,1.3+up*.4,1.4+up*.5,.9,1.05-up*.15,C.rabbit,[5,7]);blob(m,1.4+up*.5,0,2.3+up*.3,.75,.62,.65,C.rabbit,[4,6]);
-    for(const s of [-1,1])m.bar([1.2+up*.5,s*.25,2.8+up*.3],[.7+up*.2,s*.38,4.4+up*.1],.22,C.rabbit,4);
-    blob(m,-1.4-up*.4,0,1.5+up*.4,.4,.4,.4,C.tail,[3,5]);
-  };
+  return posed(m=>{
+    const k=pose?1:0,z=k*.4,long=1+k*.35;
+    m.tube([[-1.55*long,0,1.15+z,.1,.1,.1],[-1.2*long,0,1.25+z,.85,.8,.95],[-.2*long,0,1.4+z,.95,.95-k*.2,1.05-k*.2],[.75*long,0,1.55+z,.66,.7-k*.1,.75-k*.1],[1.35+k*.5,0,2.3+z*.7,.58,.52,.52],[1.95+k*.5,0,2.2+z*.7,.4,.36,.36],[2.3+k*.5,0,2.08+z*.7,.08,.08,.08]],18,9,(u,high)=>[blend(blend(T.rabbit,T.grey,smooth(.3,1,high)),T.cream,smooth(-.45,-.9,high)*.8)]);
+    for(const s of [-1,1]){
+      m.tube([[1.25+k*.5,s*.24,2.65+z*.7,.2,.09,.09],[1+k*.1,s*.36,3.5+z*.5,.27,.08,.08],[.72-k*.25,s*.42,4.4+z*.3,.03,.03,.03]],6,6,(u,high)=>[high>0?blend(T.rabbit,T.cream,.45):T.rabbit]);
+      m.tube([[-1-k*.5,s*.75,1.9+z,.2,.3,.3],[-.75-k*.6,s*.86,1.15+z,.36,.85-k*.25,.8],[-.3-k*1.3,s*.8,.35+z*.8,.24,.5,.5],[.45-k*2.4,s*.78,.16+z*.6,.16,.16,.16],[.7-k*2.5,s*.78,.12+z*.6,.03,.03,.03]],9,6,()=>[T.rabbit]);
+      m.tube([[.85+k*.4,s*.4,1.3+z,.25,.3,.3],[1+k*.9,s*.4,.6+z*.9,.17,.18,.18],[1.15+k*1.2,s*.4,.12+z,.17,.28,.12],[1.3+k*1.2,s*.4,.08+z,.02,.02,.02]],6,5,()=>[T.rabbit]);
+      m.tube([[1.62+k*.5,s*.42,2.52+z*.7,.02,.02,.02],[1.74+k*.5,s*.46,2.48+z*.7,.1,.1,.1],[1.87+k*.5,s*.41,2.43+z*.7,.02,.02,.02]],4,5,()=>[T.dark,1]);
+    }
+    m.tube([[-1.4*long,0,1.5+z,.1,.1,.1],[-1.7*long,0,1.6+z,.4,.4,.4],[-2.05*long,0,1.65+z,.04,.04,.04]],5,6,()=>[T.white]);return m;
+  });
 }
+// A mallard at rest on the water: a round body with a lifted tail, a green head and a pale ring.
 function duck(){
-  return m=>{blob(m,0,0,.55,1.5,.8,.6,C.drake,[5,8]);blob(m,1.2,0,1.25,.55,.5,.55,C.green,[4,6]);blob(m,1.8,0,1.15,.4,.2,.14,C.beak,[3,4]);blob(m,-1.4,0,.8,.5,.4,.3,C.drake,[3,5]);};
+  return posed(m=>{
+    m.tube([[-2,0,1.05,.05,.04,.04],[-1.65,0,.95,.3,.14,.2],[-1,0,.72,.68,.38,.55],[0,0,.6,.84,.56,.62],[.8,0,.66,.66,.52,.6],[1.15,0,.95,.34,.34,.38],[1.28,0,1.4,.24,.26,.26],[1.42,0,1.78,.34,.28,.3],[1.72,0,1.74,.24,.2,.22],[1.98,0,1.64,.15,.07,.07],[2.3,0,1.6,.13,.05,.05],[2.36,0,1.6,.02,.02,.02]],26,9,(u,high)=>{const k=u*11,c=blend(blend(T.drake,T.dust,smooth(.2,-.6,high)),T.dark,smooth(1.2,.4,k));return [k<4.6?c:k<5.3?T.white:k<8.6?T.green:T.beak,k>5.3?.55:.1];});
+    for(const s of [-1,1])m.tube([[1.62,s*.25,1.86,.01,.01,.01],[1.7,s*.27,1.86,.06,.06,.06],[1.78,s*.24,1.85,.01,.01,.01]],4,5,()=>[T.dark,1]);return m;
+  });
 }
-// A bird with its wings in one of 4 places of a beat.
+// A bird with its wings in one of 4 places of a beat: each wing bends at the wrist, and its
+// tip trails behind the stroke.
 function bird(beat){
-  return m=>{
-    const lift=[1.2,.4,-.6,.3][beat],f=m.face(4,1,0,1);
-    blob(m,0,0,0,1.1,.35,.35,C.bird,[4,6]);
-    for(const s of [-1,1]){const root=[m.vertex([.5,s*.2,0],[0,0,1],0,0),m.vertex([-.4,s*.2,0],[0,0,1],1,0)],tip=m.vertex([-.2,s*3.2,lift],[0,0,1],.5,1);m.tri(root[0],root[1],tip,C.bird,f);m.tri(root[1],root[0],tip,C.belly,f);}
-  };
+  const lift=[1.25,.35,-.7,.25][beat],wrist=[.75,.45,-.15,-.05][beat];
+  return posed(m=>{
+    m.tube([[-1.7,0,.06,.34,.03,.03],[-1.1,0,.03,.16,.1,.1],[-.5,0,0,.3,.26,.28],[.2,0,0,.34,.3,.34],[.7,0,.08,.2,.2,.22],[.98,0,.14,.18,.17,.17],[1.2,0,.1,.05,.05,.05],[1.42,0,.05,.01,.01,.01]],18,7,(u,high)=>[u>.88?T.beak:high<-.2?T.silver:T.slate]);
+    for(const s of [-1,1])m.tube([[.15,s*.12,.1,.4,.07,.05],[.3,s*.75,.1+wrist*.6,.38,.05,.04],[.36,s*1.35,.1+wrist,.34,.04,.03],[.05,s*2.1,.1+(wrist+lift)*.52,.26,.03,.02],[-.42,s*2.75,.1+lift*.95,.13,.02,.02],[-.72,s*3.05,.1+lift,.02,.01,.01]],12,6,(u,high)=>[u>.78?T.dark:high<0?T.silver:T.slate],[1,0,0]);
+    return m;
+  });
 }
 
 // Every pose of each kind, in the order in which pose() names them.

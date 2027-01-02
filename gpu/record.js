@@ -78,11 +78,12 @@ export const firmament=bloom;
 export const skyFor=bloom;
 export const globe=()=>null;
 // Animals are small models at a screen point. The graphics card needs the floor point, the
-// direction, how far along its stride the animal is, and its size as the canvas would draw it.
-export const prop=(b,name,draw,angle=0,turns=48,{stride=null}={})=>({name,draw,angle,stride});
+// direction, how far along its stride the animal is, where it holds its head, and its size as
+// the canvas would draw it.
+export const prop=(b,name,draw,angle=0,turns=48,{stride=null,head}={})=>({name,draw,angle,stride,head});
 export function drawProp(b,shots,x,y,{size=1}={}){
   const p=point(x,y),cam=take.city?.cam;if(!p||!shots||!cam)return;
-  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
+  take.animals.push({name:shots.name,draw:shots.draw,a:p[0],b:p[1],z:p[2],angle:shots.angle,stride:shots.stride,head:shots.head,size:size*cam.away(p[0],p[1])/cam.focal,alpha:b.state.alpha});
 }
 // Headings are measured from the first floor axis toward the far side of the second.
 export function stage(b,v,city,c,{show},ground=()=>0){
@@ -183,7 +184,7 @@ import { sheet as plain } from '../web/landscape.js';
 // and columns of the canvas player's mesh. A place with `peaks` gets three times the columns,
 // and rows about 8 units apart out where the mountains stand, because a steep face spans
 // little depth and coarse rows would leave it as long smeared triangles.
-export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,peaks=false,...more}={})=>{const r=1+(ratio-1)/2;return plain(m,cam,height,mat,{...more,cols:cols*(peaks?3:2),ratio:r,step:d=>d>5200?1.4:peaks&&d>950&&d<3700?1.0045:d>900?1+(r-1)*1.45:r});};
+export const sheet=(m,cam,height,mat,{cols=128,ratio=1.021,peaks=false,...more}={})=>{const r=1+(ratio-1)/2;return plain(m,cam,height,mat,{...more,cols:Math.round(cols*(peaks?1.9:2)),ratio:r,step:d=>d>5200?1.4:peaks?d>950&&d<3700?1.0085:d>900?1+(r-1)*1.7:1+(r-1)*1.3:d>900?1+(r-1)*1.45:r});};
 export const hazeOf=()=>null;
 export const softStill=()=>null;
 // A picture the scene paints for itself, as the ruined city's sky, takes every stroke and keeps

@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,fract,cameraPosition,clamp,cross,dFdx,dFdy,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,If,abs,attribute,fract,cameraPosition,clamp,cross,dFdx,dFdy,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reference,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
@@ -23,7 +23,8 @@ import { ask } from './workshop.js';
 export { serve } from './workshop.js';
 import { groundMap,overlay } from './groundmap.js';
 import { grain,rough,sided,tilted } from './grain.js';
-import { Roots,SEED,meadow,planted,season } from './forest.js';
+import { sunRays } from './rays.js';
+import { Lawn,Roots,SEED,meadow,planted,season } from './forest.js';
 import { Painter,geometry,picture } from './paint.js';
 import { K,FLOOR,noise,setLamps,sky } from './surfaces.js';
 import { rising } from './town.js';
@@ -55,7 +56,7 @@ function pictured(atlas,two){
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
 function earth(peaks,above,dry=false,open=false){
-  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,clamp(attribute('paint','vec3'),0,1),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,clamp(attribute('paint','vec3'),0,1),UNIT,open),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
   if(peaks){
@@ -102,6 +103,12 @@ function paved(ground,lit=true){
   const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,grain=noise(p.x.mul(2.3),p.z.mul(2.3)).mul(.08).add(noise(p.x.mul(9),p.z.mul(9)).mul(.05)).add(.94);
   m.colorNode=vec4(overlay(ground,attribute('paint','vec3'),UNIT).mul(grain),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);if(lit)m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
 }
+// A coat of short hair: strokes that run along the body, and a soft rim where hair stands out
+// against the light, as on velvet. Eyes, hooves and a wet nose have their own gloss.
+function coat(){
+  const m=new THREE.MeshStandardNodeMaterial(),f=attribute('corner','vec4').yzw,gloss=attribute('uv','vec2').x,hair=grain(f.x.mul(1.4).add(f.z),f.y.mul(9),1),patch=grain(f.x.mul(.5),f.y.mul(.9).add(f.z),.5),rim=pow(float(1).sub(clamp(dot(normalView,positionViewDirection),0,1)),3).mul(gloss.oneMinus()),base=clamp(attribute('paint','vec3'),0,1).mul(hair.r.mul(.34).add(hair.a.mul(.22)).add(patch.r.mul(.2)).add(.62));
+  m.colorNode=vec4(mix(base,base.mul(1.5).add(.03),rim.mul(.6)),1);m.roughnessNode=mix(float(.88),float(.12),smoothstep(.3,1,gloss));m.emissiveNode=base.mul(rim).mul(season.sun).mul(.1);return m;
+}
 function painted(two){
   const m=new THREE.MeshStandardNodeMaterial({side:two?THREE.DoubleSide:THREE.FrontSide});
   m.colorNode=vec4(attribute('paint','vec3'),1);m.roughnessNode=clamp(float(.92).sub(attribute('uv','vec2').x.mul(.6)),.1,1);m.emissiveNode=attribute('glow','vec3').mul(glowing.mul(5).add(.1));return m;
@@ -139,6 +146,14 @@ function sea(glass){
   }else{m.colorNode=vec4(mix(base,haze,fresnel.mul(.8).mul(mirror.oneMinus())),1);m.emissiveNode=vec3(0);}
   return m;
 }
+// The edge of a shadow, from four looks at the sun's map that blur into one another. The ones of
+// Three.js turn from pixel to pixel, which shows as a weave on skin and cloth seen close by.
+const closeBy=uniform(0);
+const smoothEdge=Fn(({depthTexture,shadowCoord,shadow})=>{
+  const texel=reference('mapSize','vec2',shadow).reciprocal(),see=(x,y)=>texture(depthTexture,shadowCoord.xy.add(vec2(x,y).mul(texel))).compare(shadowCoord.z);
+  // From afar a pixel covers more than the four of them, and one look is enough.
+  const lit=float(0).toVar();If(closeBy.greaterThan(0),()=>{lit.assign(see(-1.35,-.45).add(see(.45,-1.35)).add(see(1.35,.45)).add(see(-.45,1.35)).mul(.25));}).Else(()=>{lit.assign(see(0,0));});return lit;
+});
 // Ground, buildings, trees and things stand on a layer of their own too, where the shade of
 // hollows is measured. The sky, clouds, people and weather don't, nor do tufts of
 // grass, wildflowers and other small things on the ground, which that shade would only darken.
@@ -163,16 +178,16 @@ export class WorldView{
   async start(){
     const r=this.renderer;await r.init();r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.toneMapping=THREE.NoToneMapping;
     const scene=this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(40,1.6,1.5,16000);
-    this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.camera.layers.enable(6);s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
+    this.sun=new THREE.DirectionalLight(0xffffff,1);const s=this.sun.shadow;this.sun.castShadow=true;s.mapSize.setScalar(this.phone?2048:4096);s.camera.layers.enable(6);s.filterNode=smoothEdge;s.bias=-.0005;s.normalBias=.06;s.radius=this.phone?2:3;Object.assign(s.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});
     this.air=new THREE.HemisphereLight(0xffffff,0xffffff,1);this.moon=new THREE.DirectionalLight(0x8fb0ff,0);scene.add(this.sun,this.sun.target,this.air,this.moon);
-    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:g=>painted(g.two)});this.weather=new Weather(scene,metres);
+    setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:g=>g.kind==='coat'?coat():painted(g.two)});this.lawn=new Lawn(scene,this.phone?{count:2200}:{});soakOnce(this.lawn.mesh.material);this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
     scene.fogNode=air();this.skylight=skylight();
-    // The mirror of the water: the scene from below its surface, at half size. It follows the
-    // eye at once, and otherwise every other picture, since little moves in it.
+    // The mirror of the water: the scene from below its surface, at half size. It is
+    // drawn anew when the eye moves, and every other picture otherwise (resting, below).
     if(!this.phone){
-      const glass=this.glass=reflector({resolutionScale:.5,bounces:false}),base=glass.reflector,draw=base.updateBefore.bind(base),seen=new THREE.Matrix4();let turn=0;glass.target.rotation.x=-Math.PI/2;scene.add(glass.target);
-      base.updateBefore=frame=>{const eye=frame.camera;if(eye!==this.camera)return;const still=seen.equals(eye.matrixWorld)&&base.hasOutput&&!this.fresh;if(still&&++turn%2)return;seen.copy(eye.matrixWorld);base.getVirtualCamera(eye).layers.set(GLASS);return draw(frame);};
+      const glass=this.glass=reflector({resolutionScale:.5,bounces:false}),base=glass.reflector,draw=base.updateBefore.bind(base);glass.target.rotation.x=-Math.PI/2;scene.add(glass.target);
+      base.updateBefore=frame=>{const eye=frame.camera;if(eye!==this.camera||base.hasOutput&&this.resting(0))return;base.getVirtualCamera(eye).layers.set(GLASS);return draw(frame);};
     }
     this.sea=sea(this.glass&&!this.phone?this.glass:null);this.lake=sea(null);this.finish();
   }
@@ -184,7 +199,11 @@ export class WorldView{
     if(!this.phone){
       const plain=new THREE.NodeMaterial();plain.side=THREE.DoubleSide;plain.fragmentNode=vec4(normalView.normalize(),1);
       const first=this.first=pass(scene,camera);first.transparent=false;first.overrideMaterial=plain;first.setResolutionScale(.5);first.setLayers(this.firm=new THREE.Layers());
-      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.5;shade.samples.value=8;soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
+      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.35;shade.samples.value=8;
+      // While the eye rests, this shade and the mirror of the water take turns.
+      for(const part of [first,shade]){const draw=part.updateBefore.bind(part);let drawn=false;part.updateBefore=frame=>{if(drawn&&this.resting(1))return;drawn=true;return draw(frame);};}
+      soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
+      this.rays=sunRays({depth:first.getTextureNode('depth'),camera,sun:this.sun,way:sunWay,middle:metres(60,-10,0),reach:93});soft=soft.add(this.rays.light);
     }
     const edge=clamp(length(screenUV.sub(vec2(.5,.47)).mul(vec2(1.4,1))).sub(.45).mul(.9),0,1);pipe.outputColorTransform=false;
     const picture=lit=>Fn(()=>{const c=film(lit.add(glow.rgb)),g=grade(pow(c,vec3(1/2.1)));return vec4(mix(g,vec3(.01,.06,.13),edge.mul(.3)),1);})();
@@ -284,14 +303,14 @@ export class WorldView{
     // Trees and shrubs of the shared models, and the grass between them (forest.js).
     const roots=new Roots([...holders]);yield;
     for(const x of planted(raw.plants,roots,{unit:UNIT,dust:dust(),soot})){soakOnce(x.material);// The trees closest to the eye stand on this side of the water, which never mirrors them.
-      firm(x);x.userData.shiny=x.userData.lod>0;stand(x);group.add(x);yield;}
+      if(x.castShadow)firm(x);x.userData.shiny=x.castShadow&&x.userData.lod>0;stand(x);group.add(x);yield;}
     if(raw.grass)for(const x of meadow(raw.grass.blades,raw.grass.near)){soakOnce(x.material);group.add(x);yield;}
     const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);dome.traverse(o=>{if(o.isMesh)shiny(o);});
     // Nothing of it shows before arrange says so.
     group.visible=false;this.scene.add(group);
     // Clouds beyond the peaks, for a world whose look has them.
     const clouds=look.clouds&&peaks?new Clouds(group,{metres,unit:UNIT,heaps:heapsFor(peaks,city.cam,look.clouds)}):null;
-    const made={group,parts,grove,roots,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
+    const made={group,parts,grove,roots,grass:raw.grass?.blades,city,world,pictures,clouds,detail,laid};this.places.set(city.id,made);
     if(this.places.size>2){const [id,old]=[...this.places].find(([,p])=>p!==this.shown&&p!==made);this.scene.remove(old.group);old.group.traverse(o=>{o.geometry?.dispose();});for(const p of old.pictures||[])if(p){p.color.dispose();p.light.dispose();}old.detail?.map.dispose();old.laid?.map.dispose();old.grove?.dispose();old.roots.dispose();this.jobs=this.jobs.filter(j=>j!==old.detail&&j!==old.laid);this.places.delete(id);}
     return made;
   }
@@ -315,14 +334,16 @@ export class WorldView{
   // Deer, each kind drawn all at once (herd.js).
   herd(antlers){
     const key=antlers?'stags':'does';if(this[key])return this[key];
-    const h=this[key]=new Herd(this.scene,{poses:stags(antlers),unit:UNIT,material:g=>g.kind==='leaf'?leaves():painted(g.two)});h.meshes.forEach(firm);return h;
+    const h=this[key]=new Herd(this.scene,{poses:stags(antlers),unit:UNIT,material:coat,room:64,split:9});h.meshes.forEach(firm);return h;
   }
   animals(list){
     this.stags?.start();this.does?.start();
+    // How the ground rises under an animal, over the length of its body.
+    const ground=this.shown?.city.heightAt,slope=({a,b})=>{if(!ground)return [0,0];const e=5,bound=k=>Math.max(-.6,Math.min(.6,k));return [bound((ground(a+e,b)-ground(a-e,b))/(2*e)),bound((ground(a,b+e)-ground(a,b-e))/(2*e))];};
     for(const p of this.pieces.values())if(p.herd)p.used=0;
     for(const x of list){
       const name=x.name||'';
-      if(/^deer/.test(name)){this.herd(/^deers/.test(name)).add(metres(x.a,x.b,x.z),x.angle||0,x.size||1,...gait(x));continue;}
+      if(/^deer/.test(name)){this.herd(/^deers/.test(name)).add(metres(x.a,x.b,x.z),x.angle||0,x.size||1,...gait(x),slope(x));continue;}
       const key='herd|'+name;
       if(!this.pieces.has(key)){const m=model();x.draw(m);const painter=new Painter({unit:UNIT}),parts=painter.add(m,{corners:true,name:key});this.pieces.set(key,{herd:true,parts:parts.map(g=>[geometry(g),g.kind==='leaf'?leaves():painted(g.two)]),copies:[],used:0});}
       const piece=this.pieces.get(key);let copy=piece.copies[piece.used];
@@ -351,9 +372,16 @@ export class WorldView{
     }else{camera.setViewOffset(W,H,0,slide,W,H);camera.updateMatrixWorld();}
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
+  // Whether what has its turn on `odd` pictures can keep its last one: only while the eye rests.
+  // A picture of a stopped run is always drawn whole.
+  resting(odd){return !!this.eye?.still&&this.eye.beat%2!==odd;}
   // Three.js draws a scene once for each turn of its own clock, which ticks with the screen.
   // The clock moves on here, so that two pictures drawn between two ticks aren't the same.
-  render(run,time,settings={}){const take=this.arrange(run,time,settings);this.renderer._nodes?.nodeFrame?.update();this.pipe.render();return take;}
+  render(run,time,settings={}){
+    const take=this.arrange(run,time,settings),{matrixWorld:at,projectionMatrix:lens}=this.camera,was=this.eye??={at:new THREE.Matrix4(),lens:new THREE.Matrix4(),wide:0,high:0,beat:0};
+    was.still=!settings.settled&&was.at.equals(at)&&was.lens.equals(lens)&&was.wide===this.canvas.width&&was.high===this.canvas.height;was.at.copy(at);was.lens.copy(lens);was.wide=this.canvas.width;was.high=this.canvas.height;was.beat++;
+    this.renderer._nodes?.nodeFrame?.update();this.pipe.render();return take;
+  }
   // Puts everything where it stands at a moment, ready to be drawn.
   arrange(run,time,settings={}){
     this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.nearest(city,{run,time,settings}),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
@@ -412,16 +440,19 @@ export class WorldView{
     // On its way out the eye still looks at the scene it leaves, also when the next one has begun.
     if(take.focus&&!settings.leaving||!this.seen)this.seen=take.focus;const scene=settings.leaving?this.seen||take.focus:take.focus||this.seen;
     this.aim(city.cam,settings,scene);this.weather.lit=take.flames;
+    closeBy.value=scene?settings.close||0:0;
+    this.lawn.show(scene?metres(...scene.at):null,place.grass,(x,z)=>city.heightAt(x*UNIT,z*UNIT)/UNIT,scene?settings.close||0:0,(scene?.tall||10.4)/10.4);
     // By night a scene close by is lit a little, as if by lamps behind the eye.
     const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.58*lamp;this.moon.intensity+=.9*lamp;}
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
     // and snow fall in front of the eye and the ground shakes the camera.
     const front=take.weather||(v.squall?squall(v,v.world==='wild'||!!city.climate?.light?.snow):undefined),w=this.weather.update(front,this.camera,v.t,v.env?.planet,day,city.light?.flood||null),dim=1-.6*w.storm;
     this.sun.intensity*=dim;this.air.intensity=this.air.intensity*(1-.35*w.storm)+w.flash*5;this.glow.strength.value+=w.flash*.8;haze.value.lerp(new THREE.Color(.42,.45,.48).multiplyScalar(.55+.45*day),w.storm*.6);
-    this.openSky(look,{city,dir,day,night,gloom:front?.squall||0,flash:w.flash,time:v.t});
+    this.openSky(look,{city,dir,day,night,gloom:front?.squall||0,flash:w.flash,time:v.t,close:scene?settings.close||0:0});
     // What the plants and the air need to know of the moment.
     season.time.value=v.t;season.day.value=day;season.wind.value=.3+swell.value*1.3;season.snow.value=light.snow?1:0;season.way.value.copy(sunWay.value);season.sun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity/PI);
     const {mist:fogs=[0,1,4]}=look,damp=.12+.9*Math.max(0,1-Math.abs(dir.y)*3.2)+1.2*(front?.squall||0)+.35*night;mist.most.value=Math.min(.85,fogs[0]*damp);mist.top.value=fogs[1];mist.deep.value=fogs[2]*(1+.8*(front?.squall||0));mist.color.value.copy(haze.value).lerp(this.sun.color,.12*day).multiplyScalar(1.08);mist.sun.value.copy(season.sun.value).multiplyScalar(.12);
+    this.rays?.set(season.sun.value,look.open?(look.rays||0)*day*(1-.75*(front?.squall||0))*(.3+.6*(settings.close||0)):0,look.open?fogs[2]*2:6,this.renderer);
     if(w.shake[0]||w.shake[1]){const k=.9/city.cam.focal;this.camera.rotateY(-w.shake[0]*k);this.camera.rotateX(w.shake[1]*k);this.camera.updateMatrixWorld();}
     const eye=this.camera.position,lens=this.canvas.height/2/Math.tan(this.camera.fov*Math.PI/360);
     const at=w=>({...w,id:w.exact??((w.id*5+3)%cast.length+cast.length)%cast.length,a:w.a*K/UNIT,b:w.b*K/UNIT,z:w.z*K/UNIT+FLOOR});
@@ -436,11 +467,11 @@ export class WorldView{
   }
   // The light and the finish of a world whose look opens the sky, last of all, so that night,
   // weather and lightning have had their say. The others keep theirs.
-  openSky(look,{city,dir,day,night,gloom,flash,time}){
+  openSky(look,{city,dir,day,night,gloom,flash,time,close=0}){
     const {open:o,grade:g=FINISH}=look,on=!!o,k=on?gloom:0,tint=(u,a,b)=>u.value.setRGB(...a.map((x,i)=>x+(b[i]-x)*k));
     finish.color.value=g.color+(STORMY.color-g.color)*k;finish.depth.value=g.depth+(STORMY.depth-g.depth)*k;tint(finish.dark,g.dark,STORMY.dark);tint(finish.light,g.light,STORMY.light);
     mirror.value=on?1:0;nook.value=on?o.nook:0;sky.gloom.value=k;if(!on)return shut();
-    if(this.first){this.firm.mask=1<<FIRM;this.shade.radius.value=this.shade.thickness.value=o.reach;}
+    if(this.first){this.firm.mask=1<<FIRM;this.shade.radius.value=this.shade.thickness.value=o.reach*(1-.87*close);}
     // Under storm clouds the sun hardly casts a shadow, and grey light comes from all around.
     const c=sky.cloud.value.setRGB(...(city.climate.light.snow?[.4,.45,.52]:[.24,.29,.34]));this.sun.intensity*=1-.82*k;this.air.color.lerp(c,k*.6);this.air.intensity*=o.fill*(1+1.1*k);
     haze.value.lerp(c.clone().multiplyScalar(1.15*day+.03),k*.85);hazeNear.value*=1-.5*k;hazeFar.value*=1-.4*k;hazeMost.value+=(.82-hazeMost.value)*k;

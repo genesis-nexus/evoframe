@@ -51,10 +51,13 @@ The alpine valley, Tidehaven and Glowwood share a finish past what their climate
 | The finish of the picture: saturation, contrast and a tint for shadows and highlights, which a storm pulls toward grey (`grade` in `looks.js`) | `grade` and `openSky()` in `world.js` |
 | Where pines, leafy trees, shrubs, flowers and stones stand. A model with a list `planted` only notes the plants down, for `forest.js` to draw | `trees.js` |
 | Every tree, shrub and tuft of grass as a copy of a few shared models, at three distances, with wind, snow, fire and the sun's glow through the leaves. `turf` in `looks.js` is how much grass | `forest.js`, sown by `meadow()` in `maker.js` |
-| Water that mirrors the scene: a half-size picture from below its surface, drawn anew when the eye moves and every other frame otherwise. It shows what stands on the layer `GLASS`. A phone mirrors only the sky | `sea()` and `start()` in `world.js` |
+| Water that mirrors the scene: a half-size picture from below its surface, drawn anew when the eye moves and every other frame otherwise. While the eye rests, it and the soft shade take turns. It shows what stands on the layer `GLASS`. A phone mirrors only the sky | `sea()` and `start()` in `world.js` |
 | Haze that is paler toward the sun, and mist that lies low at dawn, dusk and in storms (`mist` in `looks.js`) | `air()` in `world.js` |
 | Other trees, such as palms, that stand one by one, drawn together while each still grows, falls and burns on its own | `grove.js` |
-| Animals drawn as one herd of each kind, between two poses of their walk | `herd.js`, the deer's poses in `deer.js` |
+| Animals drawn as one herd of each kind, between two poses of their walk, with hooves that follow the slope | `herd.js` |
+| Their bodies: one smooth skin of rings from rump to nose, with limbs that end inside it, and a coat of short hair | `beast.js`, the deer in `deer.js`, `coat()` in `world.js` |
+| Fine grass round a scene seen close by, where the coarse tufts make room for it. Flowers and wheat are planted like the trees | `Lawn` in `forest.js` |
+| Beams of the sun: a walk through its shadow map for each pixel of a quarter-size picture (`rays` in `looks.js`) | `rays.js` |
 | Foxes, rabbits, ducks and birds that the run does not count (valley only) | `critters.js` |
 | Finer ground mesh where a scene's ground sheet passes `peaks:true` | `sheet` in `record.js` |
 
