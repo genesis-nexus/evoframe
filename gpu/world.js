@@ -55,7 +55,7 @@ function pictured(atlas,two){
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
 function earth(peaks,above,dry=false,open=false){
-  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,clamp(attribute('paint','vec3'),0,1),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
   if(peaks){
@@ -68,7 +68,7 @@ function earth(peaks,above,dry=false,open=false){
   const close=tri(1.7),mid=tri(.22,.3),wide=grain(p.x,p.z,.05,.7).toVar(),tuft=grain(p.x,p.z,4.3,.15).toVar();
   // A low bank is one row of tall thin triangles, and slopes or colors blended between their
   // corners show as spikes. There the face itself says how steep it is, and is bare rock.
-  const face=abs(cross(dFdx(p),dFdy(p)).normalize().y),bank=smoothstep(14,7,p.y).mul(smoothstep(.74,.58,face.add(mid.r.sub(.5).mul(.2)))).toVar(),steep=max(smoothstep(.86,.6,up.y),bank).toVar();
+  const face=abs(cross(dFdx(p),dFdy(p)).normalize().y),bank=!open?float(0):smoothstep(14,7,p.y).mul(smoothstep(.74,.58,face.add(mid.r.sub(.5).mul(.2)))).toVar(),steep=max(smoothstep(.86,.6,up.y),bank).toVar();
   const fine=close.r.mul(.16).add(close.a.mul(.1)).add(.87);
   // Layers run level across a face, warped a little; facets, ledges and flecks break them up.
   const warp=wide.r,layers=grain(p.x.add(p.z).mul(.03),p.y.add(warp.mul(6)),.5).r,crag=mid.r.mul(.65).add(mid.a.mul(.35)),fleck=close.a,cells=mid.g,chips=close.g,shelf=fract(p.y.mul(.28).add(warp.mul(2.4)));
@@ -79,11 +79,11 @@ function earth(peaks,above,dry=false,open=false){
   // and below the edge the grass or rock comes back at full color, with no pale band.
   // A world without snow (look.bare) keeps pale ground, as dust or a worn road, as it is.
   const snowy=dry?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z))).mul(bank.oneMinus());
-  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(mid.b.sub(.5).mul(.9)).add(close.b.sub(.5).mul(.34)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=mid.b;
+  const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(mid.b.sub(.5).mul(.9)).add(close.b.sub(.5).mul(.34)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=dry?float(0):smoothstep(.46,.54,broken).mul(smoothstep(.02,.14,snowy)),drift=mid.b;
   // Grass is no single green: clover and dry stalks lie in patches, and between the tufts it
   // is dark. Seen from far off all of that blurs into one even, deeper color.
-  const green=smoothstep(.55,.95,normalWorld.y).mul(bank.oneMinus()).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(smoothstep(-.1,.02,paint.y.sub(paint.x))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
-  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green.mul(season.day.mul(.6).add(.4))),ground=mix(paint,vec3(.3,.28,.25),bank.mul(dry?0:1)).mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
+  const green=!open?float(0):smoothstep(.55,.95,normalWorld.y).mul(bank.oneMinus()).mul(smoothstep(.42,.6,paint.y.sub(paint.z).div(max(paint.y,.02)))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
+  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green.mul(season.day.mul(.6).add(.4))),ground=mix(paint,vec3(.3,.28,.25),bank).mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
   const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
@@ -91,7 +91,7 @@ function earth(peaks,above,dry=false,open=false){
   const scree=smoothstep(.28,.46,broken).mul(edge.oneMinus()).mul(smoothstep(.04,.2,snowy)),stones=vec3(.42,.4,.37).mul(tint).mul(float(.75).add(fleck.mul(.35)).add(chips.mul(.2)));
   m.colorNode=vec4(mix(mix(bare,stones,scree.mul(.85)),white,edge).mul(mix(vec3(1),shade,high)).mul(float(1).add(cavity.mul(.35))),1);m.roughnessNode=mix(float(.93),float(.68),edge);
   // The same patterns in relief: blocks and cracks in the rock, drifts of snow, rough turf.
-  const rise=rough(p,way,.22,.3).mul(mix(steep,float(.22),edge)).add(rough(p,way,1.7).mul(mix(mix(float(.05),float(.11),steep),float(.03),edge)));
+  const rise=rough(p,way,.22,.3).mul(mix(steep.mul(open?1:.45),float(.22),edge)).add(rough(p,way,1.7).mul(mix(mix(float(.05),float(.11),steep),float(.03),edge)));
   m.normalNode=transformNormalToView(tilted((peaks?up:normalWorld).toVar(),rise));return m;
 }
 // Streets, paving and lawns of the ground: their picture from above where it reaches, with
@@ -110,7 +110,7 @@ function painted(two){
 // leafy bumps break each clump's light into sun and shade. Tops catch more of the sky.
 function leaves(){
   const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),p=positionWorld,g=grain(p.x.add(p.y.mul(.7)),p.z.sub(p.y.mul(.6)),2.6).toVar(),n=g.r.mul(.34).add(g.a.mul(.2)).add(.64),sun=mix(float(.8),float(1.12),normalWorld.y.mul(.5).add(.5));
-  m.colorNode=vec4(attribute('paint','vec3').mul(n).mul(sun),1);m.roughnessNode=float(.8);return m;
+  m.colorNode=vec4(clamp(attribute('paint','vec3'),0,1).mul(n).mul(sun),1);m.roughnessNode=float(.8);return m;
 }
 // A building that a tornado has hit: its own colors, dulled by dust and darkened in broken
 // patches. One such material is kept for each material it replaces.

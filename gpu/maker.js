@@ -39,8 +39,8 @@ function* meadow(ground,city,world,phone){
     if(z<1.8||z>150||grid.get(Math.floor(a/CELL)+','+Math.floor(b/CELL))?.some(([x,y,X,Y])=>a>x&&a<X&&b>y&&b<Y))continue;
     const e=1.5,gx=(height(a+e,b)-z)/e,gy=(height(a,b+e)-z)/e,nz=1/Math.hypot(gx,gy,1);if(nz<.8)continue;
     S.r=S.g=S.b=0;S.occ=1;S.gloss=0;W.nz=nz;W.far=2400;mat.paint(a,b,info[0],info[1],info[2],info[3],mat,a,b,z);const {r,g,b:c}=S;
-    if(!look.dry&&!(g>r*.94&&g>c*1.35))continue;
-    const k=(.72+q/620)*(.75+chance(i,67)*.6),v=.82+chance(67,i)*.36;if(q<430)near++;
+    if(!look.dry&&!(g>r*.94&&g>c*1.35||g>r*.72&&g>c*2))continue;
+    const k=(.72+q/620)*(.75+chance(i,67)*.6),v=.82+chance(67,i)*.36;if(q<230)near++;
     list.push(a/UNIT,z/UNIT-.03,b/UNIT,k*(snow?.5:.4),...(snow?[.34*v,.29*v,.16*v]:[r*v*(.9+chance(i,71)*.24),g*v,c*v]),chance(71,i));
   }
   return {blades:Float32Array.from(list),near};

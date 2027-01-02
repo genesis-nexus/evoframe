@@ -117,6 +117,9 @@ function shape(key,draw){
 const model=(kind,sort,lod)=>shape([kind,sort,lod].join(),()=>kind===PINE?pine(sort,lod):broad(sort,lod,kind===SHRUB));
 
 // ---- Shaders -----------------------------------------------------------------
+// The middle of a pixel can lie just outside a tiny triangle that touches it, where colors run
+// on far past those of the corners. One such pixel would glow like a lamp.
+const within=(x,most)=>clamp(x,0,most);
 // Leaves have no gloss worth its price: they take the sun, and the sky from all around, and
 // nothing of the picture of it that other materials mirror.
 function matt(){const m=new THREE.MeshLambertNodeMaterial({side:THREE.DoubleSide});m.setupEnvironment=()=>null;return m;}
@@ -128,11 +131,11 @@ function glowing(color,shade){
 // Wind leans a plant by the square of its height, in slow gusts that cross the land.
 const blown=(p,height,seed)=>{
   const t=season.time,gust=sin(p.x.mul(.07).add(p.z.mul(.05)).sub(t.mul(.9))).mul(.5).add(.6),quick=sin(t.mul(2.3).add(seed.mul(40)).add(p.x.mul(.6)));
-  const far=height.mul(height).mul(season.wind).mul(gust.mul(.03).add(quick.mul(.006)));return vec3(far,far.mul(far).mul(-.1),far.mul(.35));
+  const far=height.mul(height).mul(season.wind).mul(gust.mul(.018).add(quick.mul(.005)));return vec3(far,far.mul(far).mul(-.1),far.mul(.35));
 };
 // `rows` is the picture that says how the trees of a scene's objects stand (grove.js).
 function foliage(rows,{dust,soot}){
-  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),row=int(turn.y),cell=x=>textureLoad(rows,ivec2(x,row)),state=varying(cell(3).x).setInterpolation('flat'),burnt=state.greaterThan(1.5),torn=state.greaterThan(.5),hue=varying(tint);
+  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=within(attribute('tone','vec3'),1.2),row=int(turn.y),cell=x=>textureLoad(rows,ivec2(x,row)),state=varying(cell(3).x).setInterpolation('flat'),burnt=state.greaterThan(1.5),torn=state.greaterThan(.5),hue=within(varying(tint),1);
   m.positionNode=Fn(()=>{
     const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w),p0=stood.add(spot.xyz).toVar();
     p0.addAssign(blown(spot.xyz,max(stood.y,0),turn.z));
@@ -147,7 +150,7 @@ function foliage(rows,{dust,soot}){
   m.emissiveNode=m.colorNode.rgb.mul(daylight(normalWorld)).mul(float(1.9).sub(season.day.mul(.9))).add(select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus()))));return m;
 }
 function turf(){
-  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),hue=varying(tint);
+  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=within(attribute('tone','vec3'),1.2),hue=within(varying(tint),1);
   m.positionNode=Fn(()=>{
     const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w);
     normalLocal.assign(normalize(about(attribute('normal','vec3')).mul(vec3(.6,1,.6))));return stood.add(spot.xyz).add(blown(spot.xyz,max(stood.y,0),turn.z).mul(6));
@@ -196,7 +199,7 @@ export function planted(plants,roots,{unit,dust,soot}){
 // Meshes for the blades of a meadow, which is sorted from near to far.
 export function meadow(blades,near){
   const total=blades.length/BLADE,material=turf();
-  return [[0,near,6,true],[near,total,3,false]].filter(([a,b])=>b>a).map(([from,to,count,bent])=>{
+  return [[0,near,5,true],[near,total,3,false]].filter(([a,b])=>b>a).map(([from,to,count,bent])=>{
     const n=to-from,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
     for(let i=0;i<n;i++){const o=(from+i)*BLADE;spot.set(blades.subarray(o,o+4),i*4);tint.set(blades.subarray(o+4,o+7),i*3);const s=blades[o+7];turn.set([s*TAU,0,s],i*3);}
     const mesh=instanced(shape('tuft'+count,()=>tuft(count,bent)),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=false;mesh.userData.grass=true;return mesh;
