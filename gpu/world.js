@@ -441,7 +441,7 @@ export class WorldView{
     if(take.focus&&!settings.leaving||!this.seen)this.seen=take.focus;const scene=settings.leaving?this.seen||take.focus:take.focus||this.seen;
     this.aim(city.cam,settings,scene);this.weather.lit=take.flames;
     closeBy.value=scene?settings.close||0:0;
-    this.lawn.show(scene?metres(...scene.at):null,place.grass,(x,z)=>city.heightAt(x*UNIT,z*UNIT)/UNIT,scene?settings.close||0:0,(scene?.tall||1.75)/1.75);
+    this.lawn.show(scene?metres(...scene.at):null,place.grass,(x,z)=>city.heightAt(x*UNIT,z*UNIT)/UNIT,scene?settings.close||0:0,(scene?.tall||10.4)/10.4);
     // By night a scene close by is lit a little, as if by lamps behind the eye.
     const lamp=scene?(settings.close||0)*night:0;if(lamp){this.air.intensity+=PI*.58*lamp;this.moon.intensity+=.9*lamp;}
     // A disaster dims the sun and the sky, lightning lights everything for a moment, rain
