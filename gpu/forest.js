@@ -7,6 +7,7 @@ import { Fn,attribute,cameraViewMatrix,clamp,cos,dot,float,int,ivec2,max,mix,nor
 import { chance } from '../web/architect.js';
 import { TAU } from '../web/art.js';
 import { grain } from './grain.js';
+import { daylight } from './skylight.js';
 
 export const PINE=0;
 export const BROAD=1;
@@ -105,6 +106,9 @@ function shape(key,draw){
 const model=(kind,sort,lod)=>shape([kind,sort,lod].join(),()=>kind===PINE?pine(sort,lod):broad(sort,lod,kind===SHRUB));
 
 // ---- Shaders -----------------------------------------------------------------
+// Leaves have no gloss worth its price: they take the sun, and the sky from all around, and
+// nothing of the picture of it that other materials mirror.
+function matt(){const m=new THREE.MeshLambertNodeMaterial({side:THREE.DoubleSide});m.setupEnvironment=()=>null;return m;}
 // The glow of leaves with the sun behind them, seen from their shaded side.
 function glowing(color,shade){
   const through=clamp(dot(normalWorld,season.way).negate().mul(.5).add(.5),0,1),toward=pow(clamp(dot(positionViewDirection.negate(),transformDirection(season.way,cameraViewMatrix)),0,1),3);
@@ -117,7 +121,7 @@ const blown=(p,height,seed)=>{
 };
 // `rows` is the picture that says how the trees of a scene's objects stand (grove.js).
 function foliage(rows,{dust,soot}){
-  const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),row=int(turn.y),cell=x=>textureLoad(rows,ivec2(x,row)),state=varying(cell(3).x).setInterpolation('flat'),burnt=state.greaterThan(1.5),torn=state.greaterThan(.5),hue=varying(tint);
+  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),row=int(turn.y),cell=x=>textureLoad(rows,ivec2(x,row)),state=varying(cell(3).x).setInterpolation('flat'),burnt=state.greaterThan(1.5),torn=state.greaterThan(.5),hue=varying(tint);
   m.positionNode=Fn(()=>{
     const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w),p0=stood.add(spot.xyz).toVar();
     p0.addAssign(blown(spot.xyz,max(stood.y,0),turn.z));
@@ -128,17 +132,17 @@ function foliage(rows,{dust,soot}){
   // No two leaves are the same green, and the young ones at the tips are paler and warmer.
   const leaf=hue.mul(speck.r.mul(.5).add(speck.a.mul(.34)).add(.56)).mul(mix(vec3(.86,.92,.94),vec3(1.24,1.16,.84),tone.y)),wood=vec3(.115,.078,.052).mul(speck.a.mul(.8).add(.6));
   const snow=smoothstep(.3,.72,normalWorld.y.add(speck.b.sub(.5).mul(.7))).mul(season.snow).mul(smoothstep(.35,.8,shade)),color=mix(mix(leaf,wood,bark),vec3(.78,.83,.9),snow).mul(shade).toVar();
-  m.colorNode=select(burnt,soot.colorNode,vec4(color,1).mul(select(torn,dust,vec4(1))));m.roughnessNode=float(.82);m.metalnessNode=float(0);
-  m.emissiveNode=select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus())));return m;
+  m.colorNode=select(burnt,soot.colorNode,vec4(color,1).mul(select(torn,dust,vec4(1))));
+  m.emissiveNode=m.colorNode.rgb.mul(daylight(normalWorld)).add(select(burnt,vec3(0),glowing(color,shade.mul(bark.oneMinus()).mul(snow.oneMinus()))));return m;
 }
 function turf(){
-  const m=new THREE.MeshStandardNodeMaterial({side:THREE.DoubleSide}),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),hue=varying(tint);
+  const m=matt(),spot=attribute('spot','vec4'),turn=attribute('turn','vec3'),tint=attribute('tint','vec3'),tone=attribute('tone','vec3'),hue=varying(tint);
   m.positionNode=Fn(()=>{
     const c=cos(turn.x).toVar(),s=sin(turn.x).toVar(),about=v=>vec3(v.x.mul(c).sub(v.z.mul(s)),v.y,v.x.mul(s).add(v.z.mul(c))),stood=about(positionGeometry).mul(spot.w);
     normalLocal.assign(normalize(about(attribute('normal','vec3')).mul(vec3(.6,1,.6))));return stood.add(spot.xyz).add(blown(spot.xyz,max(stood.y,0),turn.z).mul(6));
   })();
   const color=hue.mul(mix(vec3(.62,.74,.66),vec3(.98,.95,.72),tone.y)).mul(tone.x).toVar();
-  m.colorNode=vec4(color,1);m.roughnessNode=float(.8);m.metalnessNode=float(0);m.emissiveNode=glowing(color,tone.x);return m;
+  m.colorNode=vec4(color,1);m.emissiveNode=color.mul(daylight(normalWorld)).add(glowing(color,tone.x));return m;
 }
 
 // ---- Planting ----------------------------------------------------------------

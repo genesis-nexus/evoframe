@@ -3,7 +3,7 @@
 // grows, where boats ride and where everyone walks. This view draws that moment with real
 // light and shadow, water that mirrors the shore, and a camera at the canvas player's eye.
 import * as THREE from 'three/webgpu';
-import { Fn,abs,attribute,fract,cameraPosition,clamp,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
+import { Fn,abs,attribute,fract,cameraPosition,clamp,cross,dFdx,dFdy,dot,exp,float,fog,length,max,min,mix,mrt,normalView,normalWorld,output,pass,positionViewDirection,positionWorld,pow,rangeFogFactor,reflector,screenUV,smoothstep,texture,transformNormalToView,uniform,uv,vec2,vec3,vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { model } from '../web/architect.js';
@@ -14,7 +14,7 @@ import { BURNT,Grove,TORN,WHOLE,rooted,together } from './grove.js';
 import { Herd } from './herd.js';
 import { Clouds,heapsFor } from './clouds.js';
 import { FINISH,STORMY,lookOf } from './looks.js';
-import { open as openSky,skylight } from './skylight.js';
+import { open as openSky,shut,skylight } from './skylight.js';
 import { peakPicture } from './peakmap.js';
 import { step,whole } from './slices.js';
 import { UNIT,making } from './maker.js';
@@ -54,8 +54,8 @@ function pictured(atlas,two){
 // steep face. Rock shows layers, facets and gullies that catch the sun; snow keeps a broken
 // edge and lies on in the gullies.
 const sunWay=uniform(new THREE.Vector3(0,1,0));
-function earth(peaks,above,dry=false){
-  const m=new THREE.MeshStandardNodeMaterial(),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
+function earth(peaks,above,dry=false,open=false){
+  const m=new THREE.MeshStandardNodeMaterial(open?{envNode:skylight('matt')}:{}),p=positionWorld,paint=overlay(above,attribute('paint','vec3'),UNIT),n=abs(normalWorld),w=n.mul(n).mul(n).mul(n),ws=w.div(w.x.add(w.y).add(w.z));
   // Out on the peaks the detailed map gives the slope of every few units; elsewhere the mesh's.
   let up=normalWorld,cavity=float(0);
   if(peaks){
@@ -63,10 +63,12 @@ function earth(peaks,above,dry=false){
     const mapped=vec3(look.r,max(float(0),float(1).sub(look.r.mul(look.r)).sub(look.g.mul(look.g))).sqrt(),look.g),k=inside.mul(smoothstep(8,30,p.y));
     up=mix(normalWorld,mapped,k).normalize();cavity=look.b.mul(k);
   }
-  const steep=smoothstep(.86,.6,up.y);
   // Four patterns at once (grain.js), laid from three sides.
   const lean=(a,b)=>[a.mul(.83).add(b.mul(.56)),b.mul(.83).sub(a.mul(.56))],tri=(f,o=0)=>grain(...lean(p.z,p.y),f,o).mul(ws.x).add(grain(...lean(p.x,p.y),f,o+.37).mul(ws.z)).add(grain(...lean(p.x,p.z),f,o).mul(ws.y)).toVar();
   const close=tri(1.7),mid=tri(.22,.3),wide=grain(p.x,p.z,.05,.7).toVar(),tuft=grain(p.x,p.z,4.3,.15).toVar();
+  // A low bank is one row of tall thin triangles, and slopes or colors blended between their
+  // corners show as spikes. There the face itself says how steep it is, and is bare rock.
+  const face=abs(cross(dFdx(p),dFdy(p)).normalize().y),bank=smoothstep(14,7,p.y).mul(smoothstep(.74,.58,face.add(mid.r.sub(.5).mul(.2)))).toVar(),steep=max(smoothstep(.86,.6,up.y),bank).toVar();
   const fine=close.r.mul(.16).add(close.a.mul(.1)).add(.87);
   // Layers run level across a face, warped a little; facets, ledges and flecks break them up.
   const warp=wide.r,layers=grain(p.x.add(p.z).mul(.03),p.y.add(warp.mul(6)),.5).r,crag=mid.r.mul(.65).add(mid.a.mul(.35)),fleck=close.a,cells=mid.g,chips=close.g,shelf=fract(p.y.mul(.28).add(warp.mul(2.4)));
@@ -76,12 +78,12 @@ function earth(peaks,above,dry=false){
   // The ground's paint fades to white over a few corners; how far it has gone decides the snow,
   // and below the edge the grass or rock comes back at full color, with no pale band.
   // A world without snow (look.bare) keeps pale ground, as dust or a worn road, as it is.
-  const snowy=dry?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z)));
+  const snowy=dry?float(0):smoothstep(.24,.8,min(paint.x,min(paint.y,paint.z))).mul(bank.oneMinus());
   const broken=snowy.add(up.y.sub(.72).mul(.9).add(cavity.mul(-.25)).mul(smoothstep(.08,.35,snowy))).add(mid.b.sub(.5).mul(.9)).add(close.b.sub(.5).mul(.34)).sub(steep.mul(.3)).add(gully.mul(.35)),edge=smoothstep(.46,.54,broken),drift=mid.b;
   // Grass is no single green: clover and dry stalks lie in patches, and between the tufts it
   // is dark. Seen from far off all of that blurs into one even, deeper color.
-  const green=smoothstep(.55,.95,normalWorld.y).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(smoothstep(-.1,.02,paint.y.sub(paint.x))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
-  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green),ground=paint.mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
+  const green=smoothstep(.55,.95,normalWorld.y).mul(bank.oneMinus()).mul(smoothstep(.02,.12,paint.y.sub(paint.z))).mul(smoothstep(-.1,.02,paint.y.sub(paint.x))).mul(snowy.oneMinus()),tufts=mix(float(1.1),float(.66),tuft.g).mul(tuft.a.mul(.24).add(.88)),parched=smoothstep(.5,.72,wide.b.mul(.6).add(mid.r.mul(.4)));
+  const lush=mix(vec3(1),mix(vec3(.37,.47,.42),vec3(.62,.56,.44),parched.mul(.7)).mul(tufts),green),ground=mix(paint,vec3(.3,.28,.25),bank.mul(dry?0:1)).mul(lush).mul(fine).mul(mix(vec3(1),tint.mul(rock),steep)),bare=mix(ground,mix(vec3(.3,.42,.17).mul(fine),vec3(.3,.29,.27).mul(tint).mul(rock),steep),snowy.mul(edge.oneMinus())),white=mix(vec3(.56,.64,.78),vec3(.8,.83,.88),smoothstep(.15,.85,drift.mul(.4).add(up.y.mul(.35)).add(crag.mul(.25))));
   // High ground takes the sun the way a painter shades a peak: warm on faces that turn to it,
   // cool and blue on those that turn away, so each ridge stands out from the next.
   const lit=dot(up,sunWay),high=smoothstep(14,40,p.y),shade=mix(vec3(.55,.63,.8),vec3(1.1,1.04,.96),smoothstep(-.2,.7,lit));
@@ -133,7 +135,7 @@ function sea(glass){
   if(glass){
     // A little more mirror than a flat pool has, since a wave always turns some of its faces away.
     const strong=clamp(fresnel.mul(1.3).add(.05),0,1).toVar(),bent=glass.rgb;glass.uvNode=glass.uvNode.add(vec2(nx,nz).mul(rough).mul(mix(float(.5),float(.16),calm)));
-    m.colorNode=vec4(base.mul(strong.oneMinus()),1);m.emissiveNode=bent.mul(strong);m.envNode=skylight(true);
+    m.colorNode=vec4(base.mul(strong.oneMinus()),1);m.emissiveNode=bent.mul(strong);m.envNode=skylight('dark');
   }else{m.colorNode=vec4(mix(base,haze,fresnel.mul(.8).mul(mirror.oneMinus())),1);m.emissiveNode=vec3(0);}
   return m;
 }
@@ -260,7 +262,7 @@ export class WorldView{
     const raw=ready||(yield* making(city,world,this.phone)),group=new THREE.Group(),{open,objects}=raw,pictures=raw.pictures.map(p=>p&&picture(p)),ground=raw.grounds.map(g=>g&&groundMap(g.list,g)),[detail,laid]=ground;
     // Where the page paints these pictures itself, it does so a little each frame.
     for(const g of ground)if(g?.paint)this.jobs.push(g);
-    const solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],leaf=leaves(),look=lookOf(world),peaks=peakPicture(raw.peaks),dirt=earth(peaks,detail,!!look.bare),flat=paved(detail),street=paved(detail,false),lain=paved(laid);
+    const solid=pictures.map(a=>a&&[pictured(a,false),pictured(a,true)]),corner=[painted(false),painted(true)],look=lookOf(world),leaf=leaves(),peaks=peakPicture(raw.peaks),dirt=earth(peaks,detail,!!look.bare,!!look.open),flat=paved(detail),street=paved(detail,false),lain=paved(laid);
     // Flood water covers whatever stands below its level.
     for(const m of [...solid.flat(),...corner,leaf,dirt,flat,street,lain])soak(m);
     const mesh=(g,parent,own,floor=false)=>{
@@ -436,7 +438,7 @@ export class WorldView{
   openSky(look,{city,dir,day,night,gloom,flash,time}){
     const {open:o,grade:g=FINISH}=look,on=!!o,k=on?gloom:0,tint=(u,a,b)=>u.value.setRGB(...a.map((x,i)=>x+(b[i]-x)*k));
     finish.color.value=g.color+(STORMY.color-g.color)*k;finish.depth.value=g.depth+(STORMY.depth-g.depth)*k;tint(finish.dark,g.dark,STORMY.dark);tint(finish.light,g.light,STORMY.light);
-    mirror.value=on?1:0;nook.value=on?o.nook:0;sky.gloom.value=k;if(!on)return;
+    mirror.value=on?1:0;nook.value=on?o.nook:0;sky.gloom.value=k;if(!on)return shut();
     if(this.first){this.firm.mask=1<<FIRM;this.shade.radius.value=this.shade.thickness.value=o.reach;}
     // Under storm clouds the sun hardly casts a shadow, and grey light comes from all around.
     const c=sky.cloud.value.setRGB(...(city.climate.light.snow?[.4,.45,.52]:[.24,.29,.34]));this.sun.intensity*=1-.82*k;this.air.color.lerp(c,k*.6);this.air.intensity*=o.fill*(1+1.1*k);
