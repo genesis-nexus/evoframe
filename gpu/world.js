@@ -183,11 +183,11 @@ export class WorldView{
     setLamps([]);sky.shade.node=null;this.crowd=new Crowd(scene,{sharp:this.phone?512:1024});this.critters=new Critters(scene,{metres,material:g=>g.kind==='coat'?coat():painted(g.two)});this.lawn=new Lawn(scene,this.phone?{count:2200}:{});soakOnce(this.lawn.mesh.material);this.weather=new Weather(scene,metres);
     // Distance turns blue and pale, as the air between does in a mountain valley.
     scene.fogNode=air();this.skylight=skylight();
-    // The mirror of the water: the scene from below its surface, at half size. It follows the
-    // eye at once, and otherwise every other picture, since little moves in it.
+    // The mirror of the water: the scene from below its surface, at half size. It is
+    // drawn anew when the eye moves, and every other picture otherwise (resting, below).
     if(!this.phone){
-      const glass=this.glass=reflector({resolutionScale:.5,bounces:false}),base=glass.reflector,draw=base.updateBefore.bind(base),seen=new THREE.Matrix4();let turn=0;glass.target.rotation.x=-Math.PI/2;scene.add(glass.target);
-      base.updateBefore=frame=>{const eye=frame.camera;if(eye!==this.camera)return;const still=seen.equals(eye.matrixWorld)&&base.hasOutput&&!this.fresh;if(still&&++turn%2)return;seen.copy(eye.matrixWorld);base.getVirtualCamera(eye).layers.set(GLASS);return draw(frame);};
+      const glass=this.glass=reflector({resolutionScale:.5,bounces:false}),base=glass.reflector,draw=base.updateBefore.bind(base);glass.target.rotation.x=-Math.PI/2;scene.add(glass.target);
+      base.updateBefore=frame=>{const eye=frame.camera;if(eye!==this.camera||base.hasOutput&&this.resting(0))return;base.getVirtualCamera(eye).layers.set(GLASS);return draw(frame);};
     }
     this.sea=sea(this.glass&&!this.phone?this.glass:null);this.lake=sea(null);this.finish();
   }
@@ -199,7 +199,10 @@ export class WorldView{
     if(!this.phone){
       const plain=new THREE.NodeMaterial();plain.side=THREE.DoubleSide;plain.fragmentNode=vec4(normalView.normalize(),1);
       const first=this.first=pass(scene,camera);first.transparent=false;first.overrideMaterial=plain;first.setResolutionScale(.5);first.setLayers(this.firm=new THREE.Layers());
-      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.5;shade.samples.value=8;soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
+      const shade=this.shade=ao(first.getTextureNode('depth'),first.getTextureNode(),camera);shade.resolutionScale=.35;shade.samples.value=8;
+      // While the eye rests, this shade and the mirror of the water take turns.
+      for(const part of [first,shade]){const draw=part.updateBefore.bind(part);let drawn=false;part.updateBefore=frame=>{if(drawn&&this.resting(1))return;drawn=true;return draw(frame);};}
+      soft=color.rgb.mul(mix(float(1),shade.getTextureNode().sample(screenUV).r,nook));
       this.rays=sunRays({depth:first.getTextureNode('depth'),camera,sun:this.sun,way:sunWay,middle:metres(60,-10,0),reach:93});soft=soft.add(this.rays.light);
     }
     const edge=clamp(length(screenUV.sub(vec2(.5,.47)).mul(vec2(1.4,1))).sub(.45).mul(.9),0,1);pipe.outputColorTransform=false;
@@ -369,9 +372,16 @@ export class WorldView{
     }else{camera.setViewOffset(W,H,0,slide,W,H);camera.updateMatrixWorld();}
   }
   size(w,h){if(this.canvas.width!==w||this.canvas.height!==h)this.renderer.setSize(w,h,false);}
+  // Whether what has its turn on `odd` pictures can keep its last one: only while the eye rests.
+  // A picture of a stopped run is always drawn whole.
+  resting(odd){return !!this.eye?.still&&this.eye.beat%2!==odd;}
   // Three.js draws a scene once for each turn of its own clock, which ticks with the screen.
   // The clock moves on here, so that two pictures drawn between two ticks aren't the same.
-  render(run,time,settings={}){const take=this.arrange(run,time,settings);this.renderer._nodes?.nodeFrame?.update();this.pipe.render();return take;}
+  render(run,time,settings={}){
+    const take=this.arrange(run,time,settings),{matrixWorld:at,projectionMatrix:lens}=this.camera,was=this.eye??={at:new THREE.Matrix4(),lens:new THREE.Matrix4(),wide:0,high:0,beat:0};
+    was.still=!settings.settled&&was.at.equals(at)&&was.lens.equals(lens)&&was.wide===this.canvas.width&&was.high===this.canvas.height;was.at.copy(at);was.lens.copy(lens);was.wide=this.canvas.width;was.high=this.canvas.height;was.beat++;
+    this.renderer._nodes?.nodeFrame?.update();this.pipe.render();return take;
+  }
   // Puts everything where it stands at a moment, ready to be drawn.
   arrange(run,time,settings={}){
     this.world=run.spec.world;const take=stageAt(run,time,settings),{v,city}=take,place=this.nearest(city,{run,time,settings}),look=lookOf(this.world),night=v.night,light=city.light,day=1-night,PI=Math.PI;
