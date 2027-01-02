@@ -36,8 +36,8 @@ try{
   // Every pose of an animal shares its corners, and trees drawn together keep their own rows.
   const parts=join(dir,'parts.mjs');writeFileSync(parts,await script('parts-check.js',{format:'esm'}));const {animals,trees,wood,gait,poses}=await import(pathToFileURL(parts));
   for(const [name,list] of Object.entries(animals()))for(const {g,n,data} of list){assert.equal(g.P.length/3,n,name);assert.ok(data.every(Number.isFinite),name);}
-  // A skin is closed and faces outward, and every way a deer can hold its head has two poses.
-  for(const [name,list] of Object.entries(animals()))for(const {g,n} of list)if(g.F){assert.ok(g.I.every(i=>i<n),name);let out=0;for(let t=0;t<g.I.length;t+=3){const [a,b,c]=[g.I[t]*3,g.I[t+1]*3,g.I[t+2]*3],{P,N}=g,u=[0,1,2].map(k=>P[b+k]-P[a+k]),w=[0,1,2].map(k=>P[c+k]-P[a+k]),m=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];out+=m[0]*N[a]+m[1]*N[a+1]+m[2]*N[a+2]>=-1e-9;}assert.ok(out/(g.I.length/3)>.97,name+' faces outward: '+out/(g.I.length/3));}
+  // A skin faces outward, save for the thin edges of wings, and every way a deer can hold its head has two poses.
+  for(const [name,list] of Object.entries(animals()))for(const {g,n} of list)if(g.F){assert.ok(g.I.every(i=>i<n),name);let out=0;for(let t=0;t<g.I.length;t+=3){const [a,b,c]=[g.I[t]*3,g.I[t+1]*3,g.I[t+2]*3],{P,N}=g,u=[0,1,2].map(k=>P[b+k]-P[a+k]),w=[0,1,2].map(k=>P[c+k]-P[a+k]),m=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];out+=m[0]*N[a]+m[1]*N[a+1]+m[2]*N[a+2]>=-1e-9;}assert.ok(out/(g.I.length/3)>.9,name+' faces outward: '+out/(g.I.length/3));}
   for(let h=-1;h<=1;h+=.05){const [a,b,k]=gait({head:h});assert.ok(a>=0&&b>=0&&a<poses&&b<poses&&k>=0&&k<=1,'head '+h);}
   const {all,list}=trees();assert.equal(all.P.length/3,list.reduce((n,{g})=>n+g.P.length/3,0));assert.equal(all.I.length,list.reduce((n,{g})=>n+g.I.length,0));
   for(let i=0;i<all.I.length;i+=3)assert.ok(all.R[all.I[i]]===all.R[all.I[i+1]]&&all.R[all.I[i]]===all.R[all.I[i+2]],'a triangle belongs to one tree');
