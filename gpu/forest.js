@@ -43,9 +43,9 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 // A pine: whorls of branches that rise a little from the trunk and droop toward the tip, each
 // with a comb of twigs on both sides, so that its outline is as ragged as a real one's.
 function pine(sort,lod){
-  const m=new Shape(),q=sort*17+3,tall=26+chance(q,3)*7,tiers=[17,10,6][lod],arms=[9,8,6][lod],combs=[5,3,2][lod],wide=7.2+chance(3,q)*1.3;
+  const m=new Shape(),q=sort*17+3,tall=26+chance(q,3)*7,tiers=[14,8,5][lod],arms=[8,7,5][lod],combs=[4,2,1][lod],wide=7.2+chance(3,q)*1.3;
   if(lod<2)m.limb([0,-1,0],[0,tall*.9,0],.8,.12,lod?4:6);
-  m.ball([0,tall*.44,0],[1.9,2.3,2.9][lod],tall*.34,.3,lod===2?[3,5]:[4,6],q);
+  m.ball([0,tall*.44,0],[1.9,2.3,2.9][lod],tall*.34,.3,lod===2?[2,4]:[3,5],q);
   for(let i=0;i<tiers;i++){
     const k=(i+chance(i,q)*.5)/tiers,y=tall*(.13+k*.84),r=wide*(1-k)**.82*(.78+chance(q,i)*.34)+.35,turn=chance(i+5,q)*TAU;
     for(let j=0;j<arms;j++){
@@ -53,7 +53,7 @@ function pine(sort,lod){
       // Along the branch: where it is, and how much light gets there from outside.
       const on=u=>[c*len*u,y+lift*Math.sin(u*2)-sag*u*u,s*len*u],light=u=>.34+.66*u**1.2*(.62+.38*Math.min(1,k+.35));
       for(let e=0;e<combs;e++){
-        const u0=e/combs*.9+.06,u1=(e+1.15)/combs*.9+.06,a=on(u0),b=on(u1),w=len*(.34-.22*Math.abs(u0-.3))*(.8+chance(i+e,j+q)*.4);
+        const u0=e/combs*.9+.06,u1=(e+1.15)/combs*.9+.06,a=on(u0),b=on(u1),w=len*([.36,.44,.6][lod]-.22*Math.abs(u0-.3))*(.8+chance(i+e,j+q)*.4);
         for(const side of [-1,1]){
           // A twig points out to the side and on toward the tip, and hangs below the branch.
           const f=on(Math.min(1,u1+.06)),tip=[f[0]-s*w*side,f[1]-w*(.3+chance(e,j)*.25),f[2]+c*w*side],n=[c*.45-s*.42*side,.78,s*.45+c*.42*side];
@@ -69,13 +69,13 @@ function pine(sort,lod){
 // A broadleaf tree: a forked trunk under clumps of single leaves, with gaps that the sky shows
 // through. A shrub is the same without a trunk.
 function broad(sort,lod,shrub=false){
-  const m=new Shape(),q=sort*23+7,wide=shrub?1:6.6+chance(q,4)*1.2,deep=shrub?.72:wide*.86,mid=shrub?.55:13.6+chance(4,q)*1.6,size=shrub?[.3,.42,.6][lod]:[1.15,1.75,2.9][lod];
-  const clumps=shrub?[5,4,3][lod]:[17,10,6][lod],leaves=shrub?[14,8,5][lod]:[40,20,9][lod];
+  const m=new Shape(),q=sort*23+7,wide=shrub?1:6.6+chance(q,4)*1.2,deep=shrub?.72:wide*.86,mid=shrub?.55:13.6+chance(4,q)*1.6,size=shrub?[.34,.5,.72][lod]:[1.3,2.05,3.3][lod];
+  const clumps=shrub?[4,3,2][lod]:[14,8,5][lod],leaves=shrub?[11,7,5][lod]:[32,15,7][lod];
   if(!shrub&&lod<2){m.limb([0,-1,0],[.4,mid*.62,.1],1,.6,lod?4:7);if(!lod)for(const t of [.6,2.5,4.4])m.limb([.35,mid*.5,.1],[Math.cos(t+q)*4.2,mid*.98,Math.sin(t+q)*4.2],.46,.14,4);}
   for(let k=0;k<clumps;k++){
     // Clumps lie over the crown, a few of them inside it.
     const inner=k<clumps/6,y=inner?-.1:1-1.66*(k+.5)/clumps,ring=Math.sqrt(Math.max(0,1-y*y)),t=k*2.39996+q,o=inner?.25:.64+chance(k,q)*.14,x=[Math.cos(t)*ring*wide*o,mid+y*deep*o,Math.sin(t)*ring*wide*o],r=wide*(shrub?.5:.36+chance(q,k)*.12);
-    m.ball(x,r*.68,r*.6,.34+.16*(y+1)/2,lod===2?[3,4]:[3,6],q+k);
+    m.ball(x,r*.68,r*.6,.34+.16*(y+1)/2,lod===2?[2,4]:lod||shrub?[3,4]:[3,5],q+k);
     for(let i=0;i<leaves;i++){
       const up=1-1.86*(i+.5)/leaves,a=i*2.39996+k,h=Math.sqrt(Math.max(0,1-up*up)),d=[Math.cos(a)*h,up,Math.sin(a)*h],far=r*(.82+chance(i,k+q)*.34),p=[x[0]+d[0]*far,x[1]+d[1]*far*.86,x[2]+d[2]*far];
       // A leaf spray faces out from its clump, tilted its own way; its light comes from the crown's.
@@ -91,7 +91,7 @@ const clampUnit=x=>Math.min(1,Math.max(0,x));
 // A tuft of grass: blades that bow outward from one root.
 function tuft(blades,bent){
   const m=new Shape();for(let i=0;i<blades;i++){
-    const t=i/blades*TAU+chance(i,5)*.9,c=Math.cos(t),s=Math.sin(t),tall=.62+chance(i,7)*.5,lean=.2+chance(7,i)*.42,w=.055+chance(i,9)*.03,o=.12+chance(9,i)*.16,x=c*o,z=s*o,n=[c*.4,.9,s*.4];
+    const t=i/blades*TAU+chance(i,5)*.9,c=Math.cos(t),s=Math.sin(t),tall=.62+chance(i,7)*.5,lean=.2+chance(7,i)*.42,w=(bent?.07:.1)+chance(i,9)*.035,o=.12+chance(9,i)*.16,x=c*o,z=s*o,n=[c*.4,.9,s*.4];
     const a=m.at([x-s*w,0,z+c*w],n,.5),b=m.at([x+s*w,0,z-c*w],n,.5);
     if(!bent){m.tri(a,b,m.at([x+c*lean,tall,z+s*lean],n,1.1,1));continue;}
     const d=m.at([x+c*lean*.36-s*w*.72,tall*.58,z+s*lean*.36+c*w*.72],n,.85,.5),e=m.at([x+c*lean*.36+s*w*.72,tall*.58,z+s*lean*.36-c*w*.72],n,.85,.5);m.tri(a,b,e);m.tri(a,e,d);m.tri(d,e,m.at([x+c*lean,tall,z+s*lean],n,1.15,1));
@@ -180,13 +180,13 @@ export function planted(plants,roots,{unit,near,dust,soot}){
   return [...sorts].map(([key,list])=>{
     const [kind,sort,lod,cast]=key.split(',').map(Number),n=list.length,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
     list.forEach((o,i)=>{const [,a,b,z,s,r,g,c,seed,,part]=plants.subarray(o,o+SEED),k=.86+chance(seed,23)*.28;spot.set([a/unit,z/unit,b/unit,s/unit],i*4);turn.set([chance(seed,29)*TAU,part<0?0:row.get(part),chance(29,seed)],i*3);tint.set([r*k*(.92+chance(seed,31)*.18),g*k,c*k*(.9+chance(31,seed)*.2)],i*3);});
-    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=!!cast;mesh.userData.plant=true;return mesh;
+    const mesh=instanced(model(kind,sort,lod),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=!!cast;mesh.userData.plant=true;mesh.userData.lod=lod;return mesh;
   });
 }
 // Meshes for the blades of a meadow, which is sorted from near to far.
 export function meadow(blades,near){
   const total=blades.length/BLADE,material=turf();
-  return [[0,near,11,true],[near,total,6,false]].filter(([a,b])=>b>a).map(([from,to,count,bent])=>{
+  return [[0,near,6,true],[near,total,3,false]].filter(([a,b])=>b>a).map(([from,to,count,bent])=>{
     const n=to-from,spot=new Float32Array(n*4),turn=new Float32Array(n*3),tint=new Float32Array(n*3);
     for(let i=0;i<n;i++){const o=(from+i)*BLADE;spot.set(blades.subarray(o,o+4),i*4);tint.set(blades.subarray(o+4,o+7),i*3);const s=blades[o+7];turn.set([s*TAU,0,s],i*3);}
     const mesh=instanced(shape('tuft'+count,()=>tuft(count,bent)),n,{spot:[spot,4],turn:[turn,3],tint:[tint,3]},material);mesh.castShadow=false;mesh.userData.grass=true;return mesh;

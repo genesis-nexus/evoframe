@@ -283,7 +283,8 @@ export class WorldView{
     }
     // Trees and shrubs of the shared models, and the grass between them (forest.js).
     const roots=new Roots([...holders]);yield;
-    for(const x of planted(raw.plants,roots,{unit:UNIT,near:(x,z)=>Math.hypot(x-60/UNIT,z+10/UNIT)<112,dust:dust(),soot})){soakOnce(x.material);group.add(x.castShadow?firm(x):shiny(x));yield;}
+    for(const x of planted(raw.plants,roots,{unit:UNIT,near:(x,z)=>Math.hypot(x-60/UNIT,z+10/UNIT)<112,dust:dust(),soot})){soakOnce(x.material);// The trees closest to the eye stand on this side of the water, which never mirrors them.
+      if(x.castShadow)firm(x);if(x.userData.lod===0)x.layers.disable(GLASS),x.userData.shiny=false;else shiny(x);group.add(x);yield;}
     if(raw.grass)for(const x of meadow(raw.grass.blades,raw.grass.near)){soakOnce(x.material);group.add(x);yield;}
     const dome=yield* rising(city.climate,{yaw:city.cam.yaw,focal:city.cam.focal,far:9000,stormy:!!look.open});group.add(dome);dome.traverse(o=>{if(o.isMesh)shiny(o);});
     // Nothing of it shows before arrange says so.
