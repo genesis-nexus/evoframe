@@ -44,12 +44,16 @@ The alpine valley, Tidehaven and Glowwood share a finish past what their climate
 | Per-world settings: stronger sun, less flat sky light, blue air between near and far, a peak map, clouds | `looks.js` |
 | A detailed map of a world's high ground, made once at load (slope with finer ridges, and ridges against hollows), which the ground's shader reads for sharp ridges, facets and snow on ledges | `peakmap.js`, read by `earth()` in `world.js` |
 | Rock laid from three sides with facets and ledges, snow with a broken edge, scree below it, light warm toward the sun and cool away | `earth()` in `world.js` |
+| The fine detail of ground, leaves and water: noise, cells and the slopes of rough stone, baked once into two small pictures that tile, so that no pixel works them out | `grain.js` |
 | Cumulus heaps beyond the peaks, placed along the world's own camera | `clouds.js` |
-| The sky as a light: the sea and everything glossy mirror its colors, walls toward the sun are warmer, and the clouds of a storm close over it (`open` in `looks.js`, Tidehaven and the alpine valley so far) | `skylight.js`, `openSky()` in `world.js`, storm clouds in `rising()` in `town.js` |
+| The sky as a light: the sea and everything glossy mirror its colors, walls toward the sun are warmer, earth and leaves take only its soft light, and the clouds of a storm close over it (`open` in `looks.js`, Tidehaven and the alpine valley so far) | `skylight.js`, `openSky()` in `world.js`, storm clouds in `rising()` in `town.js` |
 | Soft shade in hollows and under trees, from a half-size picture of what faces where. A phone goes without | `finish()` in `world.js` |
 | The finish of the picture: saturation, contrast and a tint for shadows and highlights, which a storm pulls toward grey (`grade` in `looks.js`) | `grade` and `openSky()` in `world.js` |
-| Pines, leafy trees with leaf sprays, shrubs, grass, flowers and stones | `trees.js` |
-| The trees that stand one by one, drawn together while each still grows, falls and burns on its own | `grove.js` |
+| Where pines, leafy trees, shrubs, flowers and stones stand. A model with a list `planted` only notes the plants down, for `forest.js` to draw | `trees.js` |
+| Every tree, shrub and tuft of grass as a copy of a few shared models, at three distances, with wind, snow, fire and the sun's glow through the leaves. `turf` in `looks.js` is how much grass | `forest.js`, sown by `meadow()` in `maker.js` |
+| Water that mirrors the scene: a half-size picture from below its surface, drawn anew when the eye moves and every other frame otherwise. It shows what stands on the layer `GLASS`. A phone mirrors only the sky | `sea()` and `start()` in `world.js` |
+| Haze that is paler toward the sun, and mist that lies low at dawn, dusk and in storms (`mist` in `looks.js`) | `air()` in `world.js` |
+| Other trees, such as palms, that stand one by one, drawn together while each still grows, falls and burns on its own | `grove.js` |
 | Animals drawn as one herd of each kind, between two poses of their walk | `herd.js`, the deer's poses in `deer.js` |
 | Foxes, rabbits, ducks and birds that the run does not count (valley only) | `critters.js` |
 | Finer ground mesh where a scene's ground sheet passes `peaks:true` | `sheet` in `record.js` |
